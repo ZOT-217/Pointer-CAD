@@ -8,7 +8,7 @@ from typing import Any, Mapping
 
 import torch
 
-from .brep_bridge import FrozenCandidateKey, load_prepared_state
+from .brep_bridge import FrozenCandidateKey, PackedV2Record, load_prepared_state
 from .contracts import ExternalKey, PointerType
 from .heads import RECORD_DIMS
 from .images import Stage2ImageManifest, Zero2CADArrowImageProvider
@@ -60,12 +60,21 @@ class PreparedStage2Corpus:
     def __init__(self, frozen_root: str | Path, prepared_root: str | Path,
                  image_manifest: str | Path | None = None, *,
                  arrow_image_index: str | Path | None = None,
-                 arrow_dataset_root: str | Path | None = None):
+                 arrow_dataset_root: str | Path | None = None,
+                 native_backend: str = "v1", record_cache_bytes: int = 128 << 20):
         self.frozen_root = Path(frozen_root).resolve()
         self.prepared_root = Path(prepared_root).resolve()
-        manifest = json.loads((self.prepared_root / "manifest.json").read_text(encoding="utf-8"))
-        if manifest.get("format") != "stage2a3-native-input-v1":
+        manifest_path = self.prepared_root / ("provisional_manifest.json" if native_backend == "v2" else "manifest.json")
+        manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+        expected_format = "stage2a3-native-input-v2-provisional-v1" if native_backend == "v2" else "stage2a3-native-input-v1"
+        if manifest.get("format") != expected_format:
             raise ValueError("unsupported prepared Stage2 geometry format")
+        self.native_backend = native_backend
+        self.native_record_root = Path(manifest.get("native_record_root", self.prepared_root)).resolve()
+        self.record_cache_bytes = record_cache_bytes
+        self._record_cache = None
+        self._record_cache_identity = None
+        self._record_cache_pid = None
         frozen_sha = hashlib.sha256((self.frozen_root / "manifest.json").read_bytes()).hexdigest()
         if manifest["frozen_manifest_sha256"] != frozen_sha:
             raise ValueError("prepared geometry belongs to a different frozen manifest")
@@ -107,6 +116,19 @@ class PreparedStage2Corpus:
     def state_for(self, identity: tuple[str, str, str, str], action_index: int):
         entry = self.entries[identity]
         step = next(item for item in entry["steps"] if item["action_index"] == action_index)
+        if self.native_backend == "v2":
+            import os
+            pid = os.getpid()
+            if self._record_cache_identity != identity or self._record_cache_pid != pid:
+                if self._record_cache is not None:
+                    self._record_cache.close()
+                record_id = hashlib.sha256(json.dumps(list(identity)).encode()).hexdigest()[:20]
+                pack = self.native_record_root / "records" / record_id / "record.pack"
+                self._record_cache = PackedV2Record(pack, entry["record_pack_sha256"],
+                                                    cache_bytes=self.record_cache_bytes)
+                self._record_cache_identity = identity
+                self._record_cache_pid = pid
+            return self._record_cache.state_for(action_index)
         path = (self.prepared_root / step["path"]).resolve()
         if not path.is_relative_to(self.prepared_root):
             raise ValueError("prepared step path escapes sidecar root")
@@ -183,6 +205,8 @@ def training_action_loss(model, sequence: Stage2Sequence, supervision: Mapping[s
     record_targets = {}
     for target, source in zip(sequence.structured_record_positions, sequence.structured_record_targets):
         if target.action_index != action_index:
+            continue
+        if source.get("record_type") == "PLANE3" and source.get("field") == "mirror_plane":
             continue
         kind = str(source["record_type"])
         record_predictions.setdefault(kind, []).append(output.record_predictions[kind][0, local(target.model_position)])

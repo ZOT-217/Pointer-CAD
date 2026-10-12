@@ -210,6 +210,10 @@ class Stage2QwenCollator:
                    "PLANE3": ("<plane>", "<frame>")}
         located = []
         for target in record.get("structured_record_targets", ()):
+            # Mirror emits a PLANE3 label at a FRAME3 marker. There is no
+            # unambiguous PLANE3 position in this frozen command contract.
+            if target.get("record_type") == "PLANE3" and target.get("field") == "mirror_plane":
+                continue
             if isinstance(target.get("position"), int):
                 located.append(target)
                 continue
@@ -310,7 +314,7 @@ class Stage2QwenCollator:
             input_ids, attention, position_ids, conditioning_text, conditioning_source, conditioning_end,
             tuple(spans), tuple(action_spans), tuple(grammar),
             pointers, scalars, records, feedback, grammar_targets, scalar_targets,
-            tuple(record.get("structured_record_targets", ())), decoder_substates,
+            tuple(located_records), decoder_substates,
             self.stage2_conditioning, pixel_values, image_grid_thw,
             visual_positions, context_position,
         )

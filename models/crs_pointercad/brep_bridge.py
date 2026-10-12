@@ -3,9 +3,13 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from types import SimpleNamespace
+from collections import OrderedDict
+import hashlib
+import io
 import json
 from pathlib import Path
 from typing import Any, Mapping
+from zipfile import ZipFile
 
 import numpy as np
 
@@ -181,3 +185,95 @@ def load_prepared_state(root: str | Path):
     state = ExecutionState.from_runtime_snapshot(snapshot)
     brep = load_prepared_brep(root)
     return state, brep
+
+
+class PackedV2Record:
+    """One verified record pack; decoded owner arrays have a fixed byte budget."""
+
+    def __init__(self, path: str | Path, expected_sha256: str, *, cache_bytes: int = 128 << 20):
+        self.path = Path(path)
+        digest = hashlib.sha256()
+        with self.path.open("rb") as source:
+            for chunk in iter(lambda: source.read(8 << 20), b""):
+                digest.update(chunk)
+        if digest.hexdigest() != expected_sha256:
+            raise ValueError("native V2 pack changed since provisional admission")
+        self.archive = ZipFile(self.path)
+        self.cache_bytes = cache_bytes
+        self.owners: OrderedDict[str, tuple[dict, tuple[np.ndarray, ...]]] = OrderedDict()
+        self.owner_bytes = 0
+        self.hits = 0
+        self.misses = 0
+
+    def close(self):
+        self.archive.close()
+        self.owners.clear()
+        self.owner_bytes = 0
+
+    def _owner(self, block: str):
+        if block in self.owners:
+            self.hits += 1
+            self.owners.move_to_end(block)
+            return self.owners[block]
+        self.misses += 1
+        if len(block) != 8 or not block.isdecimal():
+            raise ValueError("invalid native V2 owner block")
+        meta = json.loads(self.archive.read(f"payloads/{block}.json"))
+        with np.load(io.BytesIO(self.archive.read(f"payloads/{block}.npz")), allow_pickle=False) as payload:
+            arrays = tuple(payload[name] for name in ("face_features", "edge_features", "loose_edge_features"))
+        size = sum(array.nbytes for array in arrays)
+        if size > self.cache_bytes:
+            raise MemoryError(f"owner block exceeds {self.cache_bytes} byte cache bound")
+        while self.owners and self.owner_bytes + size > self.cache_bytes:
+            _, (_, evicted) = self.owners.popitem(last=False)
+            self.owner_bytes -= sum(array.nbytes for array in evicted)
+        self.owners[block] = (meta, arrays)
+        self.owner_bytes += size
+        return meta, arrays
+
+    def state_for(self, action_index: int):
+        from .contracts import ExecutionState
+        prefix = f"step-{action_index:06d}/"
+        state_data = json.loads(self.archive.read(prefix + "state.json"))
+        view = json.loads(self.archive.read(prefix + "view.json"))
+        if state_data["step_index"] != action_index or view.get("format") != "stage2a3-native-view-v2":
+            raise ValueError("native V2 causal step mismatch")
+        owners = state_data["active_bodies"] + state_data["historical_bodies"]
+        if [row["owner"] for row in view["owners"]] != owners:
+            raise ValueError("native V2 owner order mismatch")
+        rows = [[], [], []]
+        keys = [[], [], []]
+        pairs = []
+        for owner_view in view["owners"]:
+            meta, arrays = self._owner(owner_view["block"])
+            if meta["owner"] != owner_view["owner"]:
+                raise ValueError("native V2 owner mismatch")
+            offset = len(keys[0])
+            for index, shape in enumerate(((32, 32, 8), (32, 12), (32, 12))):
+                value = arrays[index]
+                item_keys = meta["keys"][index]
+                if value.dtype != np.float32 or value.shape[1:] != shape or len(value) != len(item_keys):
+                    raise ValueError("native V2 owner feature/key shape mismatch")
+                if any(key["owner"] != meta["owner"] for key in item_keys):
+                    raise ValueError("native V2 owner CandidateKey mismatch")
+                rows[index].append(value)
+                keys[index].extend(FrozenCandidateKey.from_dict(key) for key in item_keys)
+            for pair in meta["face_adjacency"]:
+                if len(pair) != 2 or any(not isinstance(i, int) or not 0 <= i < len(meta["keys"][0]) for i in pair):
+                    raise ValueError("native V2 adjacency endpoint mismatch")
+                pairs.append((offset + pair[0], offset + pair[1]))
+        features = [np.concatenate(group) if group else np.zeros((0, *shape), np.float32)
+                    for group, shape in zip(rows, ((32, 32, 8), (32, 12), (32, 12)))]
+        brep = PreparedBRep(None, features[0], features[1], tuple(keys[0]), tuple(keys[1]),
+                            tuple(pairs), features[2], tuple(keys[2]))
+        validate_candidate_alignment(brep)
+        if len(pairs) != len(brep.edge_keys):
+            raise ValueError("native V2 EDGE adjacency mismatch")
+        for kind, prepared_keys in (("FACE", brep.face_keys), ("EDGE", brep.edge_keys + brep.loose_edge_keys)):
+            state_keys = tuple(FrozenCandidateKey.from_dict(item["key"])
+                               for item in state_data["candidates"][kind])
+            if len(set(state_keys)) != len(state_keys) or set(state_keys) != set(prepared_keys):
+                raise ValueError(f"native V2 {kind} candidate mismatch")
+        state = ExecutionState.from_runtime_snapshot(PreparedSnapshot(state_data))
+        object.__setattr__(brep, "graph", brep.to_dgl())
+        return state, brep

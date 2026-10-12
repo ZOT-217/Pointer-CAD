@@ -1,0 +1,27 @@
+import hashlib
+import json
+from pathlib import Path
+from zipfile import ZIP_STORED, ZipFile
+
+import numpy as np
+import pytest
+
+from models.crs_pointercad.brep_bridge import PackedV2Record
+
+
+def test_pack_hash_gate_and_cache_bound(tmp_path):
+    pack = tmp_path / "record.pack"
+    state = {"step_index": 0, "active_bodies": [], "historical_bodies": [],
+             "body_nodes": [], "profiles": {}, "sketch_references": {}, "references": {},
+             "candidates": {kind: [] for kind in ("BODY", "EDGE", "FACE", "PROFILE", "RESOLVED_GEOMETRY", "SKETCH_REFERENCE")}}
+    with ZipFile(pack, "w", compression=ZIP_STORED) as archive:
+        archive.writestr("step-000000/state.json", json.dumps(state))
+        archive.writestr("step-000000/view.json", json.dumps({"format": "stage2a3-native-view-v2", "owners": []}))
+    digest = hashlib.sha256(pack.read_bytes()).hexdigest()
+    with pytest.raises(ValueError, match="changed"):
+        PackedV2Record(pack, "0" * 64)
+    record = PackedV2Record(pack, digest, cache_bytes=128)
+    state, brep = record.state_for(0)
+    assert brep.face_features.shape == (0, 32, 32, 8)
+    assert record.owner_bytes == 0
+    record.close()
