@@ -6,6 +6,7 @@ import argparse
 import hashlib
 import json
 from pathlib import Path
+import time
 
 
 def sha(path):
@@ -17,6 +18,7 @@ def sha(path):
 
 
 def main():
+    started = time.perf_counter()
     parser = argparse.ArgumentParser()
     parser.add_argument("--stage", choices=("A", "B", "C"), required=True)
     parser.add_argument("--provisional", type=Path, required=True)
@@ -28,6 +30,7 @@ def main():
     parser.add_argument("--resume-evidence", type=Path)
     parser.add_argument("--extreme-profile", type=Path)
     args = parser.parse_args()
+    print(json.dumps({"phase": "snapshot_gate", "status": "START", "stage": args.stage}), flush=True)
     root = args.provisional
     paths = {name: root / name for name in ("provisional_manifest.json", "split_manifest.json", "audit.json")}
     documents = {name: json.loads(path.read_text()) for name, path in paths.items()}
@@ -83,11 +86,12 @@ def main():
                     evidence.get("manifest_sha256") != audit["manifest_sha256"] or
                     evidence.get("split_sha256") != audit["split_sha256"]):
                 raise ValueError("Stage A evidence does not match the 2-GPU snapshot")
-    print(json.dumps({"status": "PASS", "stage": args.stage,
+    print(json.dumps({"status": "PASS", "phase": "snapshot_gate", "stage": args.stage,
                       "accepted_records": len(accepted), "train_records": len(train),
                       "validation_records": len(validation),
                       "supervised_action_examples": audit["accepted_action_examples"],
-                      "split_sha256": audit["split_sha256"]}))
+                      "split_sha256": audit["split_sha256"],
+                      "seconds": time.perf_counter() - started}), flush=True)
 
 
 if __name__ == "__main__":

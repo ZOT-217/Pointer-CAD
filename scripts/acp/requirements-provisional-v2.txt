@@ -1,0 +1,4 @@
+# Additional runtime dependency for the existing PointerCAD VLM environment.
+# --no-deps keeps the audited torch/transformers/DGL/CUDA environment intact.
+# ACP PointerCAD image: CPython 3.9, Linux x86_64. PyPI wheel SHA256.
+ijson==3.3.0 --hash=sha256:b51bab2c4e545dde93cb6d6bb34bf63300b7cd06716f195dd92d9255df728331

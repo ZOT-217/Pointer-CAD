@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 from collections import OrderedDict, Counter
+from contextlib import contextmanager
 import hashlib
 import json
 import math
@@ -52,6 +53,21 @@ def sha(path):
         for chunk in iter(lambda: stream.read(8 << 20), b""):
             digest.update(chunk)
     return digest.hexdigest()
+
+
+@contextmanager
+def startup_phase(name):
+    started = time.perf_counter()
+    rank = int(os.environ.get("RANK", 0))
+    emit({"phase": name, "status": "START", "rank": rank})
+    yield
+    emit({"phase": name, "status": "PASS", "rank": rank,
+          "seconds": time.perf_counter() - started})
+
+
+def identity_sha(path):
+    with startup_phase("identity_hash:" + str(path)):
+        return sha(path)
 
 
 class LazyRows:
@@ -213,7 +229,7 @@ def evaluate(model, corpus, rows, collator, examples):
 def identity_metadata(args, grammar, model):
     ordered = [key for key, _ in sorted(grammar.items(), key=lambda x: x[1])]
     weights = {name: list(p.shape) for name, p in model.named_parameters() if p.requires_grad}
-    shards = {name: sha(args.model / name) for name in BASE_SHARDS}
+    shards = {name: identity_sha(args.model / name) for name in BASE_SHARDS}
     if shards != BASE_SHARDS:
         raise ValueError("local Qwen shards differ from pinned backbone audit")
     provisional = json.loads((args.provisional / "provisional_manifest.json").read_text())
@@ -221,7 +237,7 @@ def identity_metadata(args, grammar, model):
             provisional["image_certification_sha256"] != sha(args.image_certification):
         raise ValueError("provisional image identity changed")
     if provisional.get("image_arrow_shards_sha256"):
-        actual_shards = {name: sha(args.arrow_root / "test" / name)
+        actual_shards = {name: identity_sha(args.arrow_root / "test" / name)
                          for name in provisional["image_arrow_shards_sha256"]}
         if actual_shards != provisional["image_arrow_shards_sha256"]:
             raise ValueError("upstream eight-view Arrow shards changed")
@@ -362,7 +378,8 @@ def main():
     if args.accumulation < 1 or args.epochs < 1 or args.workers < 0 or args.checkpoint_every < 1 or args.eval_every < 1:
         raise ValueError("invalid training budget")
     random.seed(args.seed); torch.manual_seed(args.seed)
-    manifest, rows = load_rows(args.corpus, args.provisional)
+    with startup_phase("load_manifest_index"):
+        manifest, rows = load_rows(args.corpus, args.provisional)
     split = json.loads((args.provisional / "split_manifest.json").read_text())
     train_ids = {tuple(x) for x in split["train"]}
     validation_ids = {tuple(x) for x in split["validation"]}
@@ -380,7 +397,7 @@ def main():
             coverage["operations"].update(rows.operations[key])
 
         def train_supervisions():
-            for key in sorted(train_ids):
+            for index, key in enumerate(sorted(train_ids), 1):
                 supervision = rows[key]
                 if key in selected_ids:
                     coverage["pointer"].update(target["ref_kind"] for target in supervision["pointer_targets"])
@@ -388,8 +405,11 @@ def main():
                     coverage["record"].update(target["record_type"] for target in supervision["structured_record_targets"]
                                               if not (target["record_type"] == "PLANE3" and target.get("field") == "mirror_plane"))
                 yield supervision
+                if index % 500 == 0 or index == len(train_ids):
+                    emit({"phase": "grammar_scan", "records": index, "total_records": len(train_ids)})
 
-        grammar = frozen_grammar_vocabulary(train_supervisions())
+        with startup_phase("grammar_scan"):
+            grammar = frozen_grammar_vocabulary(train_supervisions())
     else:
         grammar = None
     if world > 1:
@@ -433,12 +453,14 @@ def main():
         message = [run_data_text]
         dist.broadcast_object_list(message, src=0)
         run_data_text = message[0]
-    processor = AutoProcessor.from_pretrained(args.model, local_files_only=True, use_fast=False)
+    with startup_phase("processor_load"):
+        processor = AutoProcessor.from_pretrained(args.model, local_files_only=True, use_fast=False)
     collator = Stage2QwenCollator(processor, grammar_vocabulary=grammar, stage2_conditioning="multiview_vlm")
-    model = CRSExpandedPointerCAD(qwen_model=str(args.model), dtype="bf16", use_lora=True,
-                                  lora_rank=8, hidden_dim=2048, pointer_dim=128,
-                                  grammar_vocab_size=max(1, len(grammar)), registry_context_mode="TYPE_POOLED",
-                                  use_native_brep=True).to(torch.device("cuda", int(os.environ.get("LOCAL_RANK", 0))))
+    with startup_phase("model_load"):
+        model = CRSExpandedPointerCAD(qwen_model=str(args.model), dtype="bf16", use_lora=True,
+                                      lora_rank=8, hidden_dim=2048, pointer_dim=128,
+                                      grammar_vocab_size=max(1, len(grammar)), registry_context_mode="TYPE_POOLED",
+                                      use_native_brep=True).to(torch.device("cuda", int(os.environ.get("LOCAL_RANK", 0))))
     optimizer = torch.optim.AdamW((p for p in model.parameters() if p.requires_grad), lr=args.lr)
     scheduler = torch.optim.lr_scheduler.CosineAnnealingLR(optimizer, T_max=max(1, args.epochs * math.ceil(len(order) / (world * args.accumulation))))
     if rank == 0:

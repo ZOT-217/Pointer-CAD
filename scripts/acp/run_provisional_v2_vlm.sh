@@ -14,7 +14,6 @@ IMAGE_INDEX="${IMAGE_INDEX:-${ROOT}/config/stage2_expanded9k_zero2cad_arrow_inde
 IMAGE_CERTIFICATION="${IMAGE_CERTIFICATION:-${ROOT}/docs/audits/2026-10-07-stage2-expanded9k-vlm-pilot-handoff/image_mapping_9087.json}"
 OUTPUT="${OUTPUT:-${AFS_ROOT}/experiments/stageone-vlm-v2-acp-${STAGE}}"
 PYTHON_BIN="${PYTHON_BIN:-python}"
-TORCHRUN_BIN="${TORCHRUN_BIN:-torchrun}"
 GATE_A_CHECKPOINT="${GATE_A_CHECKPOINT:-}"
 GATE_A_VERIFICATION="${GATE_A_VERIFICATION:-}"
 RESUME_EVIDENCE="${RESUME_EVIDENCE:-}"
@@ -44,6 +43,12 @@ case "${STAGE}" in
   *) echo 'Stage must be A, B or C' >&2; exit 1 ;;
 esac
 
+# Fail before the expensive frozen-manifest hash if the ACP image lacks a
+# runtime dependency or has incompatible CUDA extensions. Use this exact
+# Python for both preflight and distributed training, regardless of PATH.
+"${PYTHON_BIN}" "${ROOT}/scripts/check_provisional_v2_runtime.py" \
+  --model "${MODEL}" --expected-gpus "${NPROC}"
+
 GATE_ARGS=()
 [[ -z "${GATE_A_CHECKPOINT}" ]] || GATE_ARGS+=(--gate-a-checkpoint "${GATE_A_CHECKPOINT}")
 [[ -z "${GATE_A_VERIFICATION}" ]] || GATE_ARGS+=(--gate-a-verification "${GATE_A_VERIFICATION}")
@@ -58,7 +63,7 @@ GATE_ARGS=()
 }
 mkdir -p "${OUTPUT}"
 cd "${ROOT}"
-exec "${TORCHRUN_BIN}" --standalone --nproc_per_node="${NPROC}" \
+exec "${PYTHON_BIN}" -m torch.distributed.run --standalone --nproc_per_node="${NPROC}" \
   scripts/train_provisional_v2_vlm.py --corpus "${CORPUS}" --provisional "${PROVISIONAL}" \
   --image-index "${IMAGE_INDEX}" --image-certification "${IMAGE_CERTIFICATION}" \
   --arrow-root "${ARROW_ROOT}" --model "${MODEL}" --output "${OUTPUT}" \

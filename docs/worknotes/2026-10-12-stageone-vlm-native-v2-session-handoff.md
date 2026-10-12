@@ -3,6 +3,55 @@
 Date: 2026-10-12 UTC. Worktree: `Pointer-CAD-stageone-vlm-native-v2-pilot`.
 Authoritative base: `a8d31377`. Reconciliation guidance: `bef37dd`. No ACP job was launched.
 
+## ACP startup fix (2026-10-12 evening)
+
+The user-provided ACP logs fail on both ranks with `ModuleNotFoundError: ijson`
+before training. The preceding `PASS` described the snapshot gate only. The
+base PointerCAD image on restored CCI also lacked ijson. The additional runtime
+requirement is now explicit and pinned to ijson 3.3.0; its CPython 3.9 Linux
+x86_64 wheel on shared AFS matches the digest published in the PyPI release
+metadata. The offline installation command below verifies that digest and uses
+`--no-deps`, preserving the existing VLM/CUDA packages. Each fresh ACP instance
+must run the installation in its own PointerCAD environment.
+
+The final runtime preflight on CCI passed in 5.49 seconds, including actual
+compiled Flash Attention and DGL CUDA execution and official processor loading.
+Missing dependencies are checked before snapshot reads/hashes, and a failed
+preflight exits before creating the output or launching distributed processes.
+The wrapper also checks complete nonempty model files and uses the selected
+Python for distributed launch. **19 targeted tests passed**, including missing
+ijson, broken compiled extension, missing/empty shard, early wrapper exit,
+interpreter consistency, action cursor/prefetch, packed V2, Gate B, and actual
+Qwen processor/MRoPE regressions. Python compilation, shell syntax and diff
+whitespace checks passed.
+
+Fresh CCI single-GPU smoke completed two optimizer steps, accumulation 2,
+two ID-only workers, and four logically consumed actions. Peak reserved GPU
+memory was 13.65 GiB; the two optimizer blocks measured 0.668 and 3.003 action/s.
+Rank peak RSS was 5.18 GiB and worker RSS approximately 616.5 / 616.3 MiB.
+The same pack was hashed once (0.0475 seconds) across all four actions; the
+supervision cache retained two records. This is plumbing evidence on small
+samples, not a throughput estimate for ACP or evidence of trained inference.
+
+Measured startup phases: snapshot gate 4.19 seconds, manifest index 10.28,
+full train grammar scan 74.19, processor load 0.67, model load 40.56, model
+shard hashes 39.36 total, Arrow hashes 33.81 total. These are this CCI run's
+measurements, including its AFS conditions, not promised ACP durations. No
+integrity gate or full grammar coverage was bypassed. Progress now logs every
+500 scanned records and each model/Arrow hash.
+
+Evidence and the verified wheel are under
+`/mnt/afs/L202500475/experiments/stageone-vlm-v2-runtime-20261012`:
+`results.json`, `wheel-provenance.json`, `tests.log`, `preflight-cci.log`,
+`snapshot-gate.log`, `smoke.log`, and the fresh checkpoints under `smoke/`.
+Strict reload of the new checkpoint passed against exact code/model/data
+identities. On an actual FACE-pointer action, deterministic forced-prefix
+grammar/pointer/scalar/record output deltas were all zero (tolerance 1e-4).
+The reload and conditioning checks are in `checkpoint-verification.json`;
+conditioning sensitivity is not evidence of learned geometric reasoning.
+ACP two-GPU A and its same-world-size recovery evidence remain required before
+B; no ACP job has been launched by Codex.
+
 ## Boundaries and code
 
 The trainer remains the official Qwen2.5-VL-3B path in
@@ -137,6 +186,14 @@ active. The wrapper validates the immutable provisional snapshot and gates;
 Codex has not submitted any ACP job.
 
 ```bash
+# ACP images must install the streaming reader in their own environment.
+# This shared wheel is CPython 3.9/Linux x86_64; pip verifies its pinned PyPI hash.
+cd /mnt/afs/L202500475/Pointer-CAD-stageone-vlm-native-v2-pilot
+/root/miniconda/envs/PointerCAD/bin/python -m pip install --no-index --no-deps \
+  --find-links /mnt/afs/L202500475/experiments/stageone-vlm-v2-runtime-20261012/wheels \
+  -r scripts/acp/requirements-provisional-v2.txt
+export PYTHON_BIN=/root/miniconda/envs/PointerCAD/bin/python
+
 # Stage A: manually allocate 2 full H100s, then execute:
 bash scripts/acp/run_provisional_v2_vlm.sh A
 
@@ -171,6 +228,17 @@ GATE_B_REPORT=/mnt/afs/L202500475/experiments/stageone-vlm-v2-acp-B/gate-b.json 
 EXTREME_PROFILE=/mnt/afs/L202500475/experiments/stageone-vlm-v2-full-h100-extreme-profile.json \
   bash scripts/acp/run_provisional_v2_vlm.sh C
 ```
+
+The wrapper now imports the runtime dependencies, checks the local model and
+official processor, and probes Flash Attention/DGL CUDA on the allocation's
+visible GPUs before the expensive snapshot gate. Distributed launch uses
+`PYTHON_BIN -m torch.distributed.run`; the old `TORCHRUN_BIN` override is ignored.
+Startup phase logs distinguish runtime/snapshot checks from completed training
+steps, and expose grammar scan progress and model/Arrow hash timings. Full
+identity verification remains required at each new training run boundary.
+The trainer's source hash changed for these progress logs; strict compatibility
+continues to reject earlier-code checkpoints. Recreate the bounded A smoke and
+its resume/reload evidence with this code before proceeding to B.
 
 A runs 2 optimizer steps on at most 16 admitted action examples. B chooses a
 deterministic representative 256 train-record subset, with the fixed 128-action
