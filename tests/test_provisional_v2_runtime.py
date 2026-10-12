@@ -44,14 +44,16 @@ def test_missing_or_empty_model_shard_fails_without_hashing(tmp_path):
         runtime.check_model_files(tmp_path)
 
 
-def fake_python(tmp_path, fail_runtime=False):
+def fake_python(tmp_path, fail_runtime=False, training_exit=0):
     path = tmp_path / "python"
     path.write_text("#!/usr/bin/env python3\n"
                     "import json, os, sys\n"
                     "with open(os.environ['CALL_LOG'], 'a') as stream:\n"
                     "    stream.write(json.dumps(sys.argv[1:]) + '\\n')\n"
+                    "print('stdout:' + sys.argv[1], flush=True)\n"
+                    "print('stderr:' + sys.argv[1], file=sys.stderr, flush=True)\n"
                     + ("sys.exit(23 if 'check_provisional_v2_runtime.py' in sys.argv[1] else 0)\n"
-                       if fail_runtime else ""))
+                       if fail_runtime else f"sys.exit({training_exit} if sys.argv[1] == '-m' else 0)\n"))
     path.chmod(0o755)
     env = {**os.environ, "PYTHON_BIN": str(path), "CALL_LOG": str(tmp_path / "calls.jsonl"),
            "OUTPUT": str(tmp_path / "output"), "MODEL": str(tmp_path / "model")}
@@ -69,7 +71,11 @@ def test_wrapper_stops_before_snapshot_gate_and_distributed_launch(tmp_path):
     calls = [json.loads(line) for line in Path(env["CALL_LOG"]).read_text().splitlines()]
     assert len(calls) == 1
     assert calls[0][0].endswith("check_provisional_v2_runtime.py")
-    assert not Path(env["OUTPUT"]).exists()
+    output = Path(env["OUTPUT"])
+    assert not (output / "run_data.json").exists()
+    log = next((output / "logs").glob("launch-*/console.log")).read_text()
+    assert "stdout:" in log and "stderr:" in log
+    assert "check_provisional_v2_runtime.py" in log
 
 
 def test_wrapper_uses_same_interpreter_and_preserves_two_gpu_action_budget(tmp_path):
@@ -87,3 +93,25 @@ def test_wrapper_uses_same_interpreter_and_preserves_two_gpu_action_budget(tmp_p
     assert calls[2][:4] == ["-m", "torch.distributed.run", "--standalone", "--nproc_per_node=2"]
     for option, value in (("--accumulation", "2"), ("--max-actions", "16"), ("--max-steps", "2")):
         assert calls[2][calls[2].index(option) + 1] == value
+    assert calls[2][calls[2].index("--redirects") + 1] == "3"
+    assert calls[2][calls[2].index("--tee") + 1] == "3"
+    log_dir = Path(calls[2][calls[2].index("--log-dir") + 1])
+    assert log_dir.parent.parent == Path(env["OUTPUT"]) / "logs"
+
+
+def test_training_failure_keeps_exit_code_and_persistent_console(tmp_path):
+    env = fake_python(tmp_path, training_exit=17)
+    result = subprocess.run(["bash", str(ROOT / "scripts/acp/run_provisional_v2_vlm.sh"), "A"],
+                            env=env, capture_output=True, text=True)
+    assert result.returncode == 17
+    logs = list((Path(env["OUTPUT"]) / "logs").glob("launch-*/console.log"))
+    assert len(logs) == 1
+    original = logs[0].read_text()
+    assert "stdout:-m" in original and "stderr:-m" in original
+    assert "Console log:" in original
+    # Retrying in the same output directory must retain the previous attempt.
+    result = subprocess.run(["bash", str(ROOT / "scripts/acp/run_provisional_v2_vlm.sh"), "A"],
+                            env=env, capture_output=True, text=True)
+    assert result.returncode == 17
+    assert len(list((Path(env["OUTPUT"]) / "logs").glob("launch-*/console.log"))) == 2
+    assert logs[0].read_text() == original

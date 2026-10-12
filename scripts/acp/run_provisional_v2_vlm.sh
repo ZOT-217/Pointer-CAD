@@ -20,6 +20,19 @@ RESUME_EVIDENCE="${RESUME_EVIDENCE:-}"
 GATE_B_REPORT="${GATE_B_REPORT:-}"
 EXTREME_PROFILE="${EXTREME_PROFILE:-}"
 export PYTHONPATH="${ROOT}:${PYTHONPATH:+${PYTHONPATH}}"
+export PYTHONUNBUFFERED=1
+
+# Capture preflight, tracebacks and training output on AFS from the beginning.
+# Each invocation (including resume/failure) gets its own directory. Keep exec
+# below so torchrun's exit code and signal handling remain the job's own.
+mkdir -p "${OUTPUT}/logs"
+ATTEMPT_LOG_DIR="$(mktemp -d "${OUTPUT}/logs/launch-$(date -u +%Y%m%dT%H%M%SZ)-XXXXXX")"
+exec > >(tee "${ATTEMPT_LOG_DIR}/console.log") 2>&1
+printf 'UTC start: %s\nStage: %s\nOutput: %s\nConsole log: %s\n' \
+  "$(date -u +%FT%TZ)" "${STAGE}" "${OUTPUT}" "${ATTEMPT_LOG_DIR}/console.log"
+printf 'Command:'
+printf ' %q' bash "${ROOT}/scripts/acp/run_provisional_v2_vlm.sh" "${STAGE}" "$@"
+printf '\nPython: %s\n' "${PYTHON_BIN}"
 
 case "${STAGE}" in
   A)
@@ -64,6 +77,7 @@ GATE_ARGS=()
 mkdir -p "${OUTPUT}"
 cd "${ROOT}"
 exec "${PYTHON_BIN}" -m torch.distributed.run --standalone --nproc_per_node="${NPROC}" \
+  --log-dir "${ATTEMPT_LOG_DIR}/ranks" --redirects 3 --tee 3 \
   scripts/train_provisional_v2_vlm.py --corpus "${CORPUS}" --provisional "${PROVISIONAL}" \
   --image-index "${IMAGE_INDEX}" --image-certification "${IMAGE_CERTIFICATION}" \
   --arrow-root "${ARROW_ROOT}" --model "${MODEL}" --output "${OUTPUT}" \

@@ -17,7 +17,8 @@ must run the installation in its own PointerCAD environment.
 The final runtime preflight on CCI passed in 5.49 seconds, including actual
 compiled Flash Attention and DGL CUDA execution and official processor loading.
 Missing dependencies are checked before snapshot reads/hashes, and a failed
-preflight exits before creating the output or launching distributed processes.
+preflight exits before creating training artifacts or launching distributed processes
+(its console log is now retained under the output directory).
 The wrapper also checks complete nonempty model files and uses the selected
 Python for distributed launch. **19 targeted tests passed**, including missing
 ijson, broken compiled extension, missing/empty shard, early wrapper exit,
@@ -236,6 +237,16 @@ visible GPUs before the expensive snapshot gate. Distributed launch uses
 Startup phase logs distinguish runtime/snapshot checks from completed training
 steps, and expose grammar scan progress and model/Arrow hash timings. Full
 identity verification remains required at each new training run boundary.
+Every invocation now writes startup checks, both stdout/stderr, and tracebacks
+to `${OUTPUT}/logs/launch-<UTC>-<unique-id>/console.log` while also streaming
+to the platform console. Torchrun additionally persists individual rank
+stdout/stderr under that invocation's `ranks/` directory (`--redirects 3
+--tee 3`). `PYTHONUNBUFFERED=1` enables prompt Python output. Logs are retained
+for failed launches and resume invocations with unique paths; the wrapper
+continues to exec the chosen Python, preserving its exit code and signals.
+`metrics.jsonl` remains the structured training metric journal. No environment
+packages changed for this logging patch; checkpoint source identities remain
+compatible because the trainer and model code did not change.
 The trainer's source hash changed for these progress logs; strict compatibility
 continues to reject earlier-code checkpoints. Recreate the bounded A smoke and
 its resume/reload evidence with this code before proceeding to B.
