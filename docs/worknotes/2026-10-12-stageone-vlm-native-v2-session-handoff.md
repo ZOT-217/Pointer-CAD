@@ -227,37 +227,49 @@ cd /mnt/afs/L202500475/Pointer-CAD-stageone-vlm-native-v2-pilot
   -r scripts/acp/requirements-provisional-v2.txt
 export PYTHON_BIN=/root/miniconda/envs/PointerCAD/bin/python
 
-# Stage A: manually allocate 2 full H100s, then execute:
-bash scripts/acp/run_provisional_v2_vlm.sh A
+# Corrected Stage A: manually allocate 2 full H100s, then execute:
+OUTPUT=/mnt/afs/L202500475/experiments/stageone-vlm-v2-acp-A-nurbs \
+  bash scripts/acp/run_provisional_v2_vlm.sh A
 
 # Repeat A from its first optimizer boundary, with the same 2-GPU allocation:
-OUTPUT=/mnt/afs/L202500475/experiments/stageone-vlm-v2-acp-A-resumed \
+OUTPUT=/mnt/afs/L202500475/experiments/stageone-vlm-v2-acp-A-nurbs-resumed \
   bash scripts/acp/run_provisional_v2_vlm.sh A \
-  --resume /mnt/afs/L202500475/experiments/stageone-vlm-v2-acp-A/step-00000001.pt
+  --resume /mnt/afs/L202500475/experiments/stageone-vlm-v2-acp-A-nurbs/step-00000001.pt
 
 # Produce A recovery evidence (global IDs, tensors, optimizer and per-rank RNG):
-PYTHONPATH=. python scripts/compare_v2_resume.py \
-  --reference /mnt/afs/L202500475/experiments/stageone-vlm-v2-acp-A/stop-00000002.pt \
-  --resumed /mnt/afs/L202500475/experiments/stageone-vlm-v2-acp-A-resumed/stop-00000002.pt \
-  --resume-source /mnt/afs/L202500475/experiments/stageone-vlm-v2-acp-A/step-00000001.pt \
-  --output /mnt/afs/L202500475/experiments/stageone-vlm-v2-acp-A/resume-evidence.json
+"${PYTHON_BIN}" scripts/compare_v2_resume.py \
+  --reference /mnt/afs/L202500475/experiments/stageone-vlm-v2-acp-A-nurbs/stop-00000002.pt \
+  --resumed /mnt/afs/L202500475/experiments/stageone-vlm-v2-acp-A-nurbs-resumed/stop-00000002.pt \
+  --resume-source /mnt/afs/L202500475/experiments/stageone-vlm-v2-acp-A-nurbs/step-00000001.pt \
+  --output /mnt/afs/L202500475/experiments/stageone-vlm-v2-acp-A-nurbs/resume-evidence.json
+
+# Strict A checkpoint reload on CCI or an available ACP GPU:
+"${PYTHON_BIN}" scripts/verify_v2_checkpoint.py \
+  --corpus /mnt/afs/L202500475/cadquery2crs-corpus/stage2-expanded9k-v1 \
+  --provisional /mnt/afs/L202500475/experiments/stageone-vlm-v2-provisional-full-20261012 \
+  --image-index config/stage2_expanded9k_zero2cad_arrow_index.json \
+  --arrow-root /mnt/afs/L202500475/hf-data/datasets/Zero-To-CAD-100k \
+  --model /mnt/afs/L202500475/hf-data/models/Qwen2.5-VL-3B-Instruct \
+  --checkpoint /mnt/afs/L202500475/experiments/stageone-vlm-v2-acp-A-nurbs/stop-00000002.pt \
+  --output /mnt/afs/L202500475/experiments/stageone-vlm-v2-acp-A-nurbs/checkpoint-verification.json
 
 # Stage B: after 2-GPU A checkpoint and A diagnostics pass, manually allocate 2 H100s:
-GATE_A_CHECKPOINT=/mnt/afs/L202500475/experiments/stageone-vlm-v2-acp-A/stop-00000002.pt \
-GATE_A_VERIFICATION=/mnt/afs/L202500475/experiments/stageone-vlm-v2-acp-A/checkpoint-verification.json \
-RESUME_EVIDENCE=/mnt/afs/L202500475/experiments/stageone-vlm-v2-acp-A/resume-evidence.json \
+OUTPUT=/mnt/afs/L202500475/experiments/stageone-vlm-v2-acp-B-nurbs \
+GATE_A_CHECKPOINT=/mnt/afs/L202500475/experiments/stageone-vlm-v2-acp-A-nurbs/stop-00000002.pt \
+GATE_A_VERIFICATION=/mnt/afs/L202500475/experiments/stageone-vlm-v2-acp-A-nurbs/checkpoint-verification.json \
+RESUME_EVIDENCE=/mnt/afs/L202500475/experiments/stageone-vlm-v2-acp-A-nurbs/resume-evidence.json \
   bash scripts/acp/run_provisional_v2_vlm.sh B
 
 # Evaluate B after the final held-out metrics are written:
 python scripts/check_provisional_v2_gate_b.py \
-  --run /mnt/afs/L202500475/experiments/stageone-vlm-v2-acp-B \
+  --run /mnt/afs/L202500475/experiments/stageone-vlm-v2-acp-B-nurbs \
   --provisional /mnt/afs/L202500475/experiments/stageone-vlm-v2-provisional-full-20261012 \
-  --checkpoint-verification /mnt/afs/L202500475/experiments/stageone-vlm-v2-acp-B/checkpoint-verification.json \
-  --resume-evidence /mnt/afs/L202500475/experiments/stageone-vlm-v2-acp-A/resume-evidence.json \
-  --output /mnt/afs/L202500475/experiments/stageone-vlm-v2-acp-B/gate-b.json
+  --checkpoint-verification /mnt/afs/L202500475/experiments/stageone-vlm-v2-acp-B-nurbs/checkpoint-verification.json \
+  --resume-evidence /mnt/afs/L202500475/experiments/stageone-vlm-v2-acp-A-nurbs/resume-evidence.json \
+  --output /mnt/afs/L202500475/experiments/stageone-vlm-v2-acp-B-nurbs/gate-b.json
 
 # Stage C: only after the B report says PASS; manually allocate 4 full H100s:
-GATE_B_REPORT=/mnt/afs/L202500475/experiments/stageone-vlm-v2-acp-B/gate-b.json \
+GATE_B_REPORT=/mnt/afs/L202500475/experiments/stageone-vlm-v2-acp-B-nurbs/gate-b.json \
 EXTREME_PROFILE=/mnt/afs/L202500475/experiments/stageone-vlm-v2-full-h100-extreme-profile.json \
   bash scripts/acp/run_provisional_v2_vlm.sh C
 ```
