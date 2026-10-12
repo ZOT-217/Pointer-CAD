@@ -61,19 +61,9 @@ PYTHONPATH=. python scripts/verify_v2_checkpoint.py \
   --checkpoint /mnt/afs/L202500475/experiments/stageone-vlm-v2-smoke/step-00000001.pt
 ```
 
-## Manual ACP commands (prepare only; do not run automatically)
+## ACP status
 
-Small pilot on two H100s:
-
-```bash
-AFS_ROOT=/mnt/afs/L202500475 NPROC=2 \
-  CORPUS=/mnt/afs/L202500475/cadquery2crs-corpus/stage2-expanded9k-v1 \
-  PREPARED=/mnt/afs/L202500475/experiments/stageone-vlm-v2-provisional-full \
-  MODEL=/mnt/afs/L202500475/hf-data/models/Qwen2.5-VL-3B-Instruct \
-  scripts/acp/train_stage2_expanded9k_vlm_4xh100.sh
-```
-
-The current launcher still targets the old final-release contract and must not be used until it is adapted to the provisional manifest/action trainer. The 4-H100 large pilot should use the same fixed grouped split and a fresh output directory only after Gate B.
+No ACP command is ready for launch. The existing launcher still enforces the old final-release contract, while the new action trainer has not completed distributed, held-out-evaluation, or resume verification. Prepare exact 2-H100 and 4-H100 manual commands only after those gates pass. Keep the same grouped held-out split for both pilots.
 
 ## Gate B recommendation
 
