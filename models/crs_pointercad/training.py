@@ -4,6 +4,7 @@ from __future__ import annotations
 import hashlib
 import json
 from pathlib import Path
+from collections import OrderedDict
 from typing import Any, Mapping
 
 import torch
@@ -75,7 +76,15 @@ class PreparedStage2Corpus:
         self._record_cache = None
         self._record_cache_identity = None
         self._record_cache_pid = None
-        frozen_sha = hashlib.sha256((self.frozen_root / "manifest.json").read_bytes()).hexdigest()
+        self._verified_records = OrderedDict()
+        self.cache_stats = {"pack_hashes": 0, "pack_hash_bytes": 0, "pack_hash_seconds": 0.0,
+                            "verified_reuses": 0, "record_evictions": 0, "owner_evictions": 0,
+                            "owner_cache_hits": 0, "owner_cache_misses": 0}
+        digest = hashlib.sha256()
+        with (self.frozen_root / "manifest.json").open("rb") as stream:
+            for chunk in iter(lambda: stream.read(8 << 20), b""):
+                digest.update(chunk)
+        frozen_sha = digest.hexdigest()
         if manifest["frozen_manifest_sha256"] != frozen_sha:
             raise ValueError("prepared geometry belongs to a different frozen manifest")
         self.entries = {tuple(item["identity"]): item for item in manifest["entries"]}
@@ -119,13 +128,33 @@ class PreparedStage2Corpus:
         if self.native_backend == "v2":
             import os
             pid = os.getpid()
+            if self._record_cache_pid is not None and self._record_cache_pid != pid:
+                self._verified_records.clear()
             if self._record_cache_identity != identity or self._record_cache_pid != pid:
                 if self._record_cache is not None:
+                    self.cache_stats["record_evictions"] += 1
+                    self.cache_stats["owner_evictions"] += self._record_cache.evictions
+                    self.cache_stats["owner_cache_hits"] += self._record_cache.hits
+                    self.cache_stats["owner_cache_misses"] += self._record_cache.misses
                     self._record_cache.close()
                 record_id = hashlib.sha256(json.dumps(list(identity)).encode()).hexdigest()[:20]
                 pack = self.native_record_root / "records" / record_id / "record.pack"
+                receipt = self._verified_records.get(identity)
+                if receipt is not None and receipt != PackedV2Record.fingerprint(pack):
+                    raise ValueError("native V2 pack changed after per-process verification")
                 self._record_cache = PackedV2Record(pack, entry["record_pack_sha256"],
-                                                    cache_bytes=self.record_cache_bytes)
+                                                    cache_bytes=self.record_cache_bytes,
+                                                    verified_stat=receipt)
+                if receipt is None:
+                    self.cache_stats["pack_hashes"] += 1
+                    self.cache_stats["pack_hash_bytes"] += self._record_cache.hash_bytes
+                    self.cache_stats["pack_hash_seconds"] += self._record_cache.hash_seconds
+                    self._verified_records[identity] = self._record_cache.stat_identity
+                    if len(self._verified_records) > 64:
+                        self._verified_records.popitem(last=False)
+                else:
+                    self.cache_stats["verified_reuses"] += 1
+                    self._verified_records.move_to_end(identity)
                 self._record_cache_identity = identity
                 self._record_cache_pid = pid
             return self._record_cache.state_for(action_index)
@@ -136,7 +165,8 @@ class PreparedStage2Corpus:
 
 
 def training_action_loss(model, sequence: Stage2Sequence, supervision: Mapping[str, Any],
-                         action_index: int, state, prepared_brep, *, visual_features=None):
+                         action_index: int, state, prepared_brep, *, visual_features=None,
+                         return_details=False):
     """Run one causal action and score only its explicitly mapped targets."""
     action = next(item for item in sequence.action_boundaries if item.action_index == action_index)
     device = next(model.parameters()).device
@@ -238,4 +268,24 @@ def training_action_loss(model, sequence: Stage2Sequence, supervision: Mapping[s
             item = group.setdefault(key, {"slots": 0, "any_positive_at_1": 0, "top3": 0, "top5": 0, "best_positive_rank_sum": 0})
             item["slots"] += 1; item["any_positive_at_1"] += best == 1; item["top3"] += best <= 3; item["top5"] += best <= 5; item["best_positive_rank_sum"] += best
     result[1]["pointer_stats"] = pointer_stats
+    def regression_stats(prediction, target):
+        if prediction is None:
+            return {"components": 0, "absolute_error_sum": 0.0, "squared_error_sum": 0.0}
+        errors = (prediction.detach().float() - target.detach().float())
+        return {"components": errors.numel(), "absolute_error_sum": float(errors.abs().sum()),
+                "squared_error_sum": float(errors.square().sum())}
+    result[1]["grammar_stats"] = {"tokens": len(grammar_indices),
+        "correct": int((grammar_logits.argmax(-1) == grammar_targets).sum()) if grammar_indices else 0}
+    result[1]["scalar_stats"] = regression_stats(scalar_predictions, scalar_targets)
+    result[1]["record_stats"] = {kind: regression_stats(prediction, record_targets[kind])
+                               for kind, prediction in record_predictions.items()}
+    if return_details:
+        details = {"grammar": grammar_logits.detach().float().cpu() if grammar_logits is not None else torch.empty(0),
+                   "pointer": [v.detach().float().cpu() for v in output.pointer_logits_by_example[0]],
+                   "scalar": output.scalar_predictions[0].detach().float().cpu(),
+                   "record": {k: v[0].detach().float().cpu() for k, v in output.record_predictions.items()},
+                   "action_tokens": ids.shape[1], "image_grid": sequence.image_grid_thw.tolist(),
+                   "candidate_keys": [[repr(item.external_key) for item in bank]
+                                      for bank in output.candidate_banks_by_example[0]]}
+        return *result, details
     return result

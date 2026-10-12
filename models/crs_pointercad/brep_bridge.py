@@ -8,6 +8,7 @@ import hashlib
 import io
 import json
 from pathlib import Path
+import time
 from typing import Any, Mapping
 from zipfile import ZipFile
 
@@ -190,20 +191,43 @@ def load_prepared_state(root: str | Path):
 class PackedV2Record:
     """One verified record pack; decoded owner arrays have a fixed byte budget."""
 
-    def __init__(self, path: str | Path, expected_sha256: str, *, cache_bytes: int = 128 << 20):
+    def __init__(self, path: str | Path, expected_sha256: str, *, cache_bytes: int = 128 << 20,
+                 max_member_bytes: int = 64 << 20, max_state_bytes: int = 256 << 20,
+                 verified_stat=None):
         self.path = Path(path)
-        digest = hashlib.sha256()
-        with self.path.open("rb") as source:
-            for chunk in iter(lambda: source.read(8 << 20), b""):
-                digest.update(chunk)
-        if digest.hexdigest() != expected_sha256:
-            raise ValueError("native V2 pack changed since provisional admission")
-        self.archive = ZipFile(self.path)
         self.cache_bytes = cache_bytes
+        self.max_member_bytes = max_member_bytes
+        self.max_state_bytes = max_state_bytes
+        started = time.perf_counter()
+        self.stat_identity = self.fingerprint(self.path)
+        if verified_stat is None:
+            digest = hashlib.sha256()
+            with self.path.open("rb") as source:
+                for chunk in iter(lambda: source.read(8 << 20), b""):
+                    digest.update(chunk)
+            if digest.hexdigest() != expected_sha256 or self.fingerprint(self.path) != self.stat_identity:
+                raise ValueError("native V2 pack changed since provisional admission")
+        elif verified_stat != self.stat_identity:
+            raise ValueError("native V2 verified receipt is stale")
+        self.hash_seconds = time.perf_counter() - started
+        self.hash_bytes = self.path.stat().st_size if verified_stat is None else 0
+        self.archive = ZipFile(self.path)
         self.owners: OrderedDict[str, tuple[dict, tuple[np.ndarray, ...]]] = OrderedDict()
         self.owner_bytes = 0
         self.hits = 0
         self.misses = 0
+        self.evictions = 0
+        self.decoded_bytes = 0
+
+    @staticmethod
+    def fingerprint(path):
+        stat = Path(path).stat()
+        return (stat.st_dev, stat.st_ino, stat.st_size, stat.st_mtime_ns, stat.st_ctime_ns)
+
+    def _json(self, name):
+        if self.archive.getinfo(name).file_size > self.max_member_bytes:
+            raise MemoryError("native V2 JSON exceeds decode bound")
+        return json.loads(self.archive.read(name))
 
     def close(self):
         self.archive.close()
@@ -218,15 +242,33 @@ class PackedV2Record:
         self.misses += 1
         if len(block) != 8 or not block.isdecimal():
             raise ValueError("invalid native V2 owner block")
-        meta = json.loads(self.archive.read(f"payloads/{block}.json"))
-        with np.load(io.BytesIO(self.archive.read(f"payloads/{block}.npz")), allow_pickle=False) as payload:
+        json_name, npz_name = f"payloads/{block}.json", f"payloads/{block}.npz"
+        for name in (json_name, npz_name):
+            info = self.archive.getinfo(name)
+            if info.file_size > self.max_member_bytes or info.compress_size > self.max_member_bytes:
+                raise MemoryError(f"native V2 member exceeds {self.max_member_bytes} byte decode bound: {name}")
+        meta = self._json(json_name)
+        npz_bytes = self.archive.read(npz_name)
+        with ZipFile(io.BytesIO(npz_bytes)) as nested:
+            expanded = sum(info.file_size for info in nested.infolist())
+            if expanded > self.cache_bytes or any(info.file_size > self.max_member_bytes for info in nested.infolist()):
+                raise MemoryError("native V2 owner arrays exceed decode bound")
+            for info in nested.infolist():
+                with nested.open(info) as stream:
+                    version = np.lib.format.read_magic(stream)
+                    shape, _, dtype = np.lib.format._read_array_header(stream, version)
+                    if dtype.hasobject or dtype != np.float32 or np.prod(shape, dtype=object) * dtype.itemsize > self.max_member_bytes:
+                        raise MemoryError("native V2 NPZ header exceeds array decode bound")
+        with np.load(io.BytesIO(npz_bytes), allow_pickle=False) as payload:
             arrays = tuple(payload[name] for name in ("face_features", "edge_features", "loose_edge_features"))
         size = sum(array.nbytes for array in arrays)
+        self.decoded_bytes += size
         if size > self.cache_bytes:
             raise MemoryError(f"owner block exceeds {self.cache_bytes} byte cache bound")
         while self.owners and self.owner_bytes + size > self.cache_bytes:
             _, (_, evicted) = self.owners.popitem(last=False)
             self.owner_bytes -= sum(array.nbytes for array in evicted)
+            self.evictions += 1
         self.owners[block] = (meta, arrays)
         self.owner_bytes += size
         return meta, arrays
@@ -234,13 +276,26 @@ class PackedV2Record:
     def state_for(self, action_index: int):
         from .contracts import ExecutionState
         prefix = f"step-{action_index:06d}/"
-        state_data = json.loads(self.archive.read(prefix + "state.json"))
-        view = json.loads(self.archive.read(prefix + "view.json"))
+        if self.fingerprint(self.path) != self.stat_identity:
+            raise ValueError("native V2 pack changed while cached")
+        state_data = self._json(prefix + "state.json")
+        view = self._json(prefix + "view.json")
         if state_data["step_index"] != action_index or view.get("format") != "stage2a3-native-view-v2":
             raise ValueError("native V2 causal step mismatch")
         owners = state_data["active_bodies"] + state_data["historical_bodies"]
         if [row["owner"] for row in view["owners"]] != owners:
             raise ValueError("native V2 owner order mismatch")
+        estimated = 0
+        for owner_view in view["owners"]:
+            block = owner_view["block"]
+            info = self.archive.getinfo(f"payloads/{block}.npz")
+            if info.file_size > self.max_member_bytes:
+                raise MemoryError("native V2 owner member exceeds decode bound")
+            meta = self.owners[block][0] if block in self.owners else self._json(f"payloads/{block}.json")
+            estimated += sum(len(keys) * np.prod(shape) * 4 for keys, shape in
+                             zip(meta["keys"], ((32, 32, 8), (32, 12), (32, 12))))
+        if estimated > self.max_state_bytes:
+            raise MemoryError("native V2 state exceeds decode budget")
         rows = [[], [], []]
         keys = [[], [], []]
         pairs = []

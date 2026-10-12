@@ -1,70 +1,232 @@
-# Stage One Native V2 VLM session handoff
+# Stage One provisional Native V2 VLM pilot handoff
 
-Date: 2026-10-12 UTC
-Worktree: `Pointer-CAD-stageone-vlm-native-v2-pilot`
-Base: `a8d31377`
-Branch: `feature/stageone-vlm-native-v2-pilot`
+Date: 2026-10-12 UTC. Worktree: `Pointer-CAD-stageone-vlm-native-v2-pilot`.
+Authoritative base: `a8d31377`. Reconciliation guidance: `bef37dd`. No ACP job was launched.
 
-## Implemented
+## Boundaries and code
 
-- Added packed Native V2 reader with full pack verification at record admission/cache entry and bounded owner-array LRU cache.
-- Added provisional audit script. It validates record metadata, pack SHA256/size/ZIP CRC, causal state/view schemas, owner payload arrays and keys, candidate banks, frozen CRS/supervision hashes, and certified eight-view Arrow decoding. It writes only a separate provisional output.
-- Added explicit Mirror `PLANE3` / `mirror_plane` omission in sequence materialization and training target handling. Other structured targets remain supervised.
-- Added deterministic action-level order helpers. One pre-action state/action pair is one training example; records are cache/group units. Resume cursor advances only after completed optimizer steps, after DataLoader prefetch is ignored.
-- Added action-level provisional VLM trainer with fixed base revision metadata, ordered grammar classes, trainable shapes, model/processor/image/V2/split hashes, per-rank RNG state, optimizer cursor, and manual distributed launch support. ACP was not launched.
-- Added checkpoint identity/logit verification utility and tests.
+The trainer remains the official Qwen2.5-VL-3B path in
+`models/crs_pointercad/model.py`, `sequence.py`, `training.py`, and
+`scripts/train_provisional_v2_vlm.py`. The V2 patch is the packed record
+reader in `brep_bridge.py`, the `native_backend=v2` branch in `training.py`,
+and the explicit Mirror `PLANE3/mirror_plane` exclusion in `sequence.py`.
+The frozen CRS and completed Native V2 record/pack files were not modified.
+The provisional manifest is not a Native V2 production release.
 
-## Verified results
+## Frozen provisional data
 
-- Qwen2.5-VL-3B-Instruct is present at `/mnt/afs/L202500475/hf-data/models/Qwen2.5-VL-3B-Instruct`.
-- Revision: `66285546d2b821cf421d4f5eb2576359d3770cd3`.
-- Shards match the backbone audit:
-  - `model-00001-of-00002.safetensors`: `41a8895c164b4d32bae6b302f4603fcbc1797f32dafa45c7e9bcda23c6755df8`
-  - `model-00002-of-00002.safetensors`: `365531ff8752420e89dee707b79d021fb2d6e25abafe486f080555a4fe6972e4`
-- Official `Qwen2_5_VLProcessor` loads and both safetensors parse.
-- Durable smoke audit: `/mnt/afs/L202500475/experiments/stageone-vlm-v2-provisional-smoke`: 16 accepted, 0 rejected; 240 supervised action examples; grouped split has no validation records because this is a 16-record smoke subset.
-- Real CCI one-action Native V2 + eight-view VLM forward/backward completed:
-  - loss `7.060965061187744`
-  - throughput `0.38965314897374` action examples/s
-  - peak reserved GPU memory `13,807,648,768` bytes (`12.86 GiB`)
-  - checkpoint files: `/mnt/afs/L202500475/experiments/stageone-vlm-v2-smoke/step-00000001.pt` and `epoch-001.pt`
-- Tests: `10 passed` for action order, packed reader and causal input; `7 passed` real multiview/processor tests when model assets were staged; non-real multiview tests also passed.
+Read-only audit output:
+`/mnt/afs/L202500475/experiments/stageone-vlm-v2-provisional-full-20261012`.
+All five output files are read-only (0444). `audit_receipts.jsonl` contains
+individual accepted/rejected identities, reason or hashes, and eight decoded
+RGB view hashes; `audit.json` records audit script SHA256 and Arrow shard hashes
+are pinned in `provisional_manifest.json`. It checked pack SHA256/size/CRC,
+every member and owner array, finite values, owner adjacency/key sets, causal
+steps and no future body, frozen CRS and certification, supervision alignment,
+model candidate banks, and certified Arrow images. It can resume from its
+receipt journal only before finalization and refuses to overwrite a frozen
+manifest.
 
-## Stopped or incomplete
+- Accepted: **7,402 records, 157,202 action examples**; all 7,402 on-disk
+  record directories were admitted. Rejected: **1,685**, all missing Native V2
+  `record.json` for a frozen identity, with no malformed completed pack found.
+- Frozen: 9,087 records, 202,839 actions. Completion is 81.46% by record and
+  77.50% by action, so the accepted subset is shorter on average. Operation
+  completion ranges from Transform 68.21% and Mirror 71.08% to Revolve 81.82%.
+- Grouped split: 6,636 train records / 141,464 actions, 766 held-out records /
+  15,738 actions. Split SHA256
+  `01112f043ae6d563c5df42f92643b574d676390bd67c8a8772c9607474bd7b7f`.
+  Independent verification reports zero cross-split groups after unioning
+  original sample, source hash, canonical trajectory, and rounded construction
+  geometry over the full frozen 9,087. Each accepted original was unique in
+  this snapshot; the grouping rule protects future variants too.
+- Model-bank ordering differs from frozen integer ordering for 104,127 BODY
+  slots, with 103,110 target-index remaps. RESOLVED_GEOMETRY bank size differs
+  for 5,492 slots; 5,359 target indices remap. Every admitted target is present
+  exactly once in its legal runtime bank. Training resolves semantic CandidateKey
+  and never uses the frozen integer target index. FACE/EDGE/PROFILE and
+  SKETCH_REFERENCE banks matched exactly in this audit.
+- Explicit omissions: 118 accepted Mirror PLANE3 targets are excluded because
+  the Mirror plane/FRAME3 contract disagrees. Marker presence, many Sketch
+  numeric literals, variable list length, action skeleton choice, and full
+  free-running program generation are outside these supervised heads.
 
-- Full 9,087 record audit was intentionally stopped at about 3,000 checked records as CCI lifetime ended. The output directory was not treated as a release and contains no complete full-corpus manifest. Observed progress reached approximately 2,985 accepted and 15 rejected at the stop, but these are not final counts.
-- The first model download produced corrupt/incomplete files and was discarded. A clean retry verified and published the exact pinned model.
-- Checkpoint verifier was started but stopped during a second 3B load. It did not produce a PASS result. The checkpoint contains strict metadata and nonzero global step; deterministic forced-prefix parity remains to be rerun.
-- No full training pilot, ACP job, Native V2 production restart, or Vector v0.2 work was performed.
+## Model and CCI evidence
 
-## Resume commands
+Verified shared AFS store:
+`/mnt/afs/L202500475/hf-data/models/Qwen2.5-VL-3B-Instruct`.
+Pinned Hugging Face commit `66285546d2b821cf421d4f5eb2576359d3770cd3`.
+Both safetensors SHA256 values match
+`docs/audits/2026-10-07-stage2-qwen25vl-production-integration/backbone.json`.
+Rank 0 verifies the model shards, official processor assets, image index,
+certification, and 13 Arrow shards at run boundary; ranks receive that exact
+identity and verify their own trainable tensor shapes/dtypes.
 
-From this worktree with the `PointerCAD` environment:
+CCI exposes one H100 **MIG 3g.40gb**, not a full 80 GiB device. Actual
+forward/backward and AdamW profiles on Qwen2.5-VL, eight views, and V2:
+
+| Action | B-Rep FACE/EDGE | Supervised slots | Seconds/action | Peak reserved |
+| --- | ---: | ---: | ---: | ---: |
+| Empty Sketch | 0 / 0 | grammar 33, record 12 | 1.85 cold | 12.86 GiB |
+| FACE Sketch | 18 / 36 | pointer 1 | 0.68 warm | 13.15 GiB |
+| EDGE Fillet | 110 / 200 | pointer 7, scalar 1 | 0.72 | 13.88 GiB |
+| Large Sketch | 1,024 / 2,201 | pointer 1 | 7.23 cold | 20.01 GiB |
+| B subset maximum Boolean | 1,512 / 4,100 | pointer 2 | 3.58 cold | 20.72 GiB |
+
+The large action's 505 MiB pack first hash took 3.03 seconds. A 2-worker
+DataLoader prefetches only IDs (`prefetch_factor=1`), not ZIP or images. In the
+full snapshot smoke, rank RSS peaked at about 5.19 GiB and each worker about
+0.58 GiB. An 8 MiB owner cache test produced 233 evictions; rereading the same
+state after eviction reused the verified pack receipt and performed no third
+full pack hash. The largest admitted raw state features are about 169 MiB,
+below the 256 MiB state budget. Decoded NPZ headers and ZIP member sizes are
+bounded before allocation. The maximum admitted state (4,856 FACE / 11,698
+EDGE, sample-01247/action 73) failed in UV-Net edge-attention allocation with
+a CUDA allocator/NVML assertion on the 40 GiB MIG. This is an observed failure,
+not a confirmed peak-memory measurement. Stage C requires a successful
+forward/backward profile of this action on a full 80 GiB H100 before launch.
+
+Checkpoint format pins ordered grammar classes, source/config/processor hashes,
+model and Arrow shard identities, tensor names/shapes/dtypes, data split,
+selected train and held-out IDs, optimizer/scheduler config, global step,
+logically consumed global action cursor, order prefix hash, per-rank RNG and
+rank-local non-backbone buffers (including UV-Net BatchNorm statistics).
+The completed single-GPU optimizer-boundary resume test used accumulation 2,
+two prefetched ID workers, and consumed exactly actions 0/1/2. Compared with
+continuous training at step 2 in the final code, maximum tensor differences
+were 9.97e-5 (model) and 7.63e-6 (optimizer); RNG, rank-local buffers, and
+action IDs matched within the recorded tolerance. This is bf16
+training-path numerical tolerance, not bitwise optimizer equality.
+Deterministic eval reload on an actual FACE-pointer action produced zero
+grammar/pointer/scalar/record logit delta (tolerance 1e-4). Image swap and
+zeroed B-Rep changed both grammar and pointer logits; these are conditioning
+checks, not evidence of learned geometric reasoning. The checkpoint has only
+two optimization steps and is **not trained inference**.
+
+Final evidence on shared AFS:
+
+- `experiments/stageone-vlm-v2-commit-reference-20261012`: final two-step
+  checkpoint, `run_data.json`, and action/RSS/cache metrics journal.
+- `experiments/stageone-vlm-v2-commit-resumed-20261012`: resumed action suffix.
+- `experiments/stageone-vlm-v2-commit-resume-evidence-20261012.json`: PASS,
+  accumulation 2, two workers, global cursor 3, no duplicate/omitted IDs.
+- `experiments/stageone-vlm-v2-commit-verification-20261012.json`: strict reload
+  PASS and all four head logits delta 0. Also ran the fixed 128 held-out action
+  evaluator: 9 operation types, 2,817 grammar targets, 234 pointer slots,
+  65 scalar components, and 624 record components. Grammar accuracy was
+  0.60%, pointer top-1 19.23%, scalar MAE 1.897 and record MAE 1.575 in raw
+  target units. These are smoke-checkpoint plumbing results, with no paired
+  pretraining baseline or credible learned-quality claim.
+- `experiments/stageone-vlm-v2-split-evidence-20261012.json`: independent
+  leakage check PASS.
+- `experiments/stageone-vlm-v2-profile-20261012.json`,
+  `stageone-vlm-v2-profile-large-20261012.json`,
+  `stageone-vlm-v2-profile-b-tail-20261012.json`, and
+  `stageone-vlm-v2-extreme-failure-20261012.json`: measured profiles/failure.
+- `experiments/stageone-vlm-v2-cache-evidence-20261012.json`: bounded cache
+  eviction and revalidation measurements.
+
+Tests: **25 passed** with actual pinned Qwen processor assets; the targeted
+gate/cursor/cache tests also passed after the final gate refinements. Python
+compilation, shell syntax and `git diff --check` pass.
+
+## Manual ACP stages
+
+Run inside manually allocated ACP GPU instances with the PointerCAD environment
+active. The wrapper validates the immutable provisional snapshot and gates;
+Codex has not submitted any ACP job.
 
 ```bash
-# Re-run full read-only audit; output must be a new directory.
-PYTHONPATH=. python scripts/audit_provisional_native_v2.py \
-  --corpus /mnt/afs/L202500475/cadquery2crs-corpus/stage2-expanded9k-v1 \
-  --native /mnt/afs/L202500475/cadquery2crs-corpus/stage2-expanded9k-v1/native-v2 \
-  --image-index config/stage2_expanded9k_zero2cad_arrow_index.json \
-  --image-certification docs/audits/2026-10-07-stage2-expanded9k-vlm-pilot-handoff/image_mapping_9087.json \
-  --arrow-root /mnt/afs/L202500475/hf-data/datasets/Zero-To-CAD-100k \
-  --output /mnt/afs/L202500475/experiments/stageone-vlm-v2-provisional-full
+# Stage A: manually allocate 2 full H100s, then execute:
+bash scripts/acp/run_provisional_v2_vlm.sh A
 
-# CCI one-action verification.
-PYTHONPATH=. python scripts/verify_v2_checkpoint.py \
-  --corpus /mnt/afs/L202500475/cadquery2crs-corpus/stage2-expanded9k-v1 \
-  --provisional /mnt/afs/L202500475/experiments/stageone-vlm-v2-provisional-smoke \
-  --image-index config/stage2_expanded9k_zero2cad_arrow_index.json \
-  --arrow-root /mnt/afs/L202500475/hf-data/datasets/Zero-To-CAD-100k \
-  --model /mnt/afs/L202500475/hf-data/models/Qwen2.5-VL-3B-Instruct \
-  --checkpoint /mnt/afs/L202500475/experiments/stageone-vlm-v2-smoke/step-00000001.pt
+# Repeat A from its first optimizer boundary, with the same 2-GPU allocation:
+OUTPUT=/mnt/afs/L202500475/experiments/stageone-vlm-v2-acp-A-resumed \
+  bash scripts/acp/run_provisional_v2_vlm.sh A \
+  --resume /mnt/afs/L202500475/experiments/stageone-vlm-v2-acp-A/step-00000001.pt
+
+# Produce A recovery evidence (global IDs, tensors, optimizer and per-rank RNG):
+PYTHONPATH=. python scripts/compare_v2_resume.py \
+  --reference /mnt/afs/L202500475/experiments/stageone-vlm-v2-acp-A/stop-00000002.pt \
+  --resumed /mnt/afs/L202500475/experiments/stageone-vlm-v2-acp-A-resumed/stop-00000002.pt \
+  --resume-source /mnt/afs/L202500475/experiments/stageone-vlm-v2-acp-A/step-00000001.pt \
+  --output /mnt/afs/L202500475/experiments/stageone-vlm-v2-acp-A/resume-evidence.json
+
+# Stage B: after 2-GPU A checkpoint and A diagnostics pass, manually allocate 2 H100s:
+GATE_A_CHECKPOINT=/mnt/afs/L202500475/experiments/stageone-vlm-v2-acp-A/stop-00000002.pt \
+GATE_A_VERIFICATION=/mnt/afs/L202500475/experiments/stageone-vlm-v2-acp-A/checkpoint-verification.json \
+RESUME_EVIDENCE=/mnt/afs/L202500475/experiments/stageone-vlm-v2-acp-A/resume-evidence.json \
+  bash scripts/acp/run_provisional_v2_vlm.sh B
+
+# Evaluate B after the final held-out metrics are written:
+python scripts/check_provisional_v2_gate_b.py \
+  --run /mnt/afs/L202500475/experiments/stageone-vlm-v2-acp-B \
+  --provisional /mnt/afs/L202500475/experiments/stageone-vlm-v2-provisional-full-20261012 \
+  --checkpoint-verification /mnt/afs/L202500475/experiments/stageone-vlm-v2-acp-B/checkpoint-verification.json \
+  --resume-evidence /mnt/afs/L202500475/experiments/stageone-vlm-v2-acp-A/resume-evidence.json \
+  --output /mnt/afs/L202500475/experiments/stageone-vlm-v2-acp-B/gate-b.json
+
+# Stage C: only after the B report says PASS; manually allocate 4 full H100s:
+GATE_B_REPORT=/mnt/afs/L202500475/experiments/stageone-vlm-v2-acp-B/gate-b.json \
+EXTREME_PROFILE=/mnt/afs/L202500475/experiments/stageone-vlm-v2-full-h100-extreme-profile.json \
+  bash scripts/acp/run_provisional_v2_vlm.sh C
 ```
 
-## ACP status
+A runs 2 optimizer steps on at most 16 admitted action examples. B chooses a
+deterministic representative 256 train-record subset, with the fixed 128-action
+held-out sample and two epochs, 1 action/GPU forward, accumulation 8, about
+303 optimizer steps per epoch (the exact `run_data.json` is authoritative).
+C consumes all 141,464 admitted train actions per epoch with the same held-out
+set, 1 action/GPU forward, accumulation 8, and 4,421 optimizer steps per
+epoch. Wall caps are 0.5h / 6h / 24h respectively; they are stop/recovery
+budgets, **not duration estimates**. The two-GPU and four-GPU throughput must
+be measured on ACP before schedule or cost commitments. Four full H100s and
+at least 64 GiB host RAM are the provisional C allocation assumption; shared
+AFS I/O and extreme geometry remain uncertainty. The pilot does not target
+16 GPUs.
 
-No ACP command is ready for launch. The existing launcher still enforces the old final-release contract, while the new action trainer has not completed distributed, held-out-evaluation, or resume verification. Prepare exact 2-H100 and 4-H100 manual commands only after those gates pass. Keep the same grouped held-out split for both pilots.
+The historical 1.31 seconds/action and 14.3 hours/epoch on four GPUs are
+ideal estimates only and are superseded by the measurements above. They are
+not used to promise B/C training duration.
 
-## Gate B recommendation
+Every 25 B or 250 C steps, log per-head held-out denominators/metrics, action
+throughput, GPU allocated/reserved, host/worker RSS, pack rehash time, cache
+hits/misses/evictions, and checkpoint. Stop for nonfinite loss/gradient, OOM,
+invalid identity, data drift, or wall cap. SIGTERM requests a checkpoint at
+the next completed optimizer step. Resume only at the same world size with
+identical run configuration and sample order. Gate B promotion requires paired
+held-out action loss improvement with positive 90% grouped bootstrap lower
+bound, at least 2% relative loss improvement, operation coverage, grammar no
+serious regression, and no major regression in sufficiently supervised
+pointer/scalar/record heads. Sparse heads report denominators rather than a
+false significance claim. Training loss alone cannot authorize C.
 
-**Not ready.** The real VLM/V2 smoke is passing at the plumbing level, but the full admitted population, held-out split, checkpoint logit parity, and representative throughput/memory profile are incomplete. The small pilot should wait for those gates.
+Generate each A/B `checkpoint-verification.json` with
+`scripts/verify_v2_checkpoint.py`, passing the same corpus/provisional/index/
+Arrow/model paths used in training, the final checkpoint, and `--output`.
+Verification is a one-GPU eval process and checks checkpoint identities from
+the original world size; it does not continue the distributed optimizer.
+Use `scripts/profile_provisional_v2_vlm.py --sample-id sample-01247
+--action-index 73` with the same data paths and `--output` on a full H100 to
+create the mandatory `EXTREME_PROFILE` before C. These commands do not submit
+ACP allocations; this CCI has no ACP submission CLI.
+
+## Constrained CAD check and remaining blockers
+
+After B has a credible trained checkpoint, plan a one-step NewBody Extrude
+trial using the existing
+`cadquery2crs-action-decoder/src/cadquery2crs/neural_extrude_v01.py`
+candidate-key bridge and CAD decoder/executor. Adapt its conditioning prefix
+to all seven official VLM processor fields, pass eight images through the
+frozen visual encoder and MRoPE path, and compare predicted PROFILE,
+distance/taper, direction/cleanup against held-out causal states before CAD
+execution. The adapter currently calls the old text backbone and its action
+skeleton is fixed; it cannot support a free-running CAD generation claim.
+
+**Gate B recommendation: not yet ready to train.** The full read-only audit,
+CCI single-GPU smoke, real checkpoint reload, and one-GPU recovery checks pass.
+The 2-GPU NCCL Stage A smoke has not run because ACP jobs require manual
+launch. The extreme 4,856-face tail failed on the 40 GiB MIG and requires a
+successful full-H100 profile before C. No B
+held-out learning evidence exists yet. Stage A is prepared for manual launch;
+B follows only after its distributed smoke and recovery pass.

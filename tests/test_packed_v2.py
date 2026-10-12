@@ -24,4 +24,22 @@ def test_pack_hash_gate_and_cache_bound(tmp_path):
     state, brep = record.state_for(0)
     assert brep.face_features.shape == (0, 32, 32, 8)
     assert record.owner_bytes == 0
+    stat = record.stat_identity
+    record.close()
+    reused = PackedV2Record(pack, digest, cache_bytes=128, verified_stat=stat)
+    assert reused.hash_bytes == 0
+    reused.close()
+    with ZipFile(pack, "a", compression=ZIP_STORED) as archive:
+        archive.writestr("extra", "changed")
+    with pytest.raises(ValueError, match="stale"):
+        PackedV2Record(pack, digest, verified_stat=stat)
+
+
+def test_json_member_bound_precedes_decode(tmp_path):
+    pack = tmp_path / "record.pack"
+    with ZipFile(pack, "w", compression=ZIP_STORED) as archive:
+        archive.writestr("step-000000/state.json", "x" * 200)
+    record = PackedV2Record(pack, hashlib.sha256(pack.read_bytes()).hexdigest(), max_member_bytes=100)
+    with pytest.raises(MemoryError, match="JSON exceeds"):
+        record.state_for(0)
     record.close()
