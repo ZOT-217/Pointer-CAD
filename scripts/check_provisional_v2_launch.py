@@ -9,6 +9,14 @@ from pathlib import Path
 import time
 
 
+def source_matches_current(metadata):
+    root = Path(__file__).resolve().parents[1]
+    expected = metadata.get("source_sha256", {})
+    required = ("scripts/train_provisional_v2_vlm.py", "models/crs_pointercad/model.py",
+                "models/crs_pointercad/encoders.py")
+    return all(name in expected and expected[name] == sha(root / name) for name in required)
+
+
 def sha(path):
     digest = hashlib.sha256()
     with path.open("rb") as stream:
@@ -78,6 +86,8 @@ def main():
                 meta["v2_manifest_sha256"] != audit["manifest_sha256"] or
                 meta["split_sha256"] != audit["split_sha256"]):
             raise ValueError("Stage A checkpoint does not match this snapshot or 2-GPU smoke")
+        if not source_matches_current(meta):
+            raise ValueError("Stage A checkpoint predates the current VLM encoder/trainer; repeat Stage A and resume verification")
         for path in (args.gate_a_verification, args.resume_evidence):
             if path is None:
                 raise ValueError("Stage B requires 2-GPU A checkpoint reload and resume evidence")

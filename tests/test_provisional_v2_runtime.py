@@ -87,15 +87,16 @@ def test_wrapper_uses_same_interpreter_and_preserves_two_gpu_action_budget(tmp_p
                             env=env, capture_output=True, text=True)
     assert result.returncode == 0, result.stderr
     calls = [json.loads(line) for line in Path(env["CALL_LOG"]).read_text().splitlines()]
-    assert len(calls) == 3
+    assert len(calls) == 4
     assert calls[0][0].endswith("check_provisional_v2_runtime.py")
     assert calls[1][0].endswith("check_provisional_v2_launch.py")
-    assert calls[2][:4] == ["-m", "torch.distributed.run", "--standalone", "--nproc_per_node=2"]
+    assert calls[2][0].endswith("check_provisional_v2_encoder_coverage.py")
+    assert calls[3][:4] == ["-m", "torch.distributed.run", "--standalone", "--nproc_per_node=2"]
     for option, value in (("--accumulation", "2"), ("--max-actions", "16"), ("--max-steps", "2")):
-        assert calls[2][calls[2].index(option) + 1] == value
-    assert calls[2][calls[2].index("--redirects") + 1] == "3"
-    assert calls[2][calls[2].index("--tee") + 1] == "3"
-    log_dir = Path(calls[2][calls[2].index("--log-dir") + 1])
+        assert calls[3][calls[3].index(option) + 1] == value
+    assert calls[3][calls[3].index("--redirects") + 1] == "3"
+    assert calls[3][calls[3].index("--tee") + 1] == "3"
+    log_dir = Path(calls[3][calls[3].index("--log-dir") + 1])
     assert log_dir.parent.parent == Path(env["OUTPUT"]) / "logs"
 
 
@@ -115,3 +116,16 @@ def test_training_failure_keeps_exit_code_and_persistent_console(tmp_path):
     assert result.returncode == 17
     assert len(list((Path(env["OUTPUT"]) / "logs").glob("launch-*/console.log"))) == 2
     assert logs[0].read_text() == original
+
+
+def test_wrapper_refuses_to_mix_training_metrics_from_an_earlier_attempt(tmp_path):
+    env = fake_python(tmp_path)
+    output = Path(env["OUTPUT"])
+    output.mkdir()
+    (output / "metrics.jsonl").write_text('{"global_step":1}\n')
+    result = subprocess.run(["bash", str(ROOT / "scripts/acp/run_provisional_v2_vlm.sh"), "A"],
+                            env=env, capture_output=True, text=True)
+    assert result.returncode != 0
+    assert "fresh AFS directory" in result.stdout + result.stderr
+    assert not Path(env["CALL_LOG"]).exists()
+    assert (output / "metrics.jsonl").read_text() == '{"global_step":1}\n'

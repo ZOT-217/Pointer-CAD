@@ -263,6 +263,7 @@ def identity_metadata(args, grammar, model):
             "source_sha256": {name: sha(Path(__file__).resolve().parents[1] / name) for name in
                               ("scripts/train_provisional_v2_vlm.py", "models/crs_pointercad/model.py",
                                "models/crs_pointercad/training.py", "models/crs_pointercad/sequence.py",
+                               "models/crs_pointercad/encoders.py",
                                "models/crs_pointercad/brep_bridge.py", "models/crs_pointercad/action_order.py")},
             "optimizer": "AdamW(default betas/decay)", "scheduler": "CosineAnnealingLR",
             "microbatch_size": 1, "dtype": "bf16"}

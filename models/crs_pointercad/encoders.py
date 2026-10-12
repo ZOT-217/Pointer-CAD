@@ -15,7 +15,8 @@ from torch import nn
 from .contracts import PointerType
 
 _CURVE_TYPES = ("Line3D", "Arc3D", "Circle3D", "Ellipse3D", "EllipticalArc3D", "NurbsCurve3D", "Polyline3D")
-_GEOMETRY_TYPES = ("Point3D", "Line3D", "Arc3D", "Circle3D", "Ellipse3D", "EllipticalArc3D", "NurbsCurve3D", "Polyline3D", "Plane3D", "PlaneSurface", "CylinderSurface", "ConeSurface", "SphereSurface", "TorusSurface")
+_REFERENCE_GEOMETRY_TYPES = ("Point3D", "Line3D", "Arc3D", "Circle3D", "Ellipse3D", "EllipticalArc3D", "NurbsCurve3D", "Polyline3D", "Plane3D", "PlaneSurface", "CylinderSurface", "ConeSurface", "SphereSurface", "TorusSurface")
+_RESOLVED_GEOMETRY_TYPES = _REFERENCE_GEOMETRY_TYPES + ("EllipticalCylinderSurface", "EllipticalConeSurface", "NurbsSurface")
 
 
 def _numbers(value: Any) -> torch.Tensor:
@@ -165,14 +166,14 @@ class SketchReferenceCandidateEncoder(CandidateEncoder):
 
     def __init__(self, output_dim: int = 128):
         super().__init__(output_dim)
-        self.geometry = nn.Embedding(len(_GEOMETRY_TYPES), 16)
+        self.geometry = nn.Embedding(len(_REFERENCE_GEOMETRY_TYPES), 16)
         self.role = nn.Embedding(8, 8)
         self.output = nn.Sequential(nn.Linear(88, 192), nn.GELU(), nn.Linear(192, output_dim))
 
     def forward(self, semantic: Mapping[str, Any], *, metadata=None) -> torch.Tensor:
         geometry = semantic.get("geometry", semantic)
         kind = str(semantic.get("geometry_type", semantic.get("type", geometry.get("type", ""))))
-        if kind not in _GEOMETRY_TYPES:
+        if kind not in _REFERENCE_GEOMETRY_TYPES:
             raise ValueError(f"unsupported sketch reference geometry type: {kind!r}")
         role_names = ("construction", "feature_input", "projected", "centerline", "profile", "axis", "direction", "other")
         roles = semantic.get("roles", [semantic.get("role", "construction")])
@@ -180,7 +181,7 @@ class SketchReferenceCandidateEncoder(CandidateEncoder):
         role_rows = [self.role(torch.tensor([role_names.index(str(role)) if str(role) in role_names else 7], device=device)) for role in roles]
         role_vec = torch.stack(role_rows).mean(0).squeeze(0) if role_rows else torch.zeros(8, device=device)
         fields = _fixed(_numbers(geometry), 64).to(device)
-        return self.output(torch.cat((self.geometry(torch.tensor([_GEOMETRY_TYPES.index(kind)], device=device)).squeeze(0), role_vec, fields)).unsqueeze(0)).squeeze(0)
+        return self.output(torch.cat((self.geometry(torch.tensor([_REFERENCE_GEOMETRY_TYPES.index(kind)], device=device)).squeeze(0), role_vec, fields)).unsqueeze(0)).squeeze(0)
 
 
 class ResolvedGeometryCandidateEncoder(CandidateEncoder):
@@ -188,15 +189,15 @@ class ResolvedGeometryCandidateEncoder(CandidateEncoder):
 
     def __init__(self, output_dim: int = 128):
         super().__init__(output_dim)
-        self.geometry = nn.Embedding(len(_GEOMETRY_TYPES), 24)
+        self.geometry = nn.Embedding(len(_RESOLVED_GEOMETRY_TYPES), 24)
         self.output = nn.Sequential(nn.Linear(88, 192), nn.GELU(), nn.Linear(192, output_dim))
 
     def forward(self, semantic: Mapping[str, Any], *, metadata=None) -> torch.Tensor:
         kind = str(semantic.get("type", semantic.get("geometry_type", "")))
-        if kind not in _GEOMETRY_TYPES:
+        if kind not in _RESOLVED_GEOMETRY_TYPES:
             raise ValueError(f"unsupported resolved geometry type: {kind!r}")
         device = self.geometry.weight.device
-        return self.output(torch.cat((self.geometry(torch.tensor([_GEOMETRY_TYPES.index(kind)], device=device)).squeeze(0), _fixed(_numbers(semantic), 64).to(device))).unsqueeze(0)).squeeze(0)
+        return self.output(torch.cat((self.geometry(torch.tensor([_RESOLVED_GEOMETRY_TYPES.index(kind)], device=device)).squeeze(0), _fixed(_numbers(semantic), 64).to(device))).unsqueeze(0)).squeeze(0)
 
 
 class BodyCandidateEncoder(CandidateEncoder):

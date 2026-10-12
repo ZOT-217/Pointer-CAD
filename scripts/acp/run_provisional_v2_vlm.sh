@@ -56,6 +56,11 @@ case "${STAGE}" in
   *) echo 'Stage must be A, B or C' >&2; exit 1 ;;
 esac
 
+if [[ -e "${OUTPUT}/metrics.jsonl" ]]; then
+  echo "Output already has training metrics: ${OUTPUT}. Set OUTPUT to a fresh AFS directory for this attempt." >&2
+  exit 1
+fi
+
 # Fail before the expensive frozen-manifest hash if the ACP image lacks a
 # runtime dependency or has incompatible CUDA extensions. Use this exact
 # Python for both preflight and distributed training, regardless of PATH.
@@ -71,6 +76,9 @@ GATE_ARGS=()
 "${PYTHON_BIN}" "${ROOT}/scripts/check_provisional_v2_launch.py" \
   --stage "${STAGE}" --provisional "${PROVISIONAL}" --corpus "${CORPUS}" \
   --image-index "${IMAGE_INDEX}" "${GATE_ARGS[@]}"
+"${PYTHON_BIN}" "${ROOT}/scripts/check_provisional_v2_encoder_coverage.py" \
+  --stage "${STAGE}" --provisional "${PROVISIONAL}" --corpus "${CORPUS}" \
+  --output "${ATTEMPT_LOG_DIR}/encoder-coverage.json"
 [[ -f "${MODEL}/model-00001-of-00002.safetensors" && -f "${MODEL}/model-00002-of-00002.safetensors" ]] || {
   echo 'Pinned Qwen model shards are missing' >&2; exit 1;
 }

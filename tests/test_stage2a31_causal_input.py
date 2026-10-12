@@ -198,6 +198,20 @@ def test_resolved_plane_surface_has_a_typed_trainable_embedding():
     assert encoder.geometry.weight.grad.abs().sum() > 0
 
 
+def test_resolved_nurbs_surface_has_its_own_typed_trainable_embedding():
+    encoder = ResolvedGeometryCandidateEncoder()
+    surface = {"type": "NurbsSurface", "u_degree": 1, "v_degree": 1,
+               "control_points": [[{"x": 0.0, "y": 0.0, "z": 0.0}, {"x": 1.0, "y": 0.0, "z": 0.0}],
+                                  [{"x": 0.0, "y": 1.0, "z": 0.0}, {"x": 1.0, "y": 1.0, "z": 0.0}]],
+               "u_knots": [0.0, 1.0], "v_knots": [0.0, 1.0],
+               "weights": [[1.0, 1.0], [1.0, 1.0]],
+               "is_u_periodic": False, "is_v_periodic": False}
+    value = encoder(surface)
+    assert value.shape == (128,) and torch.isfinite(value).all()
+    value.sum().backward()
+    assert encoder.geometry.weight.grad[-1].abs().sum() > 0
+
+
 def test_missing_conditioning_fails_instead_of_training_without_x():
     record = _record()
     del record["conditioning"]

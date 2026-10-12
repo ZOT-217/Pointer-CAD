@@ -1,5 +1,37 @@
 # Stage One provisional Native V2 VLM pilot handoff
 
+## Stage B NURBS encoder correction (2026-10-12 late UTC)
+
+The first 2-H100 Stage B run stopped after optimizer step 3, before its first
+checkpoint, when rank 1 encountered a valid `NurbsSurface` resolved geometry
+in a causal Native V2 state. The original resolved-geometry encoder omitted
+this CRS surface type and raised `ValueError`; its output and logs remain at
+`/mnt/afs/L202500475/experiments/stageone-vlm-v2-acp-B`. That output contains
+only `run_data.json`, `metrics.jsonl` and logs; it cannot be resumed. The
+frozen CRS and completed Native V2 files were not changed.
+
+The resolved-geometry type table now includes `NurbsSurface` and the two
+elliptical CRS surface types. The sketch-reference type embedding keeps its
+previous shape. This adds trainable rows to the resolved-geometry embedding,
+so **the old Stage A checkpoints are incompatible with the corrected model**.
+The Stage B launch gate checks the current trainer and encoder source hashes
+and rejects the old Stage A checkpoint. A new Stage A two-GPU smoke,
+same-world-size resume comparison, and strict checkpoint reload are required
+before retrying Stage B. Use fresh output directories such as
+`stageone-vlm-v2-acp-A-nurbs`, `stageone-vlm-v2-acp-A-nurbs-resumed`, and
+`stageone-vlm-v2-acp-B-nurbs`. The wrapper refuses an output with existing
+training metrics to preserve failed-run evidence.
+
+The ACP wrapper scans the exact selected training actions and fixed held-out
+actions for unsupported resolved, sketch-reference, and profile-curve types
+before distributed model loading. It saves the coverage report under that
+invocation's AFS log directory. The selected Stage B scan admitted 256 train
+records plus 128 held-out actions, 4,972 action IDs in total, and found no
+unsupported types. The repaired model completed one real eight-view
+`NurbsSurface` forward/backward and AdamW step on CCI for
+`sample-03127/action 5` (12.04 GiB peak reserved, 2.15 seconds for the action).
+The old B's three training steps and loss decline are not quality evidence.
+
 Date: 2026-10-12 UTC. Worktree: `Pointer-CAD-stageone-vlm-native-v2-pilot`.
 Authoritative base: `a8d31377`. Reconciliation guidance: `bef37dd`. No ACP job was launched.
 
