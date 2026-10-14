@@ -1,0 +1,1855 @@
+{
+  "schema": "pointer-v05-b4-model-position-report-v1",
+  "position_source": "B1 emission positions only; Qwen official processor/tokenizer spans; action slice includes only conditioning and current action",
+  "real_examples": {
+    "PTR_PROFILE": {
+      "identity": [
+        "zero2cad100k-train",
+        "sample-08056",
+        "000",
+        "v000"
+      ],
+      "action_index": 1,
+      "operation": "SweepFeature",
+      "field": "profiles[0]",
+      "json_path": "$.features.sweep_000001.profiles[0]",
+      "atom_position": 103,
+      "atom": "<pe>",
+      "atom_model_span": [
+        1282,
+        1285
+      ],
+      "global_prediction_model_position": 1284,
+      "actual_action_prediction_position": 710,
+      "actual_model_tokens": 737,
+      "unit": null,
+      "component": null,
+      "grammar_prediction_position": 707,
+      "pointer_feedback_position": 711
+    },
+    "PTR_SKETCH_REFERENCE": {
+      "identity": [
+        "zero2cad100k-train",
+        "sample-08056",
+        "000",
+        "v000"
+      ],
+      "action_index": 1,
+      "operation": "SweepFeature",
+      "field": "path[0].entity",
+      "json_path": "$.features.sweep_000001.path[0]",
+      "atom_position": 104,
+      "atom": "<pe>",
+      "atom_model_span": [
+        1285,
+        1288
+      ],
+      "global_prediction_model_position": 1287,
+      "actual_action_prediction_position": 713,
+      "actual_model_tokens": 737,
+      "unit": null,
+      "component": null,
+      "grammar_prediction_position": 710,
+      "pointer_feedback_position": 714
+    },
+    "PTR_EDGE": {
+      "identity": [
+        "zero2cad100k-train",
+        "sample-08056",
+        "000",
+        "v000"
+      ],
+      "action_index": 2,
+      "operation": "FilletFeature",
+      "field": "edges[0]",
+      "json_path": "$.features.fillet_000001.input_entities.edges[0]",
+      "atom_position": 115,
+      "atom": "<pe>",
+      "atom_model_span": [
+        1314,
+        1317
+      ],
+      "global_prediction_model_position": 1316,
+      "actual_action_prediction_position": 710,
+      "actual_model_tokens": 737,
+      "unit": null,
+      "component": null,
+      "grammar_prediction_position": 707,
+      "pointer_feedback_position": 711
+    },
+    "PTR_RESOLVED_GEOMETRY": {
+      "identity": [
+        "zero2cad100k-train",
+        "sample-08056",
+        "000",
+        "v000"
+      ],
+      "action_index": 7,
+      "operation": "Sketch",
+      "field": "reference_plane",
+      "json_path": "$.features.sketch_000003.reference_plane",
+      "atom_position": 242,
+      "atom": "<pe>",
+      "atom_model_span": [
+        2033,
+        2036
+      ],
+      "global_prediction_model_position": 2035,
+      "actual_action_prediction_position": 720,
+      "actual_model_tokens": 1148,
+      "unit": null,
+      "component": null,
+      "grammar_prediction_position": 717,
+      "pointer_feedback_position": 721
+    },
+    "PTR_BODY": {
+      "identity": [
+        "zero2cad100k-train",
+        "sample-08056",
+        "000",
+        "v000"
+      ],
+      "action_index": 9,
+      "operation": "BooleanFeature",
+      "field": "target_bodies[0]",
+      "json_path": "$.features.boolean_000001.target_bodies[0]",
+      "atom_position": 336,
+      "atom": "<pe>",
+      "atom_model_span": [
+        2524,
+        2527
+      ],
+      "global_prediction_model_position": 2526,
+      "actual_action_prediction_position": 715,
+      "actual_model_tokens": 736,
+      "unit": null,
+      "component": null,
+      "grammar_prediction_position": 712,
+      "pointer_feedback_position": 716
+    },
+    "parameter_targets/LENGTH": {
+      "identity": [
+        "zero2cad100k-train",
+        "sample-08056",
+        "000",
+        "v000"
+      ],
+      "action_index": 2,
+      "operation": "FilletFeature",
+      "field": "radius",
+      "json_path": "$.features.fillet_000001.radius",
+      "atom_position": 120,
+      "atom": "0.002",
+      "atom_model_span": [
+        1329,
+        1334
+      ],
+      "global_prediction_model_position": 1328,
+      "actual_action_prediction_position": 722,
+      "actual_model_tokens": 737,
+      "unit": "metre",
+      "component": null,
+      "grammar_prediction_position": null,
+      "pointer_feedback_position": null
+    },
+    "parameter_targets/ANGLE": {
+      "identity": [
+        "zero2cad100k-train",
+        "sample-08056",
+        "000",
+        "v000"
+      ],
+      "action_index": 6,
+      "operation": "RevolveFeature",
+      "field": "extent_one.angle",
+      "json_path": "$.features.revolve_000001.extent_one.angle",
+      "atom_position": 236,
+      "atom": "-6.283185307179586",
+      "atom_model_span": [
+        1995,
+        2013
+      ],
+      "global_prediction_model_position": 1994,
+      "actual_action_prediction_position": 732,
+      "actual_model_tokens": 758,
+      "unit": "radian",
+      "component": null,
+      "grammar_prediction_position": null,
+      "pointer_feedback_position": null
+    },
+    "geometry_scalar_targets/LENGTH": {
+      "identity": [
+        "zero2cad100k-train",
+        "sample-08056",
+        "000",
+        "v000"
+      ],
+      "action_index": 0,
+      "operation": "Sketch",
+      "field": "profiles[0]",
+      "json_path": "$.features.sketch_000001.profiles.profile_000001.loops[0].profile_curves[0].start_point.x",
+      "atom_position": 26,
+      "atom": "-0.01",
+      "atom_model_span": [
+        848,
+        853
+      ],
+      "global_prediction_model_position": 847,
+      "actual_action_prediction_position": 847,
+      "actual_model_tokens": 1279,
+      "unit": "metre",
+      "component": "start_point.x",
+      "grammar_prediction_position": null,
+      "pointer_feedback_position": null
+    },
+    "geometry_scalar_targets/SCALAR": {
+      "identity": [
+        "zero2cad100k-train",
+        "sample-08056",
+        "000",
+        "v000"
+      ],
+      "action_index": 0,
+      "operation": "Sketch",
+      "field": "references[0]",
+      "json_path": "$.features.sketch_000001.references.reference_000001.geometry.normal.x",
+      "atom_position": 87,
+      "atom": "0.0",
+      "atom_model_span": [
+        1193,
+        1196
+      ],
+      "global_prediction_model_position": 1192,
+      "actual_action_prediction_position": 1192,
+      "actual_model_tokens": 1279,
+      "unit": "dimensionless",
+      "component": "normal.x",
+      "grammar_prediction_position": null,
+      "pointer_feedback_position": null
+    },
+    "geometry_scalar_targets/ANGLE": {
+      "identity": [
+        "zero2cad100k-train",
+        "sample-08056",
+        "000",
+        "v000"
+      ],
+      "action_index": 0,
+      "operation": "Sketch",
+      "field": "references[0]",
+      "json_path": "$.features.sketch_000001.references.reference_000001.geometry.start_angle",
+      "atom_position": 91,
+      "atom": "0.0",
+      "atom_model_span": [
+        1206,
+        1209
+      ],
+      "global_prediction_model_position": 1205,
+      "actual_action_prediction_position": 1205,
+      "actual_model_tokens": 1279,
+      "unit": "radian",
+      "component": "start_angle",
+      "grammar_prediction_position": null,
+      "pointer_feedback_position": null
+    },
+    "FRAME3": {
+      "identity": [
+        "zero2cad100k-train",
+        "sample-08056",
+        "000",
+        "v000"
+      ],
+      "action_index": 0,
+      "operation": "Sketch",
+      "field": "transform",
+      "json_path": "$.features.sketch_000001.transform",
+      "atom_position": 2,
+      "atom": "<frame>",
+      "atom_model_span": [
+        710,
+        713
+      ],
+      "global_prediction_model_position": 712,
+      "actual_action_prediction_position": 712,
+      "actual_model_tokens": 1279,
+      "unit": null,
+      "component": null,
+      "grammar_prediction_position": 709,
+      "pointer_feedback_position": null
+    },
+    "PTR_FACE": {
+      "identity": [
+        "zero2cad100k-train",
+        "sample-00212",
+        "000",
+        "v000"
+      ],
+      "action_index": 17,
+      "operation": "Sketch",
+      "field": "reference_plane",
+      "json_path": "$.features.sketch_000007.reference_plane",
+      "atom_position": 2540,
+      "atom": "<pe>",
+      "atom_model_span": [
+        16685,
+        16688
+      ],
+      "global_prediction_model_position": 16687,
+      "actual_action_prediction_position": 712,
+      "actual_model_tokens": 944,
+      "unit": null,
+      "component": null,
+      "grammar_prediction_position": 709,
+      "pointer_feedback_position": 713
+    },
+    "PLANE3": {
+      "identity": [
+        "zero2cad100k-train",
+        "sample-08019",
+        "000",
+        "v000"
+      ],
+      "action_index": 12,
+      "operation": "SplitFeature",
+      "field": "split_plane",
+      "json_path": "$.features.split_000001.split_plane",
+      "atom_position": 303,
+      "atom": "<plane>",
+      "atom_model_span": [
+        1737,
+        1740
+      ],
+      "global_prediction_model_position": 1739,
+      "actual_action_prediction_position": 714,
+      "actual_model_tokens": 812,
+      "unit": null,
+      "component": null,
+      "grammar_prediction_position": 711,
+      "pointer_feedback_position": null
+    },
+    "VECTOR3": {
+      "identity": [
+        "zero2cad100k-train",
+        "sample-08603",
+        "000",
+        "v000"
+      ],
+      "action_index": 8,
+      "operation": "TransformFeature",
+      "field": "transform.vector",
+      "json_path": "$.features.transform_000001.transform.vector",
+      "atom_position": 180,
+      "atom": "<vec>",
+      "atom_model_span": [
+        1348,
+        1351
+      ],
+      "global_prediction_model_position": 1350,
+      "actual_action_prediction_position": 715,
+      "actual_model_tokens": 730,
+      "unit": null,
+      "component": null,
+      "grammar_prediction_position": 712,
+      "pointer_feedback_position": null
+    }
+  },
+  "actual_actions": [
+    {
+      "identity": [
+        "zero2cad100k-train",
+        "sample-08056",
+        "000",
+        "v000"
+      ],
+      "action_index": 0,
+      "operation": "Sketch",
+      "actual_model_tokens": 1279,
+      "conditioning_tokens": 705,
+      "modality_mask_valid": true
+    },
+    {
+      "identity": [
+        "zero2cad100k-train",
+        "sample-08056",
+        "000",
+        "v000"
+      ],
+      "action_index": 1,
+      "operation": "SweepFeature",
+      "actual_model_tokens": 737,
+      "conditioning_tokens": 705,
+      "modality_mask_valid": true
+    },
+    {
+      "identity": [
+        "zero2cad100k-train",
+        "sample-08056",
+        "000",
+        "v000"
+      ],
+      "action_index": 2,
+      "operation": "FilletFeature",
+      "actual_model_tokens": 737,
+      "conditioning_tokens": 705,
+      "modality_mask_valid": true
+    },
+    {
+      "identity": [
+        "zero2cad100k-train",
+        "sample-08056",
+        "000",
+        "v000"
+      ],
+      "action_index": 3,
+      "operation": "FilletFeature",
+      "actual_model_tokens": 749,
+      "conditioning_tokens": 705,
+      "modality_mask_valid": true
+    },
+    {
+      "identity": [
+        "zero2cad100k-train",
+        "sample-08056",
+        "000",
+        "v000"
+      ],
+      "action_index": 4,
+      "operation": "ChamferFeature",
+      "actual_model_tokens": 738,
+      "conditioning_tokens": 705,
+      "modality_mask_valid": true
+    },
+    {
+      "identity": [
+        "zero2cad100k-train",
+        "sample-08056",
+        "000",
+        "v000"
+      ],
+      "action_index": 5,
+      "operation": "Sketch",
+      "actual_model_tokens": 1252,
+      "conditioning_tokens": 705,
+      "modality_mask_valid": true
+    },
+    {
+      "identity": [
+        "zero2cad100k-train",
+        "sample-08056",
+        "000",
+        "v000"
+      ],
+      "action_index": 6,
+      "operation": "RevolveFeature",
+      "actual_model_tokens": 758,
+      "conditioning_tokens": 705,
+      "modality_mask_valid": true
+    },
+    {
+      "identity": [
+        "zero2cad100k-train",
+        "sample-08056",
+        "000",
+        "v000"
+      ],
+      "action_index": 7,
+      "operation": "Sketch",
+      "actual_model_tokens": 1148,
+      "conditioning_tokens": 705,
+      "modality_mask_valid": true
+    },
+    {
+      "identity": [
+        "zero2cad100k-train",
+        "sample-08056",
+        "000",
+        "v000"
+      ],
+      "action_index": 8,
+      "operation": "RevolveFeature",
+      "actual_model_tokens": 758,
+      "conditioning_tokens": 705,
+      "modality_mask_valid": true
+    },
+    {
+      "identity": [
+        "zero2cad100k-train",
+        "sample-08056",
+        "000",
+        "v000"
+      ],
+      "action_index": 9,
+      "operation": "BooleanFeature",
+      "actual_model_tokens": 736,
+      "conditioning_tokens": 705,
+      "modality_mask_valid": true
+    },
+    {
+      "identity": [
+        "zero2cad100k-train",
+        "sample-08056",
+        "000",
+        "v000"
+      ],
+      "action_index": 10,
+      "operation": "BooleanFeature",
+      "actual_model_tokens": 736,
+      "conditioning_tokens": 705,
+      "modality_mask_valid": true
+    },
+    {
+      "identity": [
+        "zero2cad100k-train",
+        "sample-08077",
+        "000",
+        "v000"
+      ],
+      "action_index": 0,
+      "operation": "Sketch",
+      "actual_model_tokens": 1036,
+      "conditioning_tokens": 705,
+      "modality_mask_valid": true
+    },
+    {
+      "identity": [
+        "zero2cad100k-train",
+        "sample-08077",
+        "000",
+        "v000"
+      ],
+      "action_index": 1,
+      "operation": "RevolveFeature",
+      "actual_model_tokens": 758,
+      "conditioning_tokens": 705,
+      "modality_mask_valid": true
+    },
+    {
+      "identity": [
+        "zero2cad100k-train",
+        "sample-08077",
+        "000",
+        "v000"
+      ],
+      "action_index": 2,
+      "operation": "ChamferFeature",
+      "actual_model_tokens": 738,
+      "conditioning_tokens": 705,
+      "modality_mask_valid": true
+    },
+    {
+      "identity": [
+        "zero2cad100k-train",
+        "sample-08077",
+        "000",
+        "v000"
+      ],
+      "action_index": 3,
+      "operation": "Sketch",
+      "actual_model_tokens": 1069,
+      "conditioning_tokens": 705,
+      "modality_mask_valid": true
+    },
+    {
+      "identity": [
+        "zero2cad100k-train",
+        "sample-08077",
+        "000",
+        "v000"
+      ],
+      "action_index": 4,
+      "operation": "RevolveFeature",
+      "actual_model_tokens": 758,
+      "conditioning_tokens": 705,
+      "modality_mask_valid": true
+    },
+    {
+      "identity": [
+        "zero2cad100k-train",
+        "sample-08077",
+        "000",
+        "v000"
+      ],
+      "action_index": 5,
+      "operation": "BooleanFeature",
+      "actual_model_tokens": 736,
+      "conditioning_tokens": 705,
+      "modality_mask_valid": true
+    },
+    {
+      "identity": [
+        "zero2cad100k-train",
+        "sample-08677",
+        "000",
+        "v000"
+      ],
+      "action_index": 0,
+      "operation": "Sketch",
+      "actual_model_tokens": 803,
+      "conditioning_tokens": 705,
+      "modality_mask_valid": true
+    },
+    {
+      "identity": [
+        "zero2cad100k-train",
+        "sample-08677",
+        "000",
+        "v000"
+      ],
+      "action_index": 1,
+      "operation": "Sketch",
+      "actual_model_tokens": 1308,
+      "conditioning_tokens": 705,
+      "modality_mask_valid": true
+    },
+    {
+      "identity": [
+        "zero2cad100k-train",
+        "sample-08677",
+        "000",
+        "v000"
+      ],
+      "action_index": 2,
+      "operation": "LoftFeature",
+      "actual_model_tokens": 732,
+      "conditioning_tokens": 705,
+      "modality_mask_valid": true
+    },
+    {
+      "identity": [
+        "zero2cad100k-train",
+        "sample-08677",
+        "000",
+        "v000"
+      ],
+      "action_index": 3,
+      "operation": "Sketch",
+      "actual_model_tokens": 1034,
+      "conditioning_tokens": 705,
+      "modality_mask_valid": true
+    },
+    {
+      "identity": [
+        "zero2cad100k-train",
+        "sample-08677",
+        "000",
+        "v000"
+      ],
+      "action_index": 4,
+      "operation": "RevolveFeature",
+      "actual_model_tokens": 758,
+      "conditioning_tokens": 705,
+      "modality_mask_valid": true
+    },
+    {
+      "identity": [
+        "zero2cad100k-train",
+        "sample-08677",
+        "000",
+        "v000"
+      ],
+      "action_index": 5,
+      "operation": "BooleanFeature",
+      "actual_model_tokens": 733,
+      "conditioning_tokens": 705,
+      "modality_mask_valid": true
+    },
+    {
+      "identity": [
+        "zero2cad100k-train",
+        "sample-08677",
+        "000",
+        "v000"
+      ],
+      "action_index": 6,
+      "operation": "Sketch",
+      "actual_model_tokens": 1069,
+      "conditioning_tokens": 705,
+      "modality_mask_valid": true
+    },
+    {
+      "identity": [
+        "zero2cad100k-train",
+        "sample-08677",
+        "000",
+        "v000"
+      ],
+      "action_index": 7,
+      "operation": "RevolveFeature",
+      "actual_model_tokens": 758,
+      "conditioning_tokens": 705,
+      "modality_mask_valid": true
+    },
+    {
+      "identity": [
+        "zero2cad100k-train",
+        "sample-08677",
+        "000",
+        "v000"
+      ],
+      "action_index": 8,
+      "operation": "BooleanFeature",
+      "actual_model_tokens": 733,
+      "conditioning_tokens": 705,
+      "modality_mask_valid": true
+    },
+    {
+      "identity": [
+        "zero2cad100k-train",
+        "sample-08677",
+        "000",
+        "v000"
+      ],
+      "action_index": 9,
+      "operation": "ChamferFeature",
+      "actual_model_tokens": 755,
+      "conditioning_tokens": 705,
+      "modality_mask_valid": true
+    },
+    {
+      "identity": [
+        "zero2cad100k-train",
+        "sample-00212",
+        "000",
+        "v000"
+      ],
+      "action_index": 0,
+      "operation": "Sketch",
+      "actual_model_tokens": 922,
+      "conditioning_tokens": 705,
+      "modality_mask_valid": true
+    },
+    {
+      "identity": [
+        "zero2cad100k-train",
+        "sample-00212",
+        "000",
+        "v000"
+      ],
+      "action_index": 1,
+      "operation": "ExtrudeFeature",
+      "actual_model_tokens": 762,
+      "conditioning_tokens": 705,
+      "modality_mask_valid": true
+    },
+    {
+      "identity": [
+        "zero2cad100k-train",
+        "sample-00212",
+        "000",
+        "v000"
+      ],
+      "action_index": 2,
+      "operation": "Sketch",
+      "actual_model_tokens": 13117,
+      "conditioning_tokens": 705,
+      "modality_mask_valid": true
+    },
+    {
+      "identity": [
+        "zero2cad100k-train",
+        "sample-00212",
+        "000",
+        "v000"
+      ],
+      "action_index": 3,
+      "operation": "ExtrudeFeature",
+      "actual_model_tokens": 834,
+      "conditioning_tokens": 705,
+      "modality_mask_valid": true
+    },
+    {
+      "identity": [
+        "zero2cad100k-train",
+        "sample-00212",
+        "000",
+        "v000"
+      ],
+      "action_index": 4,
+      "operation": "ChamferFeature",
+      "actual_model_tokens": 2063,
+      "conditioning_tokens": 705,
+      "modality_mask_valid": true
+    },
+    {
+      "identity": [
+        "zero2cad100k-train",
+        "sample-00212",
+        "000",
+        "v000"
+      ],
+      "action_index": 5,
+      "operation": "Sketch",
+      "actual_model_tokens": 1078,
+      "conditioning_tokens": 705,
+      "modality_mask_valid": true
+    },
+    {
+      "identity": [
+        "zero2cad100k-train",
+        "sample-00212",
+        "000",
+        "v000"
+      ],
+      "action_index": 6,
+      "operation": "RevolveFeature",
+      "actual_model_tokens": 758,
+      "conditioning_tokens": 705,
+      "modality_mask_valid": true
+    },
+    {
+      "identity": [
+        "zero2cad100k-train",
+        "sample-00212",
+        "000",
+        "v000"
+      ],
+      "action_index": 7,
+      "operation": "BooleanFeature",
+      "actual_model_tokens": 733,
+      "conditioning_tokens": 705,
+      "modality_mask_valid": true
+    },
+    {
+      "identity": [
+        "zero2cad100k-train",
+        "sample-00212",
+        "000",
+        "v000"
+      ],
+      "action_index": 8,
+      "operation": "Sketch",
+      "actual_model_tokens": 1072,
+      "conditioning_tokens": 705,
+      "modality_mask_valid": true
+    },
+    {
+      "identity": [
+        "zero2cad100k-train",
+        "sample-00212",
+        "000",
+        "v000"
+      ],
+      "action_index": 9,
+      "operation": "RevolveFeature",
+      "actual_model_tokens": 758,
+      "conditioning_tokens": 705,
+      "modality_mask_valid": true
+    },
+    {
+      "identity": [
+        "zero2cad100k-train",
+        "sample-00212",
+        "000",
+        "v000"
+      ],
+      "action_index": 10,
+      "operation": "BooleanFeature",
+      "actual_model_tokens": 733,
+      "conditioning_tokens": 705,
+      "modality_mask_valid": true
+    },
+    {
+      "identity": [
+        "zero2cad100k-train",
+        "sample-00212",
+        "000",
+        "v000"
+      ],
+      "action_index": 11,
+      "operation": "Sketch",
+      "actual_model_tokens": 1080,
+      "conditioning_tokens": 705,
+      "modality_mask_valid": true
+    },
+    {
+      "identity": [
+        "zero2cad100k-train",
+        "sample-00212",
+        "000",
+        "v000"
+      ],
+      "action_index": 12,
+      "operation": "RevolveFeature",
+      "actual_model_tokens": 758,
+      "conditioning_tokens": 705,
+      "modality_mask_valid": true
+    },
+    {
+      "identity": [
+        "zero2cad100k-train",
+        "sample-00212",
+        "000",
+        "v000"
+      ],
+      "action_index": 13,
+      "operation": "BooleanFeature",
+      "actual_model_tokens": 733,
+      "conditioning_tokens": 705,
+      "modality_mask_valid": true
+    },
+    {
+      "identity": [
+        "zero2cad100k-train",
+        "sample-00212",
+        "000",
+        "v000"
+      ],
+      "action_index": 14,
+      "operation": "Sketch",
+      "actual_model_tokens": 1068,
+      "conditioning_tokens": 705,
+      "modality_mask_valid": true
+    },
+    {
+      "identity": [
+        "zero2cad100k-train",
+        "sample-00212",
+        "000",
+        "v000"
+      ],
+      "action_index": 15,
+      "operation": "RevolveFeature",
+      "actual_model_tokens": 758,
+      "conditioning_tokens": 705,
+      "modality_mask_valid": true
+    },
+    {
+      "identity": [
+        "zero2cad100k-train",
+        "sample-00212",
+        "000",
+        "v000"
+      ],
+      "action_index": 16,
+      "operation": "BooleanFeature",
+      "actual_model_tokens": 733,
+      "conditioning_tokens": 705,
+      "modality_mask_valid": true
+    },
+    {
+      "identity": [
+        "zero2cad100k-train",
+        "sample-00212",
+        "000",
+        "v000"
+      ],
+      "action_index": 17,
+      "operation": "Sketch",
+      "actual_model_tokens": 944,
+      "conditioning_tokens": 705,
+      "modality_mask_valid": true
+    },
+    {
+      "identity": [
+        "zero2cad100k-train",
+        "sample-00212",
+        "000",
+        "v000"
+      ],
+      "action_index": 18,
+      "operation": "ExtrudeFeature",
+      "actual_model_tokens": 767,
+      "conditioning_tokens": 705,
+      "modality_mask_valid": true
+    },
+    {
+      "identity": [
+        "zero2cad100k-train",
+        "sample-07998",
+        "000",
+        "v000"
+      ],
+      "action_index": 0,
+      "operation": "Sketch",
+      "actual_model_tokens": 804,
+      "conditioning_tokens": 705,
+      "modality_mask_valid": true
+    },
+    {
+      "identity": [
+        "zero2cad100k-train",
+        "sample-07998",
+        "000",
+        "v000"
+      ],
+      "action_index": 1,
+      "operation": "ExtrudeFeature",
+      "actual_model_tokens": 761,
+      "conditioning_tokens": 705,
+      "modality_mask_valid": true
+    },
+    {
+      "identity": [
+        "zero2cad100k-train",
+        "sample-07998",
+        "000",
+        "v000"
+      ],
+      "action_index": 2,
+      "operation": "ShellFeature",
+      "actual_model_tokens": 737,
+      "conditioning_tokens": 705,
+      "modality_mask_valid": true
+    },
+    {
+      "identity": [
+        "zero2cad100k-train",
+        "sample-07998",
+        "000",
+        "v000"
+      ],
+      "action_index": 3,
+      "operation": "FilletFeature",
+      "actual_model_tokens": 728,
+      "conditioning_tokens": 705,
+      "modality_mask_valid": true
+    },
+    {
+      "identity": [
+        "zero2cad100k-train",
+        "sample-07998",
+        "000",
+        "v000"
+      ],
+      "action_index": 4,
+      "operation": "Sketch",
+      "actual_model_tokens": 942,
+      "conditioning_tokens": 705,
+      "modality_mask_valid": true
+    },
+    {
+      "identity": [
+        "zero2cad100k-train",
+        "sample-07998",
+        "000",
+        "v000"
+      ],
+      "action_index": 5,
+      "operation": "ExtrudeFeature",
+      "actual_model_tokens": 762,
+      "conditioning_tokens": 705,
+      "modality_mask_valid": true
+    },
+    {
+      "identity": [
+        "zero2cad100k-train",
+        "sample-07998",
+        "000",
+        "v000"
+      ],
+      "action_index": 6,
+      "operation": "BooleanFeature",
+      "actual_model_tokens": 736,
+      "conditioning_tokens": 705,
+      "modality_mask_valid": true
+    },
+    {
+      "identity": [
+        "zero2cad100k-train",
+        "sample-07998",
+        "000",
+        "v000"
+      ],
+      "action_index": 7,
+      "operation": "Sketch",
+      "actual_model_tokens": 1848,
+      "conditioning_tokens": 705,
+      "modality_mask_valid": true
+    },
+    {
+      "identity": [
+        "zero2cad100k-train",
+        "sample-07998",
+        "000",
+        "v000"
+      ],
+      "action_index": 8,
+      "operation": "ExtrudeFeature",
+      "actual_model_tokens": 818,
+      "conditioning_tokens": 705,
+      "modality_mask_valid": true
+    },
+    {
+      "identity": [
+        "zero2cad100k-train",
+        "sample-08004",
+        "000",
+        "v000"
+      ],
+      "action_index": 0,
+      "operation": "Sketch",
+      "actual_model_tokens": 1242,
+      "conditioning_tokens": 705,
+      "modality_mask_valid": true
+    },
+    {
+      "identity": [
+        "zero2cad100k-train",
+        "sample-08004",
+        "000",
+        "v000"
+      ],
+      "action_index": 1,
+      "operation": "ExtrudeFeature",
+      "actual_model_tokens": 761,
+      "conditioning_tokens": 705,
+      "modality_mask_valid": true
+    },
+    {
+      "identity": [
+        "zero2cad100k-train",
+        "sample-08004",
+        "000",
+        "v000"
+      ],
+      "action_index": 2,
+      "operation": "ChamferFeature",
+      "actual_model_tokens": 767,
+      "conditioning_tokens": 705,
+      "modality_mask_valid": true
+    },
+    {
+      "identity": [
+        "zero2cad100k-train",
+        "sample-08004",
+        "000",
+        "v000"
+      ],
+      "action_index": 3,
+      "operation": "Sketch",
+      "actual_model_tokens": 945,
+      "conditioning_tokens": 705,
+      "modality_mask_valid": true
+    },
+    {
+      "identity": [
+        "zero2cad100k-train",
+        "sample-08004",
+        "000",
+        "v000"
+      ],
+      "action_index": 4,
+      "operation": "ExtrudeFeature",
+      "actual_model_tokens": 765,
+      "conditioning_tokens": 705,
+      "modality_mask_valid": true
+    },
+    {
+      "identity": [
+        "zero2cad100k-train",
+        "sample-08004",
+        "000",
+        "v000"
+      ],
+      "action_index": 5,
+      "operation": "FilletFeature",
+      "actual_model_tokens": 765,
+      "conditioning_tokens": 705,
+      "modality_mask_valid": true
+    },
+    {
+      "identity": [
+        "zero2cad100k-train",
+        "sample-07997",
+        "000",
+        "v000"
+      ],
+      "action_index": 0,
+      "operation": "Sketch",
+      "actual_model_tokens": 949,
+      "conditioning_tokens": 705,
+      "modality_mask_valid": true
+    },
+    {
+      "identity": [
+        "zero2cad100k-train",
+        "sample-07997",
+        "000",
+        "v000"
+      ],
+      "action_index": 1,
+      "operation": "ExtrudeFeature",
+      "actual_model_tokens": 762,
+      "conditioning_tokens": 705,
+      "modality_mask_valid": true
+    },
+    {
+      "identity": [
+        "zero2cad100k-train",
+        "sample-07997",
+        "000",
+        "v000"
+      ],
+      "action_index": 2,
+      "operation": "ShellFeature",
+      "actual_model_tokens": 737,
+      "conditioning_tokens": 705,
+      "modality_mask_valid": true
+    },
+    {
+      "identity": [
+        "zero2cad100k-train",
+        "sample-07997",
+        "000",
+        "v000"
+      ],
+      "action_index": 3,
+      "operation": "ChamferFeature",
+      "actual_model_tokens": 804,
+      "conditioning_tokens": 705,
+      "modality_mask_valid": true
+    },
+    {
+      "identity": [
+        "zero2cad100k-train",
+        "sample-07997",
+        "000",
+        "v000"
+      ],
+      "action_index": 4,
+      "operation": "Sketch",
+      "actual_model_tokens": 1869,
+      "conditioning_tokens": 705,
+      "modality_mask_valid": true
+    },
+    {
+      "identity": [
+        "zero2cad100k-train",
+        "sample-07997",
+        "000",
+        "v000"
+      ],
+      "action_index": 5,
+      "operation": "ExtrudeFeature",
+      "actual_model_tokens": 780,
+      "conditioning_tokens": 705,
+      "modality_mask_valid": true
+    },
+    {
+      "identity": [
+        "zero2cad100k-train",
+        "sample-07997",
+        "000",
+        "v000"
+      ],
+      "action_index": 6,
+      "operation": "Sketch",
+      "actual_model_tokens": 1686,
+      "conditioning_tokens": 705,
+      "modality_mask_valid": true
+    },
+    {
+      "identity": [
+        "zero2cad100k-train",
+        "sample-07997",
+        "000",
+        "v000"
+      ],
+      "action_index": 7,
+      "operation": "ExtrudeFeature",
+      "actual_model_tokens": 818,
+      "conditioning_tokens": 705,
+      "modality_mask_valid": true
+    },
+    {
+      "identity": [
+        "zero2cad100k-train",
+        "sample-08019",
+        "000",
+        "v000"
+      ],
+      "action_index": 0,
+      "operation": "Sketch",
+      "actual_model_tokens": 930,
+      "conditioning_tokens": 705,
+      "modality_mask_valid": true
+    },
+    {
+      "identity": [
+        "zero2cad100k-train",
+        "sample-08019",
+        "000",
+        "v000"
+      ],
+      "action_index": 1,
+      "operation": "ExtrudeFeature",
+      "actual_model_tokens": 762,
+      "conditioning_tokens": 705,
+      "modality_mask_valid": true
+    },
+    {
+      "identity": [
+        "zero2cad100k-train",
+        "sample-08019",
+        "000",
+        "v000"
+      ],
+      "action_index": 2,
+      "operation": "Sketch",
+      "actual_model_tokens": 930,
+      "conditioning_tokens": 705,
+      "modality_mask_valid": true
+    },
+    {
+      "identity": [
+        "zero2cad100k-train",
+        "sample-08019",
+        "000",
+        "v000"
+      ],
+      "action_index": 3,
+      "operation": "ExtrudeFeature",
+      "actual_model_tokens": 762,
+      "conditioning_tokens": 705,
+      "modality_mask_valid": true
+    },
+    {
+      "identity": [
+        "zero2cad100k-train",
+        "sample-08019",
+        "000",
+        "v000"
+      ],
+      "action_index": 4,
+      "operation": "BooleanFeature",
+      "actual_model_tokens": 733,
+      "conditioning_tokens": 705,
+      "modality_mask_valid": true
+    },
+    {
+      "identity": [
+        "zero2cad100k-train",
+        "sample-08019",
+        "000",
+        "v000"
+      ],
+      "action_index": 5,
+      "operation": "Sketch",
+      "actual_model_tokens": 810,
+      "conditioning_tokens": 705,
+      "modality_mask_valid": true
+    },
+    {
+      "identity": [
+        "zero2cad100k-train",
+        "sample-08019",
+        "000",
+        "v000"
+      ],
+      "action_index": 6,
+      "operation": "ExtrudeFeature",
+      "actual_model_tokens": 762,
+      "conditioning_tokens": 705,
+      "modality_mask_valid": true
+    },
+    {
+      "identity": [
+        "zero2cad100k-train",
+        "sample-08019",
+        "000",
+        "v000"
+      ],
+      "action_index": 7,
+      "operation": "BooleanFeature",
+      "actual_model_tokens": 733,
+      "conditioning_tokens": 705,
+      "modality_mask_valid": true
+    },
+    {
+      "identity": [
+        "zero2cad100k-train",
+        "sample-08019",
+        "000",
+        "v000"
+      ],
+      "action_index": 8,
+      "operation": "Sketch",
+      "actual_model_tokens": 825,
+      "conditioning_tokens": 705,
+      "modality_mask_valid": true
+    },
+    {
+      "identity": [
+        "zero2cad100k-train",
+        "sample-08019",
+        "000",
+        "v000"
+      ],
+      "action_index": 9,
+      "operation": "ExtrudeFeature",
+      "actual_model_tokens": 762,
+      "conditioning_tokens": 705,
+      "modality_mask_valid": true
+    },
+    {
+      "identity": [
+        "zero2cad100k-train",
+        "sample-08019",
+        "000",
+        "v000"
+      ],
+      "action_index": 10,
+      "operation": "BooleanFeature",
+      "actual_model_tokens": 733,
+      "conditioning_tokens": 705,
+      "modality_mask_valid": true
+    },
+    {
+      "identity": [
+        "zero2cad100k-train",
+        "sample-08019",
+        "000",
+        "v000"
+      ],
+      "action_index": 11,
+      "operation": "ChamferFeature",
+      "actual_model_tokens": 743,
+      "conditioning_tokens": 705,
+      "modality_mask_valid": true
+    },
+    {
+      "identity": [
+        "zero2cad100k-train",
+        "sample-08019",
+        "000",
+        "v000"
+      ],
+      "action_index": 12,
+      "operation": "SplitFeature",
+      "actual_model_tokens": 812,
+      "conditioning_tokens": 705,
+      "modality_mask_valid": true
+    },
+    {
+      "identity": [
+        "zero2cad100k-train",
+        "sample-08603",
+        "000",
+        "v000"
+      ],
+      "action_index": 0,
+      "operation": "Sketch",
+      "actual_model_tokens": 838,
+      "conditioning_tokens": 705,
+      "modality_mask_valid": true
+    },
+    {
+      "identity": [
+        "zero2cad100k-train",
+        "sample-08603",
+        "000",
+        "v000"
+      ],
+      "action_index": 1,
+      "operation": "ExtrudeFeature",
+      "actual_model_tokens": 761,
+      "conditioning_tokens": 705,
+      "modality_mask_valid": true
+    },
+    {
+      "identity": [
+        "zero2cad100k-train",
+        "sample-08603",
+        "000",
+        "v000"
+      ],
+      "action_index": 2,
+      "operation": "ChamferFeature",
+      "actual_model_tokens": 737,
+      "conditioning_tokens": 705,
+      "modality_mask_valid": true
+    },
+    {
+      "identity": [
+        "zero2cad100k-train",
+        "sample-08603",
+        "000",
+        "v000"
+      ],
+      "action_index": 3,
+      "operation": "FilletFeature",
+      "actual_model_tokens": 747,
+      "conditioning_tokens": 705,
+      "modality_mask_valid": true
+    },
+    {
+      "identity": [
+        "zero2cad100k-train",
+        "sample-08603",
+        "000",
+        "v000"
+      ],
+      "action_index": 4,
+      "operation": "FilletFeature",
+      "actual_model_tokens": 747,
+      "conditioning_tokens": 705,
+      "modality_mask_valid": true
+    },
+    {
+      "identity": [
+        "zero2cad100k-train",
+        "sample-08603",
+        "000",
+        "v000"
+      ],
+      "action_index": 5,
+      "operation": "ShellFeature",
+      "actual_model_tokens": 737,
+      "conditioning_tokens": 705,
+      "modality_mask_valid": true
+    },
+    {
+      "identity": [
+        "zero2cad100k-train",
+        "sample-08603",
+        "000",
+        "v000"
+      ],
+      "action_index": 6,
+      "operation": "Sketch",
+      "actual_model_tokens": 946,
+      "conditioning_tokens": 705,
+      "modality_mask_valid": true
+    },
+    {
+      "identity": [
+        "zero2cad100k-train",
+        "sample-08603",
+        "000",
+        "v000"
+      ],
+      "action_index": 7,
+      "operation": "ExtrudeFeature",
+      "actual_model_tokens": 762,
+      "conditioning_tokens": 705,
+      "modality_mask_valid": true
+    },
+    {
+      "identity": [
+        "zero2cad100k-train",
+        "sample-08603",
+        "000",
+        "v000"
+      ],
+      "action_index": 8,
+      "operation": "TransformFeature",
+      "actual_model_tokens": 730,
+      "conditioning_tokens": 705,
+      "modality_mask_valid": true
+    },
+    {
+      "identity": [
+        "zero2cad100k-train",
+        "sample-08603",
+        "000",
+        "v000"
+      ],
+      "action_index": 9,
+      "operation": "MirrorFeature",
+      "actual_model_tokens": 768,
+      "conditioning_tokens": 705,
+      "modality_mask_valid": true
+    },
+    {
+      "identity": [
+        "zero2cad100k-train",
+        "sample-08603",
+        "000",
+        "v000"
+      ],
+      "action_index": 10,
+      "operation": "BooleanFeature",
+      "actual_model_tokens": 736,
+      "conditioning_tokens": 705,
+      "modality_mask_valid": true
+    },
+    {
+      "identity": [
+        "zero2cad100k-train",
+        "sample-08603",
+        "000",
+        "v000"
+      ],
+      "action_index": 11,
+      "operation": "BooleanFeature",
+      "actual_model_tokens": 736,
+      "conditioning_tokens": 705,
+      "modality_mask_valid": true
+    },
+    {
+      "identity": [
+        "zero2cad100k-train",
+        "sample-08603",
+        "000",
+        "v000"
+      ],
+      "action_index": 12,
+      "operation": "Sketch",
+      "actual_model_tokens": 808,
+      "conditioning_tokens": 705,
+      "modality_mask_valid": true
+    },
+    {
+      "identity": [
+        "zero2cad100k-train",
+        "sample-08603",
+        "000",
+        "v000"
+      ],
+      "action_index": 13,
+      "operation": "ExtrudeFeature",
+      "actual_model_tokens": 762,
+      "conditioning_tokens": 705,
+      "modality_mask_valid": true
+    },
+    {
+      "identity": [
+        "zero2cad100k-train",
+        "sample-08603",
+        "000",
+        "v000"
+      ],
+      "action_index": 14,
+      "operation": "Sketch",
+      "actual_model_tokens": 809,
+      "conditioning_tokens": 705,
+      "modality_mask_valid": true
+    },
+    {
+      "identity": [
+        "zero2cad100k-train",
+        "sample-08603",
+        "000",
+        "v000"
+      ],
+      "action_index": 15,
+      "operation": "ExtrudeFeature",
+      "actual_model_tokens": 762,
+      "conditioning_tokens": 705,
+      "modality_mask_valid": true
+    },
+    {
+      "identity": [
+        "zero2cad100k-train",
+        "sample-08603",
+        "000",
+        "v000"
+      ],
+      "action_index": 16,
+      "operation": "BooleanFeature",
+      "actual_model_tokens": 736,
+      "conditioning_tokens": 705,
+      "modality_mask_valid": true
+    },
+    {
+      "identity": [
+        "zero2cad100k-train",
+        "sample-08603",
+        "000",
+        "v000"
+      ],
+      "action_index": 17,
+      "operation": "BooleanFeature",
+      "actual_model_tokens": 739,
+      "conditioning_tokens": 705,
+      "modality_mask_valid": true
+    },
+    {
+      "identity": [
+        "zero2cad100k-train",
+        "sample-08000",
+        "000",
+        "v000"
+      ],
+      "action_index": 0,
+      "operation": "Sketch",
+      "actual_model_tokens": 922,
+      "conditioning_tokens": 705,
+      "modality_mask_valid": true
+    },
+    {
+      "identity": [
+        "zero2cad100k-train",
+        "sample-08000",
+        "000",
+        "v000"
+      ],
+      "action_index": 1,
+      "operation": "ExtrudeFeature",
+      "actual_model_tokens": 761,
+      "conditioning_tokens": 705,
+      "modality_mask_valid": true
+    },
+    {
+      "identity": [
+        "zero2cad100k-train",
+        "sample-08000",
+        "000",
+        "v000"
+      ],
+      "action_index": 2,
+      "operation": "Sketch",
+      "actual_model_tokens": 943,
+      "conditioning_tokens": 705,
+      "modality_mask_valid": true
+    },
+    {
+      "identity": [
+        "zero2cad100k-train",
+        "sample-08000",
+        "000",
+        "v000"
+      ],
+      "action_index": 3,
+      "operation": "ExtrudeFeature",
+      "actual_model_tokens": 768,
+      "conditioning_tokens": 705,
+      "modality_mask_valid": true
+    },
+    {
+      "identity": [
+        "zero2cad100k-train",
+        "sample-08018",
+        "000",
+        "v000"
+      ],
+      "action_index": 0,
+      "operation": "Sketch",
+      "actual_model_tokens": 804,
+      "conditioning_tokens": 705,
+      "modality_mask_valid": true
+    },
+    {
+      "identity": [
+        "zero2cad100k-train",
+        "sample-08018",
+        "000",
+        "v000"
+      ],
+      "action_index": 1,
+      "operation": "ExtrudeFeature",
+      "actual_model_tokens": 761,
+      "conditioning_tokens": 705,
+      "modality_mask_valid": true
+    },
+    {
+      "identity": [
+        "zero2cad100k-train",
+        "sample-08018",
+        "000",
+        "v000"
+      ],
+      "action_index": 2,
+      "operation": "ShellFeature",
+      "actual_model_tokens": 737,
+      "conditioning_tokens": 705,
+      "modality_mask_valid": true
+    },
+    {
+      "identity": [
+        "zero2cad100k-train",
+        "sample-08018",
+        "000",
+        "v000"
+      ],
+      "action_index": 3,
+      "operation": "Sketch",
+      "actual_model_tokens": 807,
+      "conditioning_tokens": 705,
+      "modality_mask_valid": true
+    },
+    {
+      "identity": [
+        "zero2cad100k-train",
+        "sample-08018",
+        "000",
+        "v000"
+      ],
+      "action_index": 4,
+      "operation": "ExtrudeFeature",
+      "actual_model_tokens": 762,
+      "conditioning_tokens": 705,
+      "modality_mask_valid": true
+    },
+    {
+      "identity": [
+        "zero2cad100k-train",
+        "sample-08018",
+        "000",
+        "v000"
+      ],
+      "action_index": 5,
+      "operation": "TransformFeature",
+      "actual_model_tokens": 731,
+      "conditioning_tokens": 705,
+      "modality_mask_valid": true
+    },
+    {
+      "identity": [
+        "zero2cad100k-train",
+        "sample-08018",
+        "000",
+        "v000"
+      ],
+      "action_index": 6,
+      "operation": "BooleanFeature",
+      "actual_model_tokens": 733,
+      "conditioning_tokens": 705,
+      "modality_mask_valid": true
+    },
+    {
+      "identity": [
+        "zero2cad100k-train",
+        "sample-08018",
+        "000",
+        "v000"
+      ],
+      "action_index": 7,
+      "operation": "Sketch",
+      "actual_model_tokens": 948,
+      "conditioning_tokens": 705,
+      "modality_mask_valid": true
+    },
+    {
+      "identity": [
+        "zero2cad100k-train",
+        "sample-08018",
+        "000",
+        "v000"
+      ],
+      "action_index": 8,
+      "operation": "ExtrudeFeature",
+      "actual_model_tokens": 763,
+      "conditioning_tokens": 705,
+      "modality_mask_valid": true
+    },
+    {
+      "identity": [
+        "zero2cad100k-train",
+        "sample-08018",
+        "000",
+        "v000"
+      ],
+      "action_index": 9,
+      "operation": "TransformFeature",
+      "actual_model_tokens": 731,
+      "conditioning_tokens": 705,
+      "modality_mask_valid": true
+    },
+    {
+      "identity": [
+        "zero2cad100k-train",
+        "sample-08018",
+        "000",
+        "v000"
+      ],
+      "action_index": 10,
+      "operation": "BooleanFeature",
+      "actual_model_tokens": 736,
+      "conditioning_tokens": 705,
+      "modality_mask_valid": true
+    }
+  ],
+  "total_actions": 115,
+  "max_model_tokens": 13117
+}

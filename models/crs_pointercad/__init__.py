@@ -31,6 +31,7 @@ from .sequence import Stage2QwenCollator, Stage2Sequence, TargetPosition, frozen
 from .brep_bridge import PreparedBRep, PreparedSnapshot, FrozenCandidateKey, load_prepared_brep, load_prepared_state, save_prepared_brep, validate_candidate_alignment
 from .training import PreparedStage2Corpus, training_action_loss
 from .images import Stage2ImageManifest, Zero2CADArrowImageProvider
+from .native_v05 import CertifiedPointerV05Corpus, CertifiedRecordV05, validate_v05_targets
 
 __all__ = [
     "ActionAST", "BodyCandidateEncoder", "BodyRecord", "BodyVersionRegistry", "CRSExpandedPointerCAD", "Curve3DEncoder",
@@ -46,4 +47,5 @@ __all__ = [
     "PreparedSnapshot", "FrozenCandidateKey", "load_prepared_state",
     "PreparedStage2Corpus", "training_action_loss",
     "Stage2ImageManifest", "Zero2CADArrowImageProvider",
+    "CertifiedPointerV05Corpus", "CertifiedRecordV05", "validate_v05_targets",
 ]

@@ -1,0 +1,313 @@
+"""Certified Pointer v0.5 release consumer. No OCC resolution or replay."""
+from __future__ import annotations
+
+from collections import Counter
+from dataclasses import dataclass
+import hashlib
+import json
+import math
+from pathlib import Path
+import subprocess
+from typing import Any, Mapping
+
+from .brep_bridge import PackedV2Record, FrozenCandidateKey
+from .heads import RECORD_DIMS_V05
+from .images import Zero2CADArrowImageProvider
+from .contracts import PointerType
+
+V05 = "0.5-causal-targets"
+CHANNELS = ("grammar_targets", "pointer_targets", "parameter_targets", "geometry_scalar_targets",
+            "record_targets", "declaration_targets", "text_targets", "deterministic_targets", "derived_targets")
+UNITS = {"LENGTH": "metre", "ANGLE": "radian", "SCALAR": "dimensionless", "INTEGER": "integer"}
+
+
+def canonical_digest(value):
+    return hashlib.sha256(json.dumps(value, sort_keys=True, ensure_ascii=False,
+                                    allow_nan=False, separators=(",", ":")).encode()).hexdigest()
+
+
+def file_sha(path):
+    digest = hashlib.sha256()
+    with Path(path).open("rb") as source:
+        for chunk in iter(lambda: source.read(8 << 20), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+def require(condition, message):
+    if not condition:
+        raise ValueError(message)
+
+
+def supervision_dispatch(record):
+    """Reject mixed versions; absent legacy tags retain the existing fixture API."""
+    version = record.get("supervision_version", "0.4-causal-targets")
+    profile = record.get("profile", {"name": "pointer", "version": "0.1"})
+    expected = {"0.4-causal-targets": "0.1", V05: "0.2"}
+    require(version in expected and profile == {"name": "pointer", "version": expected.get(version)},
+            "unsupported representation/supervision combination")
+    return version
+
+
+def validate_v05_targets(record):
+    """Check consumer ownership against B1 descriptors, never token searches.
+
+    Full semantic/grammar validation remains B3's responsibility. This check
+    makes dropping a consumer channel or introducing a second loss an error.
+    """
+    require(supervision_dispatch(record) == V05 and record.get("ownership_version") == "numeric-ownership-v1",
+            "unsupported v0.5 ownership contract")
+    require(all(isinstance(record.get(k), list) for k in CHANNELS), "missing v0.5 target channel")
+    command = record["command"]
+    atoms, descriptors = command["tokens"], command["emission_descriptors"]
+    require([d["position"] for d in descriptors] == list(range(len(atoms))), "missing ordered emission descriptors")
+    n = len(command["action_boundaries"])
+    require(command["operations"] and len(command["operations"]) == n, "missing action operations")
+    grammar, numeric, text, deterministic, pointer = {}, {}, {}, {}, {}
+
+    def located(target, category):
+        pos = target["position"]
+        require(type(pos) is int and 0 <= pos < len(atoms), "invalid target atom position")
+        d = descriptors[pos]
+        require(d["category"] == category and target["action_index"] == d["action_index"]
+                and target["field"] == d["field"] and target["json_path"] == d["json_path"],
+                "target position/field/provenance differs from emission")
+        span = target["span"]
+        require(type(span["start"]) is int and type(span["end"]) is int
+                and 0 <= span["start"] <= pos < span["end"] <= len(atoms), "invalid target span")
+        return pos, d
+
+    for target in record["grammar_targets"]:
+        pos, d = located(target, descriptors[target["position"]]["category"])
+        require(d["category"] in {"grammar", "pointer"} and pos not in grammar
+                and atoms[pos] == target["label"]
+                and record["grammar_vocabulary"][target["label_index"]] == target["label"], "invalid finite grammar label")
+        grammar[pos] = target
+    for target in record["pointer_targets"]:
+        pos, _ = located(target, "pointer")
+        require(pos not in pointer and target["kind"] == target["target_candidate"]["kind"], "duplicate/wrong pointer kind")
+        require("PTR_" + target["kind"] in {p.value for p in PointerType},
+                f"v0.5 consumer has no prediction head for {target['kind']}")
+        pointer[pos] = target
+
+    def component(target, owner):
+        pos, d = located(target, "numeric")
+        value = target["value"]
+        require(pos not in numeric, "duplicate numeric ownership")
+        require(type(value) in (int, float) and math.isfinite(value) and float(atoms[pos]) == value
+                and target["kind"] == d["numeric_kind"] and target["unit"] == UNITS[target["kind"]]
+                and target["marker_position"] == d["marker_position"]
+                and target.get("record_id") == d["record_id"] and target.get("component") == d["component"],
+                "numeric value/type/unit/component/marker differs")
+        numeric[pos] = owner
+
+    for channel in ("parameter_targets", "geometry_scalar_targets"):
+        for target in record[channel]:
+            component(target, channel)
+    record_ids = {}
+    layouts = {r["record_id"]: r for r in command["record_layouts"]}
+    for target in record["record_targets"]:
+        rid = target["record_id"]
+        require(rid not in record_ids and rid in layouts, "duplicate/missing record descriptor")
+        layout = layouts[rid]
+        require(all(target[k] == layout[k] for k in ("position", "action_index", "field", "json_path", "record_type", "derivation_version"))
+                and target["coordinate_context"] == descriptors[target["position"]]["coordinate_context"],
+                "record layout/type/frame/provenance differs")
+        record_ids[rid] = target
+        owner = target["numeric_owner"]
+        if owner == "record":
+            require(target["record_type"] in RECORD_DIMS_V05 and
+                    len(target["components"]) == RECORD_DIMS_V05[target["record_type"]]
+                    and not target["geometry_scalar_positions"], "unsupported/wrong record dimensions")
+            for c in target["components"]:
+                require(c["record_id"] == rid, "record component owner differs")
+                component(c, "record_targets")
+            require([[c["component"], c["position"]] for c in target["components"]] == layout["components"], "record component order differs")
+        else:
+            require(owner == "geometry_scalars" and not target["components"], "unknown/duplicated record ownership")
+            expected = [t["position"] for t in record["geometry_scalar_targets"] if t["record_id"] == rid]
+            require(target["geometry_scalar_positions"] == expected, "record association lacks scalar owners")
+    for target in record["text_targets"]:
+        pos, _ = located(target, "text")
+        require(pos not in text and isinstance(target["value"], str) and json.loads(atoms[pos]) == target["value"],
+                "invalid variable TEXT target")
+        text[pos] = target
+    for target in record["deterministic_targets"]:
+        pos, _ = located(target, "deterministic_id")
+        require(target["prediction"] is False and target["value"] == atoms[pos] and pos not in deterministic,
+                "deterministic identifiers cannot own prediction losses")
+        deterministic[pos] = target
+    expected = {kind: {d["position"] for d in descriptors if d["category"] == kind}
+                for kind in ("numeric", "pointer", "text", "deterministic_id")}
+    require(set(grammar) == {d["position"] for d in descriptors if d["category"] in {"grammar", "pointer"}}
+            and set(numeric) == expected["numeric"] and set(pointer) == expected["pointer"]
+            and set(text) == expected["text"] and set(deterministic) == expected["deterministic_id"],
+            "incomplete emitted-field supervision ownership")
+    require(set(record_ids) == set(layouts), "missing record association channel")
+    require(len(record["declaration_targets"]) == len(command["declaration_layouts"]), "missing declaration supervision")
+    for declaration, layout in zip(record["declaration_targets"], command["declaration_layouts"]):
+        require(declaration["numeric_ownership"] == "association_only" and
+                all(declaration[k] == layout[k] for k in ("position", "id_position", "reference_id", "role_count_position",
+                                                        "role_positions", "source_label_positions", "source_pointer_position",
+                                                        "direction_record_id", "mode_position", "text_position")) and
+                declaration["geometry_record_ids"] == layout["geometry_records"], "declaration association differs")
+        require(all(rid in record_ids for rid in declaration["geometry_record_ids"]), "declaration has missing geometry owner")
+        if declaration["direction_record_id"] is not None:
+            require(declaration["direction_record_id"] in record_ids, "declaration direction owner missing")
+        require(declaration["source_pointer_position"] is None or declaration["source_pointer_position"] in pointer,
+                "declaration source pointer owner missing")
+        require(declaration["text_position"] is None or declaration["text_position"] in text, "declaration TEXT owner missing")
+    require(all(t["prediction"] is False for t in record["derived_targets"]), "derived fields cannot own prediction losses")
+    return {**{k: len(record[k]) for k in CHANNELS}, "record_owners": sum(t["numeric_owner"] == "record" for t in record["record_targets"]),
+            "record_components": sum(len(t["components"]) for t in record["record_targets"]),
+            "numeric_components": len(numeric)}
+
+
+def verify_pointer_state(target, association, state, pack):
+    """Check a target against the exact pack snapshot and its payload/registry."""
+    proof = association["proof"]
+    provenance = state.certified_provenance
+    kind, step = target["kind"], state.action_index
+    require(state.certified_snapshot is not None and
+            target["execution_id"] == proof["execution_id"] == state.certified_execution_id == provenance["execution_id"]
+            and target["snapshot_step"] == target["execution_action_index"] == proof["snapshot_step"] == step
+            and target["action_index"] + provenance["action_offset"] == step,
+            "mixed execution or stale causal snapshot")
+    require(proof["record_pack_sha256"] == provenance["record_pack_sha256"] and proof["kind"] == kind,
+            "pointer pack/kind provenance differs")
+    state_data, view = provenance["state"], provenance["view"]
+    rows = state_data["candidates"][kind]
+    index = target["target_index"]
+    require(type(index) is int and 0 <= index < len(rows) and proof["bank_index"] == index
+            and rows[index]["key"] == target["target_candidate"] == proof["candidate"], "wrong bank index or CandidateKey")
+    require(proof["ordered_bank_sha256"] == canonical_digest([row["key"] for row in rows])
+            and proof["candidate_row_sha256"] == canonical_digest(rows[index])
+            and proof["state_sha256"] == provenance["state_sha256"] and proof["view_sha256"] == provenance["view_sha256"],
+            "wrong ordered bank, row, state or view identity")
+    require((association["position"], association["action_index"], association["json_path"], association["representative"]) ==
+            (target["position"], target["action_index"], target["json_path"], target["canonical_target"]), "use-site association differs")
+    native = proof["native"]
+    owner = target["target_candidate"]["owner"]
+    if native is not None:
+        require(any(row["owner"] == owner and row["block"] == native["block"] for row in view["owners"]),
+                "Native payload is absent from causal view")
+        block = native["block"]
+        require(hashlib.sha256(pack.archive.read(f"payloads/{block}.json")).hexdigest() == native["metadata_sha256"]
+                and hashlib.sha256(pack.archive.read(f"payloads/{block}.npz")).hexdigest() == native["arrays_sha256"],
+                "Native payload association changed")
+        if kind in {"FACE", "EDGE"}:
+            meta = pack._json(f"payloads/{block}.json")
+            names = ("face_features", "edge_features", "loose_edge_features")
+            require(native["array_name"] in names, "missing topology payload array")
+            keys = meta["keys"][names.index(native["array_name"])]
+            require(type(native["row_index"]) is int and 0 <= native["row_index"] < len(keys)
+                    and keys[native["row_index"]] == target["target_candidate"], "Native row/key association differs")
+    else:
+        registry = proof["registry"]
+        require(registry in {"profiles", "sketch_references", "references"} and owner in state_data[registry],
+                "missing saved construction registry evidence")
+    return FrozenCandidateKey.from_dict(target["target_candidate"])
+
+
+@dataclass(frozen=True)
+class CertifiedRecordV05:
+    identity: tuple[str, str, str, str]
+    supervision: Mapping[str, Any]
+    overlay: Mapping[str, Any]
+    native_root: Path
+    entry: Mapping[str, Any]
+
+
+class CertifiedPointerV05Corpus:
+    """Explicit certified release loading; one bounded Native pack cache."""
+    def __init__(self, release, *, corpus_root, anchors, b3_source, verifier_python,
+                 verification_output, image_index=None, arrow_root=None, image_certification=None,
+                 accepted_b3_commit="88bc60c134c30ae131bb8bcf1be9c17f8d7c3e27"):
+        self.root = Path(release).resolve()
+        self.manifest = json.loads((self.root / "manifest.json").read_text())
+        require((self.manifest["schema"], self.manifest["representation"], self.manifest["supervision"]) ==
+                ("native-v2-pointer-v05-release-v1", "pointer/0.2", V05), "incompatible certified release")
+        output = Path(verification_output).resolve()
+        output.parent.mkdir(parents=True, exist_ok=True)
+        script = Path(__file__).resolve().parents[2] / "scripts/check_pointer_v05_release.py"
+        argv = [str(verifier_python), str(script), "--b3-source", str(b3_source), "--corpus-root", str(corpus_root),
+                "--anchors", str(anchors), "--release", str(self.root), "--output", str(output),
+                "--expected-b3-commit", accepted_b3_commit]
+        with output.with_suffix(".log").open("w") as log:
+            subprocess.run(argv, stdout=log, stderr=subprocess.STDOUT, check=True)
+        receipt = json.loads(output.read_text())
+        require(receipt["release_sha256"] == file_sha(self.root / "manifest.json") and
+                receipt["anchors_sha256"] == file_sha(anchors), "verification receipt identity changed")
+        roots = {r["record_id"]: r for r in receipt["records"]}
+        self.records = {}
+        self.counts = Counter()
+        for entry in self.manifest["entries"]:
+            payload = (self.root / entry["artifact"]).read_bytes()
+            require(hashlib.sha256(payload).hexdigest() == entry["sha256"], "overlay changed after B3 verification")
+            overlay = json.loads(payload)
+            counts = validate_v05_targets(overlay["supervision"])
+            self.counts.update(counts)
+            row = roots[entry["record_id"]]
+            require(row["identity"] == entry["identity"] and row["execution_id"] == entry["execution_id"], "verified record identity differs")
+            conditioning = row["conditioning"]
+            require(conditioning["sha256"] == hashlib.sha256(conditioning["text"].encode()).hexdigest(), "invalid conditioning provenance")
+            supervision = {**overlay["supervision"], "conditioning": {k: conditioning[k] for k in ("text", "source")}}
+            identity = tuple(entry["identity"])
+            self.records[identity] = CertifiedRecordV05(identity, supervision, overlay, Path(row["root"]), entry)
+        self.images = None
+        if image_index is not None:
+            require(arrow_root is not None and image_certification is not None, "images need certified index and actual Arrow root")
+            certificate = json.loads(Path(image_certification).read_text())
+            require(certificate["format"] == "stage2-arrow-image-mapping-certification-v1" and
+                    certificate["index_sha256"] == file_sha(image_index), "image-index certification differs")
+            for record in self.records.values():
+                sources = {s["role"]: s for s in record.overlay["evidence"]["source_artifacts"]}
+                require(certificate["frozen_manifest_sha256"] == sources["frozen_manifest"]["sha256"], "image-to-CRS manifest identity differs")
+            self.images = Zero2CADArrowImageProvider(image_index, arrow_root)
+        self._pack = None
+        self._pack_identity = None
+
+    def __len__(self):
+        return len(self.records)
+
+    def collate_record(self, identity, collator):
+        record = self.records[tuple(identity)]
+        data = record.supervision
+        if collator.stage2_conditioning == "multiview_vlm":
+            require(self.images is not None, "certified CAD record has no verified image source")
+            data = {**data, "images": self.images.images_for(identity)}
+        return collator(data)
+
+    def state_for(self, identity, action_index):
+        record = self.records[tuple(identity)]
+        source = next(s for s in record.overlay["evidence"]["source_artifacts"] if s["role"] == "crs")
+        require(file_sha(source["path"]) == source["sha256"], "source CRS changed after certified admission")
+        if self._pack_identity != record.identity:
+            self.close()
+            self._pack = PackedV2Record(record.native_root / "record.pack", record.entry["record_pack_sha256"])
+            self._pack_identity = record.identity
+        step = action_index + record.supervision["execution"]["action_offset"]
+        state, brep = self._pack.state_for(step, certified_execution_id=record.entry["execution_id"])
+        prefix = f"step-{step:06d}/"
+        state.certified_provenance = {"execution_id": record.entry["execution_id"], "record_pack_sha256": record.entry["record_pack_sha256"],
+                                      "action_offset": record.supervision["execution"]["action_offset"],
+                                      "state": self._pack._json(prefix + "state.json"), "view": self._pack._json(prefix + "view.json"),
+                                      "state_sha256": hashlib.sha256(self._pack.archive.read(prefix + "state.json")).hexdigest(),
+                                      "view_sha256": hashlib.sha256(self._pack.archive.read(prefix + "view.json")).hexdigest(),
+                                      "source_crs_sha256": record.supervision["execution"]["provenance"]["crs_sha256"],
+                                      "verified_pointer_targets": {}}
+        for target, association in zip(record.supervision["pointer_targets"], record.overlay["pointer_associations"]):
+            if target["action_index"] != action_index:
+                continue
+            verify_pointer_state(target, association, state, self._pack)
+            state.certified_provenance["verified_pointer_targets"][target["position"]] = canonical_digest(target)
+            bank = record.supervision["candidate_banks"][target["candidate_bank"]]
+            require([c["key"] for c in bank["candidates"]] ==
+                    [c["key"] for c in state.certified_provenance["state"]["candidates"][target["kind"]]], "supervision bank differs from saved Native order")
+        return state, brep
+
+    def close(self):
+        if self._pack is not None:
+            self._pack.close()
+        self._pack = None
+        self._pack_identity = None

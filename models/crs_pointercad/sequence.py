@@ -40,6 +40,7 @@ class TargetPosition:
     subposition: Any = None
     target_index: int | None = None
     target_candidate: Mapping[str, Any] | None = None
+    source_index: int | None = None
 
 
 @dataclass(frozen=True)
@@ -73,6 +74,15 @@ class Stage2Sequence:
     image_grid_thw: torch.Tensor | None = None
     visual_token_positions: tuple[int, ...] = ()
     context_position: int = 0
+    supervision_version: str = "0.4-causal-targets"
+    scalar_sources: tuple[Mapping[str, Any], ...] = ()
+    text_positions: tuple[TargetPosition, ...] = ()
+    text_targets: tuple[int, ...] = ()
+    declarations: tuple[Mapping[str, Any], ...] = ()
+    deterministic_annotations: tuple[Mapping[str, Any], ...] = ()
+    derived_annotations: tuple[Mapping[str, Any], ...] = ()
+    record_associations: tuple[Mapping[str, Any], ...] = ()
+    supervision_counts: Mapping[str, int] | None = None
 
 
 class Stage2QwenCollator:
@@ -253,6 +263,9 @@ class Stage2QwenCollator:
         return {"input_ids": ids, "attention_mask": mask, "position_ids": positions, "rows": tuple(rows)}
 
     def collate_one(self, record: Mapping[str, Any]) -> Stage2Sequence:
+        from .native_v05 import V05, supervision_dispatch
+        if supervision_dispatch(record) == V05:
+            return self._collate_v05(record)
         command = record.get("command")
         if not isinstance(command, Mapping):
             raise ValueError("frozen record requires command")
@@ -321,6 +334,76 @@ class Stage2QwenCollator:
         self._assert_one_to_one(result)
         return result
 
+    def _collate_v05(self, record: Mapping[str, Any]) -> Stage2Sequence:
+        """Use emitted positions only; each prediction precedes its value.
+
+        Pointer and record markers are legitimate typed conditioning. Their
+        final subtokens anchor predictions; teacher pointer feedback starts at
+        the following subtoken. Numeric literals and TEXT are never inputs to
+        their own prediction. The terminal grammar target is scored on the
+        last action while command boundaries and source indices stay intact.
+        """
+        from .native_v05 import V05, validate_v05_targets
+        counts = validate_v05_targets(record)
+        command = record["command"]
+        atoms, boundaries = command["tokens"], command["action_boundaries"]
+        expected_grammar = {label: index for index, label in enumerate(record["grammar_vocabulary"])}
+        if self.grammar_vocabulary != expected_grammar:
+            raise ValueError("v0.5 consumer vocabulary differs from frozen grammar inventory")
+        (text, source, values, pixels, grid, visual, context) = self._conditioning_prefix(record)
+        prefix_end = len(values)
+        spans = []
+        for position, atom in enumerate(atoms):
+            start = len(values)
+            values.extend(self._encode_atom(atom))
+            action_index = command["emission_descriptors"][position]["action_index"]
+            spans.append(TokenSpan(position, start, len(values), atom, action_index))
+        if self.max_length is not None and len(values) > self.max_length:
+            raise ValueError("v0.5 command exceeds collator max_length")
+        actions = tuple(ActionSpan(b["action_index"], spans[b["start"]].start, spans[b["end"] - 1].end)
+                        for b in boundaries)
+
+        def position(target, kind, index, *, anchor=False):
+            pos = target["position"]
+            span = spans[pos]
+            action = min(target["action_index"], len(actions) - 1)
+            return TargetPosition(kind, pos, span.end - 1 if anchor else span.start - 1,
+                                  action, target["field"], target.get("subposition"), target.get("target_index"),
+                                  target.get("target_candidate"), index)
+
+        grammar = tuple(position(t, "grammar", i) for i, t in enumerate(record["grammar_targets"]))
+        pointers = tuple(position(t, "pointer", i, anchor=True) for i, t in enumerate(record["pointer_targets"]))
+        scalar_sources = tuple({**t, "channel": channel} for channel in ("parameter_targets", "geometry_scalar_targets")
+                               for t in record[channel])
+        scalars = tuple(position(t, "scalar", i) for i, t in enumerate(scalar_sources))
+        owned_records = tuple(t for t in record["record_targets"] if t["numeric_owner"] == "record")
+        records = tuple(position(t, "structured_record", i, anchor=True) for i, t in enumerate(owned_records))
+        text_positions, text_labels = [], []
+        for i, target in enumerate(record["text_targets"]):
+            span = spans[target["position"]]
+            for offset in range(span.end - span.start):
+                text_positions.append(TargetPosition("text", span.command_position, span.start + offset - 1,
+                                                     target["action_index"], target["field"], offset, source_index=i))
+                text_labels.append(values[span.start + offset])
+        result = Stage2Sequence(
+            input_ids=torch.tensor(values, dtype=torch.long), attention_mask=torch.ones(len(values), dtype=torch.long),
+            position_ids=torch.arange(len(values)), conditioning_text=text, conditioning_source=source,
+            conditioning_end=prefix_end, token_spans=tuple(spans), action_boundaries=actions,
+            grammar_positions=grammar, pointer_positions=pointers, scalar_positions=scalars,
+            structured_record_positions=records, feedback_positions=tuple(spans[t.command_position].end for t in pointers),
+            grammar_targets=torch.tensor([t["label_index"] for t in record["grammar_targets"]], dtype=torch.long),
+            scalar_targets=tuple(t["value"] for t in scalar_sources), structured_record_targets=owned_records,
+            decoder_substates=tuple({} for _ in pointers), stage2_conditioning=self.stage2_conditioning,
+            pixel_values=pixels, image_grid_thw=grid, visual_token_positions=visual, context_position=context,
+            supervision_version=V05, scalar_sources=scalar_sources, text_positions=tuple(text_positions),
+            text_targets=tuple(text_labels), declarations=tuple(record["declaration_targets"]),
+            deterministic_annotations=tuple(record["deterministic_targets"]), derived_annotations=tuple(record["derived_targets"]),
+            record_associations=tuple(t for t in record["record_targets"] if t["numeric_owner"] != "record"),
+            supervision_counts=counts,
+        )
+        self._assert_one_to_one(result)
+        return result
+
     @staticmethod
     def _assert_one_to_one(sequence: Stage2Sequence) -> None:
         all_targets = sequence.grammar_positions + sequence.pointer_positions + sequence.scalar_positions + sequence.structured_record_positions
@@ -340,14 +423,27 @@ class Stage2QwenCollator:
 def frozen_grammar_vocabulary(records: Sequence[Mapping[str, Any]]) -> dict[str, int]:
     """Freeze the discrete grammar head labels before any training batches."""
     tokens = set()
+    profile = None
+    v05_inventory = None
     for record in records:
+        from .native_v05 import V05, supervision_dispatch
+        version = supervision_dispatch(record)
+        if profile is not None and profile != version:
+            raise ValueError("grammar vocabulary cannot mix supervision versions")
+        profile = version
+        if version == V05:
+            inventory = tuple(record["grammar_vocabulary"])
+            if v05_inventory is not None and inventory != v05_inventory:
+                raise ValueError("inconsistent frozen v0.5 grammar inventory")
+            v05_inventory = inventory
+            continue
         supervised = {int(target["position"])
                       for category in ("pointer_targets", "parameter_targets", "structured_record_targets")
                       for target in record.get(category, ()) if isinstance(target.get("position"), int)}
         for position, token in enumerate(record["command"]["tokens"]):
             if position not in supervised and not _numeric_atom(token):
                 tokens.add(token)
-    return {token: index for index, token in enumerate(sorted(tokens))}
+    return {token: index for index, token in enumerate(v05_inventory if v05_inventory is not None else sorted(tokens))}
 
 
 def _numeric_atom(token: str) -> bool:

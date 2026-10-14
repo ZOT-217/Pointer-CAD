@@ -72,15 +72,20 @@ RECORD_DIMS = {
     "PLANE3": 9,
     "FRAME3": 12,
 }
+RECORD_DIMS_V05 = {**RECORD_DIMS, "AXIS3": 6, "PLANE3": 12}
 
 
 class NumericHeads(nn.Module):
     """Trainable MODEL_OUTPUT_SCALAR and MODEL_STRUCTURED_NUMERIC heads."""
 
-    def __init__(self, hidden_dim: int):
+    def __init__(self, hidden_dim: int, profile: str = "v04"):
         super().__init__()
+        if profile not in {"v04", "v05"}:
+            raise ValueError("unsupported numeric supervision profile")
+        self.profile = profile
         self.scalar = nn.Linear(hidden_dim, 1)
-        self.records = nn.ModuleDict({name: nn.Linear(hidden_dim, dim) for name, dim in RECORD_DIMS.items()})
+        dims = RECORD_DIMS_V05 if profile == "v05" else RECORD_DIMS
+        self.records = nn.ModuleDict({name: nn.Linear(hidden_dim, dim) for name, dim in dims.items()})
 
     def forward(self, hidden_states: torch.Tensor):
         hidden_states = hidden_states.to(self.scalar.weight.dtype)

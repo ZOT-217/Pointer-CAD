@@ -273,7 +273,7 @@ class PackedV2Record:
         self.owner_bytes += size
         return meta, arrays
 
-    def state_for(self, action_index: int):
+    def state_for(self, action_index: int, *, certified_execution_id=None):
         from .contracts import ExecutionState
         prefix = f"step-{action_index:06d}/"
         if self.fingerprint(self.path) != self.stat_identity:
@@ -329,6 +329,10 @@ class PackedV2Record:
                                for item in state_data["candidates"][kind])
             if len(set(state_keys)) != len(state_keys) or set(state_keys) != set(prepared_keys):
                 raise ValueError(f"native V2 {kind} candidate mismatch")
-        state = ExecutionState.from_runtime_snapshot(PreparedSnapshot(state_data))
+        snapshot = PreparedSnapshot(state_data)
+        state = ExecutionState.from_runtime_snapshot(snapshot)
+        if certified_execution_id is not None:
+            state.certified_snapshot = snapshot
+            state.certified_execution_id = certified_execution_id
         object.__setattr__(brep, "graph", brep.to_dgl())
         return state, brep

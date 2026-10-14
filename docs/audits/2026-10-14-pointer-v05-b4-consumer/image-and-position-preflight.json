@@ -1,0 +1,1130 @@
+{
+  "certified_records": 11,
+  "verified_image_pairs": 11,
+  "multimodal_model_records": 0,
+  "actions": 115,
+  "counts": {
+    "grammar_targets": 4187,
+    "pointer_targets": 702,
+    "parameter_targets": 78,
+    "geometry_scalar_targets": 1335,
+    "record_targets": 379,
+    "declaration_targets": 11,
+    "text_targets": 0,
+    "deterministic_targets": 11,
+    "derived_targets": 563,
+    "record_owners": 42,
+    "record_components": 477,
+    "numeric_components": 1890
+  },
+  "image_records": [
+    {
+      "identity": [
+        "zero2cad100k-train",
+        "sample-00212",
+        "000",
+        "v000"
+      ],
+      "verified_views": 8,
+      "source": {
+        "cadquery_sha256": "79d4bed5c89824608807671346999c277dc5a449678b6d3477a34776bce62197",
+        "corpus_identity": [
+          "zero2cad100k-train",
+          "sample-00212",
+          "000",
+          "v000"
+        ],
+        "dimensions": [
+          256,
+          256
+        ],
+        "source": "upstream_original",
+        "upstream_dataset": "ADSKAILab/Zero-To-CAD-100k",
+        "upstream_row": 212,
+        "upstream_split": "test",
+        "view_fields": [
+          "image_0",
+          "image_1",
+          "image_2",
+          "image_3",
+          "image_4",
+          "image_5",
+          "image_6",
+          "image_7"
+        ]
+      },
+      "image_grid": [
+        [
+          1,
+          18,
+          18
+        ],
+        [
+          1,
+          18,
+          18
+        ],
+        [
+          1,
+          18,
+          18
+        ],
+        [
+          1,
+          18,
+          18
+        ],
+        [
+          1,
+          18,
+          18
+        ],
+        [
+          1,
+          18,
+          18
+        ],
+        [
+          1,
+          18,
+          18
+        ],
+        [
+          1,
+          18,
+          18
+        ]
+      ],
+      "visual_tokens": 648,
+      "pixel_values_shape": [
+        2592,
+        1176
+      ]
+    },
+    {
+      "identity": [
+        "zero2cad100k-train",
+        "sample-07997",
+        "000",
+        "v000"
+      ],
+      "verified_views": 8,
+      "source": {
+        "cadquery_sha256": "3be0cb7535278beae1faed9855e9e93e340ad22c3513cc4be789438b3c7cfe7f",
+        "corpus_identity": [
+          "zero2cad100k-train",
+          "sample-07997",
+          "000",
+          "v000"
+        ],
+        "dimensions": [
+          256,
+          256
+        ],
+        "source": "upstream_original",
+        "upstream_dataset": "ADSKAILab/Zero-To-CAD-100k",
+        "upstream_row": 7997,
+        "upstream_split": "test",
+        "view_fields": [
+          "image_0",
+          "image_1",
+          "image_2",
+          "image_3",
+          "image_4",
+          "image_5",
+          "image_6",
+          "image_7"
+        ]
+      },
+      "image_grid": [
+        [
+          1,
+          18,
+          18
+        ],
+        [
+          1,
+          18,
+          18
+        ],
+        [
+          1,
+          18,
+          18
+        ],
+        [
+          1,
+          18,
+          18
+        ],
+        [
+          1,
+          18,
+          18
+        ],
+        [
+          1,
+          18,
+          18
+        ],
+        [
+          1,
+          18,
+          18
+        ],
+        [
+          1,
+          18,
+          18
+        ]
+      ],
+      "visual_tokens": 648,
+      "pixel_values_shape": [
+        2592,
+        1176
+      ]
+    },
+    {
+      "identity": [
+        "zero2cad100k-train",
+        "sample-07998",
+        "000",
+        "v000"
+      ],
+      "verified_views": 8,
+      "source": {
+        "cadquery_sha256": "aeb2a5124672688d616ca139a0c55d40a83c84fe76893184828da9fd5a6077ef",
+        "corpus_identity": [
+          "zero2cad100k-train",
+          "sample-07998",
+          "000",
+          "v000"
+        ],
+        "dimensions": [
+          256,
+          256
+        ],
+        "source": "upstream_original",
+        "upstream_dataset": "ADSKAILab/Zero-To-CAD-100k",
+        "upstream_row": 7998,
+        "upstream_split": "test",
+        "view_fields": [
+          "image_0",
+          "image_1",
+          "image_2",
+          "image_3",
+          "image_4",
+          "image_5",
+          "image_6",
+          "image_7"
+        ]
+      },
+      "image_grid": [
+        [
+          1,
+          18,
+          18
+        ],
+        [
+          1,
+          18,
+          18
+        ],
+        [
+          1,
+          18,
+          18
+        ],
+        [
+          1,
+          18,
+          18
+        ],
+        [
+          1,
+          18,
+          18
+        ],
+        [
+          1,
+          18,
+          18
+        ],
+        [
+          1,
+          18,
+          18
+        ],
+        [
+          1,
+          18,
+          18
+        ]
+      ],
+      "visual_tokens": 648,
+      "pixel_values_shape": [
+        2592,
+        1176
+      ]
+    },
+    {
+      "identity": [
+        "zero2cad100k-train",
+        "sample-08000",
+        "000",
+        "v000"
+      ],
+      "verified_views": 8,
+      "source": {
+        "cadquery_sha256": "80dc0e552a3ed7c20b3447802c928052c5c953093ed2be0c369dc8a34d5fe5c3",
+        "corpus_identity": [
+          "zero2cad100k-train",
+          "sample-08000",
+          "000",
+          "v000"
+        ],
+        "dimensions": [
+          256,
+          256
+        ],
+        "source": "upstream_original",
+        "upstream_dataset": "ADSKAILab/Zero-To-CAD-100k",
+        "upstream_row": 8000,
+        "upstream_split": "test",
+        "view_fields": [
+          "image_0",
+          "image_1",
+          "image_2",
+          "image_3",
+          "image_4",
+          "image_5",
+          "image_6",
+          "image_7"
+        ]
+      },
+      "image_grid": [
+        [
+          1,
+          18,
+          18
+        ],
+        [
+          1,
+          18,
+          18
+        ],
+        [
+          1,
+          18,
+          18
+        ],
+        [
+          1,
+          18,
+          18
+        ],
+        [
+          1,
+          18,
+          18
+        ],
+        [
+          1,
+          18,
+          18
+        ],
+        [
+          1,
+          18,
+          18
+        ],
+        [
+          1,
+          18,
+          18
+        ]
+      ],
+      "visual_tokens": 648,
+      "pixel_values_shape": [
+        2592,
+        1176
+      ]
+    },
+    {
+      "identity": [
+        "zero2cad100k-train",
+        "sample-08004",
+        "000",
+        "v000"
+      ],
+      "verified_views": 8,
+      "source": {
+        "cadquery_sha256": "a4673bcb8f6808dfaf13504b9fbede7e92a0932eb27f6a0b2051bac3336000c3",
+        "corpus_identity": [
+          "zero2cad100k-train",
+          "sample-08004",
+          "000",
+          "v000"
+        ],
+        "dimensions": [
+          256,
+          256
+        ],
+        "source": "upstream_original",
+        "upstream_dataset": "ADSKAILab/Zero-To-CAD-100k",
+        "upstream_row": 8004,
+        "upstream_split": "test",
+        "view_fields": [
+          "image_0",
+          "image_1",
+          "image_2",
+          "image_3",
+          "image_4",
+          "image_5",
+          "image_6",
+          "image_7"
+        ]
+      },
+      "image_grid": [
+        [
+          1,
+          18,
+          18
+        ],
+        [
+          1,
+          18,
+          18
+        ],
+        [
+          1,
+          18,
+          18
+        ],
+        [
+          1,
+          18,
+          18
+        ],
+        [
+          1,
+          18,
+          18
+        ],
+        [
+          1,
+          18,
+          18
+        ],
+        [
+          1,
+          18,
+          18
+        ],
+        [
+          1,
+          18,
+          18
+        ]
+      ],
+      "visual_tokens": 648,
+      "pixel_values_shape": [
+        2592,
+        1176
+      ]
+    },
+    {
+      "identity": [
+        "zero2cad100k-train",
+        "sample-08018",
+        "000",
+        "v000"
+      ],
+      "verified_views": 8,
+      "source": {
+        "cadquery_sha256": "aeac6673b899618b85baedb939a1d93eb7aa56a06138c6f59aa3d91761c67301",
+        "corpus_identity": [
+          "zero2cad100k-train",
+          "sample-08018",
+          "000",
+          "v000"
+        ],
+        "dimensions": [
+          256,
+          256
+        ],
+        "source": "upstream_original",
+        "upstream_dataset": "ADSKAILab/Zero-To-CAD-100k",
+        "upstream_row": 8018,
+        "upstream_split": "test",
+        "view_fields": [
+          "image_0",
+          "image_1",
+          "image_2",
+          "image_3",
+          "image_4",
+          "image_5",
+          "image_6",
+          "image_7"
+        ]
+      },
+      "image_grid": [
+        [
+          1,
+          18,
+          18
+        ],
+        [
+          1,
+          18,
+          18
+        ],
+        [
+          1,
+          18,
+          18
+        ],
+        [
+          1,
+          18,
+          18
+        ],
+        [
+          1,
+          18,
+          18
+        ],
+        [
+          1,
+          18,
+          18
+        ],
+        [
+          1,
+          18,
+          18
+        ],
+        [
+          1,
+          18,
+          18
+        ]
+      ],
+      "visual_tokens": 648,
+      "pixel_values_shape": [
+        2592,
+        1176
+      ]
+    },
+    {
+      "identity": [
+        "zero2cad100k-train",
+        "sample-08019",
+        "000",
+        "v000"
+      ],
+      "verified_views": 8,
+      "source": {
+        "cadquery_sha256": "f082b8ed6d749058fa33e25ba19c61c6f7ba2a38a772983d77c91e1a95e9833e",
+        "corpus_identity": [
+          "zero2cad100k-train",
+          "sample-08019",
+          "000",
+          "v000"
+        ],
+        "dimensions": [
+          256,
+          256
+        ],
+        "source": "upstream_original",
+        "upstream_dataset": "ADSKAILab/Zero-To-CAD-100k",
+        "upstream_row": 8019,
+        "upstream_split": "test",
+        "view_fields": [
+          "image_0",
+          "image_1",
+          "image_2",
+          "image_3",
+          "image_4",
+          "image_5",
+          "image_6",
+          "image_7"
+        ]
+      },
+      "image_grid": [
+        [
+          1,
+          18,
+          18
+        ],
+        [
+          1,
+          18,
+          18
+        ],
+        [
+          1,
+          18,
+          18
+        ],
+        [
+          1,
+          18,
+          18
+        ],
+        [
+          1,
+          18,
+          18
+        ],
+        [
+          1,
+          18,
+          18
+        ],
+        [
+          1,
+          18,
+          18
+        ],
+        [
+          1,
+          18,
+          18
+        ]
+      ],
+      "visual_tokens": 648,
+      "pixel_values_shape": [
+        2592,
+        1176
+      ]
+    },
+    {
+      "identity": [
+        "zero2cad100k-train",
+        "sample-08056",
+        "000",
+        "v000"
+      ],
+      "verified_views": 8,
+      "source": {
+        "cadquery_sha256": "c4a1b96e2ae78bc0ced209db302d99e8fc4d532bd5d84645bae3cf419d40abec",
+        "corpus_identity": [
+          "zero2cad100k-train",
+          "sample-08056",
+          "000",
+          "v000"
+        ],
+        "dimensions": [
+          256,
+          256
+        ],
+        "source": "upstream_original",
+        "upstream_dataset": "ADSKAILab/Zero-To-CAD-100k",
+        "upstream_row": 8056,
+        "upstream_split": "test",
+        "view_fields": [
+          "image_0",
+          "image_1",
+          "image_2",
+          "image_3",
+          "image_4",
+          "image_5",
+          "image_6",
+          "image_7"
+        ]
+      },
+      "image_grid": [
+        [
+          1,
+          18,
+          18
+        ],
+        [
+          1,
+          18,
+          18
+        ],
+        [
+          1,
+          18,
+          18
+        ],
+        [
+          1,
+          18,
+          18
+        ],
+        [
+          1,
+          18,
+          18
+        ],
+        [
+          1,
+          18,
+          18
+        ],
+        [
+          1,
+          18,
+          18
+        ],
+        [
+          1,
+          18,
+          18
+        ]
+      ],
+      "visual_tokens": 648,
+      "pixel_values_shape": [
+        2592,
+        1176
+      ]
+    },
+    {
+      "identity": [
+        "zero2cad100k-train",
+        "sample-08077",
+        "000",
+        "v000"
+      ],
+      "verified_views": 8,
+      "source": {
+        "cadquery_sha256": "1bfcf680a324f62ee3627261f354feb71c541a761fcb4add0635f10efa95749c",
+        "corpus_identity": [
+          "zero2cad100k-train",
+          "sample-08077",
+          "000",
+          "v000"
+        ],
+        "dimensions": [
+          256,
+          256
+        ],
+        "source": "upstream_original",
+        "upstream_dataset": "ADSKAILab/Zero-To-CAD-100k",
+        "upstream_row": 8077,
+        "upstream_split": "test",
+        "view_fields": [
+          "image_0",
+          "image_1",
+          "image_2",
+          "image_3",
+          "image_4",
+          "image_5",
+          "image_6",
+          "image_7"
+        ]
+      },
+      "image_grid": [
+        [
+          1,
+          18,
+          18
+        ],
+        [
+          1,
+          18,
+          18
+        ],
+        [
+          1,
+          18,
+          18
+        ],
+        [
+          1,
+          18,
+          18
+        ],
+        [
+          1,
+          18,
+          18
+        ],
+        [
+          1,
+          18,
+          18
+        ],
+        [
+          1,
+          18,
+          18
+        ],
+        [
+          1,
+          18,
+          18
+        ]
+      ],
+      "visual_tokens": 648,
+      "pixel_values_shape": [
+        2592,
+        1176
+      ]
+    },
+    {
+      "identity": [
+        "zero2cad100k-train",
+        "sample-08603",
+        "000",
+        "v000"
+      ],
+      "verified_views": 8,
+      "source": {
+        "cadquery_sha256": "e01a6e4bfa55efea1d8e867ce20ddb411bfd8b48ae08ee33fe4618d6a868ac12",
+        "corpus_identity": [
+          "zero2cad100k-train",
+          "sample-08603",
+          "000",
+          "v000"
+        ],
+        "dimensions": [
+          256,
+          256
+        ],
+        "source": "upstream_original",
+        "upstream_dataset": "ADSKAILab/Zero-To-CAD-100k",
+        "upstream_row": 8603,
+        "upstream_split": "test",
+        "view_fields": [
+          "image_0",
+          "image_1",
+          "image_2",
+          "image_3",
+          "image_4",
+          "image_5",
+          "image_6",
+          "image_7"
+        ]
+      },
+      "image_grid": [
+        [
+          1,
+          18,
+          18
+        ],
+        [
+          1,
+          18,
+          18
+        ],
+        [
+          1,
+          18,
+          18
+        ],
+        [
+          1,
+          18,
+          18
+        ],
+        [
+          1,
+          18,
+          18
+        ],
+        [
+          1,
+          18,
+          18
+        ],
+        [
+          1,
+          18,
+          18
+        ],
+        [
+          1,
+          18,
+          18
+        ]
+      ],
+      "visual_tokens": 648,
+      "pixel_values_shape": [
+        2592,
+        1176
+      ]
+    },
+    {
+      "identity": [
+        "zero2cad100k-train",
+        "sample-08677",
+        "000",
+        "v000"
+      ],
+      "verified_views": 8,
+      "source": {
+        "cadquery_sha256": "8d6c8c044558704dd00849eb1556d03ecd1be380822ef7a38e43ceb398dbddeb",
+        "corpus_identity": [
+          "zero2cad100k-train",
+          "sample-08677",
+          "000",
+          "v000"
+        ],
+        "dimensions": [
+          256,
+          256
+        ],
+        "source": "upstream_original",
+        "upstream_dataset": "ADSKAILab/Zero-To-CAD-100k",
+        "upstream_row": 8677,
+        "upstream_split": "test",
+        "view_fields": [
+          "image_0",
+          "image_1",
+          "image_2",
+          "image_3",
+          "image_4",
+          "image_5",
+          "image_6",
+          "image_7"
+        ]
+      },
+      "image_grid": [
+        [
+          1,
+          18,
+          18
+        ],
+        [
+          1,
+          18,
+          18
+        ],
+        [
+          1,
+          18,
+          18
+        ],
+        [
+          1,
+          18,
+          18
+        ],
+        [
+          1,
+          18,
+          18
+        ],
+        [
+          1,
+          18,
+          18
+        ],
+        [
+          1,
+          18,
+          18
+        ],
+        [
+          1,
+          18,
+          18
+        ]
+      ],
+      "visual_tokens": 648,
+      "pixel_values_shape": [
+        2592,
+        1176
+      ]
+    }
+  ],
+  "pointer_alignment": "PASS",
+  "examples": [
+    {
+      "identity": [
+        "zero2cad100k-train",
+        "sample-00212",
+        "000",
+        "v000"
+      ],
+      "channel": "scalar",
+      "atom_position": 26,
+      "atom_span": [
+        784,
+        789
+      ],
+      "prediction_model_position": 783,
+      "prediction_action_position": 783
+    },
+    {
+      "identity": [
+        "zero2cad100k-train",
+        "sample-00212",
+        "000",
+        "v000"
+      ],
+      "channel": "scalar",
+      "atom_position": 28,
+      "atom_span": [
+        792,
+        797
+      ],
+      "prediction_model_position": 791,
+      "prediction_action_position": 791
+    },
+    {
+      "identity": [
+        "zero2cad100k-train",
+        "sample-00212",
+        "000",
+        "v000"
+      ],
+      "channel": "scalar",
+      "atom_position": 30,
+      "atom_span": [
+        800,
+        804
+      ],
+      "prediction_model_position": 799,
+      "prediction_action_position": 799
+    },
+    {
+      "identity": [
+        "zero2cad100k-train",
+        "sample-00212",
+        "000",
+        "v000"
+      ],
+      "channel": "scalar",
+      "atom_position": 32,
+      "atom_span": [
+        807,
+        812
+      ],
+      "prediction_model_position": 806,
+      "prediction_action_position": 806
+    },
+    {
+      "identity": [
+        "zero2cad100k-train",
+        "sample-00212",
+        "000",
+        "v000"
+      ],
+      "channel": "scalar",
+      "atom_position": 36,
+      "atom_span": [
+        821,
+        825
+      ],
+      "prediction_model_position": 820,
+      "prediction_action_position": 820
+    },
+    {
+      "identity": [
+        "zero2cad100k-train",
+        "sample-00212",
+        "000",
+        "v000"
+      ],
+      "channel": "scalar",
+      "atom_position": 38,
+      "atom_span": [
+        828,
+        833
+      ],
+      "prediction_model_position": 827,
+      "prediction_action_position": 827
+    },
+    {
+      "identity": [
+        "zero2cad100k-train",
+        "sample-00212",
+        "000",
+        "v000"
+      ],
+      "channel": "scalar",
+      "atom_position": 40,
+      "atom_span": [
+        836,
+        840
+      ],
+      "prediction_model_position": 835,
+      "prediction_action_position": 835
+    },
+    {
+      "identity": [
+        "zero2cad100k-train",
+        "sample-00212",
+        "000",
+        "v000"
+      ],
+      "channel": "scalar",
+      "atom_position": 42,
+      "atom_span": [
+        843,
+        847
+      ],
+      "prediction_model_position": 842,
+      "prediction_action_position": 842
+    },
+    {
+      "identity": [
+        "zero2cad100k-train",
+        "sample-00212",
+        "000",
+        "v000"
+      ],
+      "channel": "scalar",
+      "atom_position": 46,
+      "atom_span": [
+        856,
+        860
+      ],
+      "prediction_model_position": 855,
+      "prediction_action_position": 855
+    },
+    {
+      "identity": [
+        "zero2cad100k-train",
+        "sample-00212",
+        "000",
+        "v000"
+      ],
+      "channel": "scalar",
+      "atom_position": 48,
+      "atom_span": [
+        863,
+        867
+      ],
+      "prediction_model_position": 862,
+      "prediction_action_position": 862
+    },
+    {
+      "identity": [
+        "zero2cad100k-train",
+        "sample-00212",
+        "000",
+        "v000"
+      ],
+      "channel": "scalar",
+      "atom_position": 50,
+      "atom_span": [
+        870,
+        875
+      ],
+      "prediction_model_position": 869,
+      "prediction_action_position": 869
+    },
+    {
+      "identity": [
+        "zero2cad100k-train",
+        "sample-00212",
+        "000",
+        "v000"
+      ],
+      "channel": "scalar",
+      "atom_position": 52,
+      "atom_span": [
+        878,
+        882
+      ],
+      "prediction_model_position": 877,
+      "prediction_action_position": 877
+    }
+  ]
+}

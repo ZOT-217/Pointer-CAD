@@ -77,6 +77,8 @@ class CandidateView:
 
     def bank(self, pointer_type: PointerType | str, decoder_substate: Mapping[str, Any] | None = None) -> CandidateBank:
         pointer_type = pointer_type if isinstance(pointer_type, PointerType) else PointerType(pointer_type)
+        if self.state.certified_snapshot is not None and decoder_substate:
+            raise ValueError("certified banks cannot be filtered by legacy decoder substate")
         entries = tuple(self._entries(pointer_type))
         substate = decoder_substate or {}
         entries = self._apply_masks(pointer_type, entries, substate)
@@ -121,6 +123,9 @@ class CandidateView:
 
     def _entries(self, pointer_type: PointerType):
         state = self.state
+        if state.certified_snapshot is not None:
+            yield from self._certified_entries(pointer_type)
+            return
         if pointer_type is PointerType.BODY:
             for record in state.body_version_registry.visible():
                 semantic = {
@@ -160,6 +165,42 @@ class CandidateView:
                 if native is not None:
                     metadata["native_embedding"] = native
                 yield self._entry(key, semantic, metadata, pointer_type)
+
+    def _certified_entries(self, pointer_type: PointerType):
+        """Enumerate the exact saved execution-local bank, never a registry sort."""
+        state = self.state
+        label = pointer_type.value.removeprefix("PTR_")
+        rows = state.certified_snapshot.candidates(label, include_historical=True)
+        for row in rows:
+            key = row.key
+            metadata = dict(row.metadata)
+            metadata.setdefault("owner", key.owner)
+            semantic = row.geometry
+            if pointer_type is PointerType.BODY:
+                body = state.body_version_registry.get(key.owner)
+                if body is None or body.creation_action_index >= state.action_index:
+                    raise ValueError("certified BODY row has no causal body geometry")
+                semantic = {"geometry": body.geometry}
+                metadata.update({"active": body.active, "predecessor_count": len(body.predecessor_keys),
+                                 "relative_age": body.age(state.action_index),
+                                 "spatial": dict(body.spatial), "creator_operation_type": body.creator_operation,
+                                 "face_embeddings": state.native_body_face_embeddings.get(key.owner, ())})
+            elif pointer_type is PointerType.SKETCH_REFERENCE:
+                registry = state.certified_snapshot.sketch_references.get(key.owner)
+                if registry is None:
+                    raise ValueError("certified Sketch reference lacks saved declaration")
+                semantic = registry.record
+            elif pointer_type is PointerType.RESOLVED_GEOMETRY:
+                if key.owner not in state.certified_snapshot.references:
+                    raise ValueError("certified resolved geometry lacks saved registry row")
+            elif pointer_type in {PointerType.FACE, PointerType.EDGE}:
+                native = (state.native_face_embeddings if pointer_type is PointerType.FACE
+                          else state.native_edge_embeddings).get(key)
+                if native is None and pointer_type in self.encoders:
+                    raise ValueError("certified topology row lacks Native payload embedding")
+                if native is not None:
+                    metadata["native_embedding"] = native
+            yield self._entry(key, semantic, metadata, pointer_type)
 
     def _entry(self, key, semantic, metadata, pointer_type):
         encoder = self.encoders.get(pointer_type)

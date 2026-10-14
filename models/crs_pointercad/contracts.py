@@ -124,6 +124,10 @@ class ExecutionState:
     native_body_face_embeddings: Mapping[Any, tuple[torch.Tensor, ...]] = field(default_factory=dict)
     historical_face_provider: Any = None
     historical_edge_provider: Any = None
+    # Certified v0.5 only: the saved, ordered pre-action Native candidate rows.
+    certified_snapshot: Any = None
+    certified_execution_id: str | None = None
+    certified_provenance: Mapping[str, Any] = field(default_factory=dict)
 
     def clone(self) -> "ExecutionState":
         return ExecutionState(
@@ -136,6 +140,9 @@ class ExecutionState:
             native_body_face_embeddings=dict(self.native_body_face_embeddings),
             historical_face_provider=self.historical_face_provider,
             historical_edge_provider=self.historical_edge_provider,
+            certified_snapshot=self.certified_snapshot,
+            certified_execution_id=self.certified_execution_id,
+            certified_provenance=self.certified_provenance,
         )
 
     def commit(self, *, bodies: Iterable[BodyRecord] = (), constructions: Iterable[ConstructionRecord] = ()) -> None:

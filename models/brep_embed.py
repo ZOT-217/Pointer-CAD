@@ -253,6 +253,7 @@ class _EdgeConv(nn.Module):
             batch_first=True,
         )
         self.layernorm = torch.nn.LayerNorm(edge_feats)
+        self.need_attention_weights = True
 
     def forward(self, graph, nfeat, efeat):
         src, dst = graph.edges()
@@ -262,7 +263,8 @@ class _EdgeConv(nn.Module):
 
         efeat_in = efeat.unsqueeze(0)  # [1, num_edges, edge_dim]
         nfeat_in = nfeat.unsqueeze(0)  # [1, num_nodes, node_dim]
-        h_mha, _ = self.mha(efeat_in, nfeat_in, nfeat_in)
+        h_mha, _ = self.mha(efeat_in, nfeat_in, nfeat_in,
+                            need_weights=self.need_attention_weights)
 
         h = F.leaky_relu(self.batchnorm(h) + self.layernorm(h_mha.squeeze(0) + efeat))
         return h

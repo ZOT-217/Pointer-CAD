@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from contextlib import contextmanager, nullcontext
 from types import SimpleNamespace
 from typing import Any, Mapping, Sequence
 
@@ -23,6 +24,18 @@ def _resolve_dtype(value: str | torch.dtype) -> torch.dtype:
     if value not in values:
         raise ValueError(f"unsupported Qwen dtype {value!r}")
     return values[value]
+
+
+@contextmanager
+def _restore_native_buffers(module):
+    """Recomputed training activations must not update BatchNorm twice."""
+    saved = {name: buffer.detach().clone() for name, buffer in module.named_buffers()}
+    try:
+        yield
+    finally:
+        with torch.no_grad():
+            for name, buffer in module.named_buffers():
+                buffer.copy_(saved[name])
 
 
 class _TinyBackbone(nn.Module):
@@ -74,7 +87,10 @@ class CRSExpandedPointerCAD(nn.Module):
                  typed_pointer_scales: bool = True, use_native_brep: bool = True,
                  crv_channels: int = 12, surf_channels: int = 8,
                  numeric_heads: bool = True, ragged_pointer_batching: bool = True,
-                 autoregressive_pointer_feedback: bool = True):
+                 autoregressive_pointer_feedback: bool = True, numeric_profile: str = "v04",
+                 native_activation_checkpoint: bool = False,
+                 native_efficient_attention: bool = False,
+                 native_bf16_autocast: bool = False):
         super().__init__()
         self.configured_base_model = qwen_model
         self.vlm_backbone = False
@@ -133,7 +149,8 @@ class CRSExpandedPointerCAD(nn.Module):
         self.context_projection = nn.Linear(self.hidden_dim, self.hidden_dim)
         self.brep_projection = nn.Linear(pointer_dim, self.hidden_dim)
         self.query_heads = TypedPointerHeads(self.hidden_dim, pointer_dim, typed_pointer_scales)
-        self.numeric_heads = NumericHeads(self.hidden_dim)
+        self.numeric_profile = numeric_profile
+        self.numeric_heads = NumericHeads(self.hidden_dim, profile=numeric_profile)
         self.feedback = PointerFeedback(self.hidden_dim, pointer_dim) if pointer_feedback else None
         self.loss_fn = ExpandedLoss()
         self.numeric_heads_enabled = numeric_heads
@@ -142,11 +159,17 @@ class CRSExpandedPointerCAD(nn.Module):
         self.enable_historical_face = enable_historical_face
         self.enable_historical_edge = enable_historical_edge
         self.use_native_brep = use_native_brep
+        self.native_activation_checkpoint = native_activation_checkpoint
+        self.native_efficient_attention = native_efficient_attention
+        self.native_bf16_autocast = native_bf16_autocast
         self.brep = None
         if use_native_brep:
             try:
                 from models.brep_embed import UVNetEmbedder
                 self.brep = UVNetEmbedder(crv_channels, surf_channels, pointer_dim, pointer_dim, self.hidden_dim)
+                if native_efficient_attention:
+                    for layer in self.brep.graph_encoder.edge_conv_layers:
+                        layer.need_attention_weights = False
             except ImportError:
                 # Import is optional for dependency-light unit tests; production
                 # configs with a DGL graph fail closed in _native_maps.
@@ -295,9 +318,9 @@ class CRSExpandedPointerCAD(nn.Module):
             state.native_edge_embeddings = edge_map
             state.native_body_face_embeddings = {key: tuple(value) for key, value in body_face_map.items()}
         bank = CandidateView(state, encoders=encoders).bank(pointer_type, decoder_substate)
-        if pointer_type is PointerType.FACE and not self.enable_historical_face:
+        if state.certified_snapshot is None and pointer_type is PointerType.FACE and not self.enable_historical_face:
             bank = CandidateBank.build(pointer_type, [entry for entry in bank if not entry.legal_metadata.get("historical")])
-        if pointer_type is PointerType.EDGE and not self.enable_historical_edge:
+        if state.certified_snapshot is None and pointer_type is PointerType.EDGE and not self.enable_historical_edge:
             bank = CandidateBank.build(pointer_type, [entry for entry in bank if not entry.legal_metadata.get("historical")])
         return bank
 
@@ -446,7 +469,17 @@ class CRSExpandedPointerCAD(nn.Module):
             ids = input_ids[batch_index:batch_index + 1]
             mask = attention_mask[batch_index:batch_index + 1] if attention_mask is not None else None
             example_breps = [breps[batch_index]] if isinstance(breps, (list, tuple)) and breps and hasattr(breps[0], "face_keys") else breps
-            native_maps = self._native_maps((state,), example_breps)[0] if example_breps is not None else self._native_maps((state,))[0]
+            # Recompute UV-Net activations for complete large certified banks.
+            # Preserve its original BatchNorm batches and one buffer update.
+            checkpoint_native = self.native_activation_checkpoint and self.training and state.certified_snapshot is not None
+            use_autocast = self.native_bf16_autocast and state.certified_snapshot is not None and self.brep is not None
+            with torch.autocast(device_type="cuda", dtype=torch.bfloat16) if use_autocast else nullcontext():
+                if checkpoint_native:
+                    from torch.utils.checkpoint import checkpoint
+                    native_maps = checkpoint(self._native_maps, (state,), example_breps, use_reentrant=False,
+                                             context_fn=lambda: (nullcontext(), _restore_native_buffers(self.brep)))[0]
+                else:
+                    native_maps = self._native_maps((state,), example_breps)[0] if example_breps is not None else self._native_maps((state,))[0]
             row_pixels = pixel_values[batch_index] if isinstance(pixel_values, (list, tuple)) else pixel_values
             row_grid = image_grid_thw[batch_index] if isinstance(image_grid_thw, (list, tuple)) else image_grid_thw
             row_features = visual_features[batch_index] if isinstance(visual_features, (list, tuple)) else visual_features

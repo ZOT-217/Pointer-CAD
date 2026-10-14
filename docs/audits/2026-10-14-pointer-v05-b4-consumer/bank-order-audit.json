@@ -1,0 +1,579 @@
+{
+  "schema": "pointer-v05-b4-bank-order-audit-v1",
+  "method": "read saved pre-action state.json; compare legacy unsorted consumer construction against saved Native rows; no replay",
+  "differing_snapshots": {
+    "RESOLVED_GEOMETRY": 100,
+    "BODY": 75
+  },
+  "records": [
+    {
+      "identity": [
+        "zero2cad100k-train",
+        "sample-08056",
+        "000",
+        "v000"
+      ],
+      "differing_snapshots": {
+        "RESOLVED_GEOMETRY": 9,
+        "BODY": 8
+      },
+      "examples": [
+        {
+          "action_index": 2,
+          "snapshot_step": 2,
+          "kind": "RESOLVED_GEOMETRY",
+          "saved_count": 1,
+          "legacy_count": 2,
+          "saved_first_keys": [
+            {
+              "kind": "RESOLVED_GEOMETRY",
+              "local_index": 0,
+              "owner": "selection_000001"
+            }
+          ],
+          "legacy_first_keys": [
+            {
+              "kind": "RESOLVED_GEOMETRY",
+              "owner": "selection_000001",
+              "local_index": 0
+            },
+            {
+              "kind": "RESOLVED_GEOMETRY",
+              "owner": "selection_000002",
+              "local_index": 0
+            }
+          ]
+        },
+        {
+          "action_index": 3,
+          "snapshot_step": 3,
+          "kind": "BODY",
+          "saved_count": 2,
+          "legacy_count": 2,
+          "saved_first_keys": [
+            {
+              "kind": "BODY",
+              "local_index": 0,
+              "owner": "body_000002"
+            },
+            {
+              "kind": "BODY",
+              "local_index": 0,
+              "owner": "body_000001"
+            }
+          ],
+          "legacy_first_keys": [
+            {
+              "kind": "BODY",
+              "owner": "body_000001",
+              "local_index": 0
+            },
+            {
+              "kind": "BODY",
+              "owner": "body_000002",
+              "local_index": 0
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "identity": [
+        "zero2cad100k-train",
+        "sample-08077",
+        "000",
+        "v000"
+      ],
+      "differing_snapshots": {
+        "RESOLVED_GEOMETRY": 5,
+        "BODY": 3
+      },
+      "examples": [
+        {
+          "action_index": 1,
+          "snapshot_step": 1,
+          "kind": "RESOLVED_GEOMETRY",
+          "saved_count": 0,
+          "legacy_count": 1,
+          "saved_first_keys": [],
+          "legacy_first_keys": [
+            {
+              "kind": "RESOLVED_GEOMETRY",
+              "owner": "selection_000001",
+              "local_index": 0
+            }
+          ]
+        },
+        {
+          "action_index": 2,
+          "snapshot_step": 2,
+          "kind": "RESOLVED_GEOMETRY",
+          "saved_count": 0,
+          "legacy_count": 2,
+          "saved_first_keys": [],
+          "legacy_first_keys": [
+            {
+              "kind": "RESOLVED_GEOMETRY",
+              "owner": "selection_000001",
+              "local_index": 0
+            },
+            {
+              "kind": "RESOLVED_GEOMETRY",
+              "owner": "selection_000002",
+              "local_index": 0
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "identity": [
+        "zero2cad100k-train",
+        "sample-08677",
+        "000",
+        "v000"
+      ],
+      "differing_snapshots": {
+        "RESOLVED_GEOMETRY": 9,
+        "BODY": 4
+      },
+      "examples": [
+        {
+          "action_index": 1,
+          "snapshot_step": 1,
+          "kind": "RESOLVED_GEOMETRY",
+          "saved_count": 0,
+          "legacy_count": 1,
+          "saved_first_keys": [],
+          "legacy_first_keys": [
+            {
+              "kind": "RESOLVED_GEOMETRY",
+              "owner": "selection_000001",
+              "local_index": 0
+            }
+          ]
+        },
+        {
+          "action_index": 2,
+          "snapshot_step": 2,
+          "kind": "RESOLVED_GEOMETRY",
+          "saved_count": 1,
+          "legacy_count": 2,
+          "saved_first_keys": [
+            {
+              "kind": "RESOLVED_GEOMETRY",
+              "local_index": 0,
+              "owner": "selection_000002"
+            }
+          ],
+          "legacy_first_keys": [
+            {
+              "kind": "RESOLVED_GEOMETRY",
+              "owner": "selection_000001",
+              "local_index": 0
+            },
+            {
+              "kind": "RESOLVED_GEOMETRY",
+              "owner": "selection_000002",
+              "local_index": 0
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "identity": [
+        "zero2cad100k-train",
+        "sample-00212",
+        "000",
+        "v000"
+      ],
+      "differing_snapshots": {
+        "RESOLVED_GEOMETRY": 18,
+        "BODY": 15
+      },
+      "examples": [
+        {
+          "action_index": 1,
+          "snapshot_step": 1,
+          "kind": "RESOLVED_GEOMETRY",
+          "saved_count": 0,
+          "legacy_count": 1,
+          "saved_first_keys": [],
+          "legacy_first_keys": [
+            {
+              "kind": "RESOLVED_GEOMETRY",
+              "owner": "selection_000001",
+              "local_index": 0
+            }
+          ]
+        },
+        {
+          "action_index": 2,
+          "snapshot_step": 2,
+          "kind": "RESOLVED_GEOMETRY",
+          "saved_count": 0,
+          "legacy_count": 1,
+          "saved_first_keys": [],
+          "legacy_first_keys": [
+            {
+              "kind": "RESOLVED_GEOMETRY",
+              "owner": "selection_000001",
+              "local_index": 0
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "identity": [
+        "zero2cad100k-train",
+        "sample-07998",
+        "000",
+        "v000"
+      ],
+      "differing_snapshots": {
+        "RESOLVED_GEOMETRY": 8,
+        "BODY": 6
+      },
+      "examples": [
+        {
+          "action_index": 1,
+          "snapshot_step": 1,
+          "kind": "RESOLVED_GEOMETRY",
+          "saved_count": 0,
+          "legacy_count": 1,
+          "saved_first_keys": [],
+          "legacy_first_keys": [
+            {
+              "kind": "RESOLVED_GEOMETRY",
+              "owner": "selection_000001",
+              "local_index": 0
+            }
+          ]
+        },
+        {
+          "action_index": 2,
+          "snapshot_step": 2,
+          "kind": "RESOLVED_GEOMETRY",
+          "saved_count": 0,
+          "legacy_count": 1,
+          "saved_first_keys": [],
+          "legacy_first_keys": [
+            {
+              "kind": "RESOLVED_GEOMETRY",
+              "owner": "selection_000001",
+              "local_index": 0
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "identity": [
+        "zero2cad100k-train",
+        "sample-08004",
+        "000",
+        "v000"
+      ],
+      "differing_snapshots": {
+        "RESOLVED_GEOMETRY": 5,
+        "BODY": 3
+      },
+      "examples": [
+        {
+          "action_index": 1,
+          "snapshot_step": 1,
+          "kind": "RESOLVED_GEOMETRY",
+          "saved_count": 0,
+          "legacy_count": 1,
+          "saved_first_keys": [],
+          "legacy_first_keys": [
+            {
+              "kind": "RESOLVED_GEOMETRY",
+              "owner": "selection_000001",
+              "local_index": 0
+            }
+          ]
+        },
+        {
+          "action_index": 2,
+          "snapshot_step": 2,
+          "kind": "RESOLVED_GEOMETRY",
+          "saved_count": 0,
+          "legacy_count": 1,
+          "saved_first_keys": [],
+          "legacy_first_keys": [
+            {
+              "kind": "RESOLVED_GEOMETRY",
+              "owner": "selection_000001",
+              "local_index": 0
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "identity": [
+        "zero2cad100k-train",
+        "sample-07997",
+        "000",
+        "v000"
+      ],
+      "differing_snapshots": {
+        "BODY": 5,
+        "RESOLVED_GEOMETRY": 4
+      },
+      "examples": [
+        {
+          "action_index": 3,
+          "snapshot_step": 3,
+          "kind": "BODY",
+          "saved_count": 2,
+          "legacy_count": 2,
+          "saved_first_keys": [
+            {
+              "kind": "BODY",
+              "local_index": 0,
+              "owner": "body_000002"
+            },
+            {
+              "kind": "BODY",
+              "local_index": 0,
+              "owner": "body_000001"
+            }
+          ],
+          "legacy_first_keys": [
+            {
+              "kind": "BODY",
+              "owner": "body_000001",
+              "local_index": 0
+            },
+            {
+              "kind": "BODY",
+              "owner": "body_000002",
+              "local_index": 0
+            }
+          ]
+        },
+        {
+          "action_index": 4,
+          "snapshot_step": 4,
+          "kind": "BODY",
+          "saved_count": 3,
+          "legacy_count": 3,
+          "saved_first_keys": [
+            {
+              "kind": "BODY",
+              "local_index": 0,
+              "owner": "body_000003"
+            },
+            {
+              "kind": "BODY",
+              "local_index": 0,
+              "owner": "body_000001"
+            },
+            {
+              "kind": "BODY",
+              "local_index": 0,
+              "owner": "body_000002"
+            }
+          ],
+          "legacy_first_keys": [
+            {
+              "kind": "BODY",
+              "owner": "body_000001",
+              "local_index": 0
+            },
+            {
+              "kind": "BODY",
+              "owner": "body_000002",
+              "local_index": 0
+            },
+            {
+              "kind": "BODY",
+              "owner": "body_000003",
+              "local_index": 0
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "identity": [
+        "zero2cad100k-train",
+        "sample-08019",
+        "000",
+        "v000"
+      ],
+      "differing_snapshots": {
+        "RESOLVED_GEOMETRY": 12,
+        "BODY": 8
+      },
+      "examples": [
+        {
+          "action_index": 1,
+          "snapshot_step": 1,
+          "kind": "RESOLVED_GEOMETRY",
+          "saved_count": 0,
+          "legacy_count": 1,
+          "saved_first_keys": [],
+          "legacy_first_keys": [
+            {
+              "kind": "RESOLVED_GEOMETRY",
+              "owner": "selection_000001",
+              "local_index": 0
+            }
+          ]
+        },
+        {
+          "action_index": 2,
+          "snapshot_step": 2,
+          "kind": "RESOLVED_GEOMETRY",
+          "saved_count": 0,
+          "legacy_count": 1,
+          "saved_first_keys": [],
+          "legacy_first_keys": [
+            {
+              "kind": "RESOLVED_GEOMETRY",
+              "owner": "selection_000001",
+              "local_index": 0
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "identity": [
+        "zero2cad100k-train",
+        "sample-08603",
+        "000",
+        "v000"
+      ],
+      "differing_snapshots": {
+        "RESOLVED_GEOMETRY": 17,
+        "BODY": 15
+      },
+      "examples": [
+        {
+          "action_index": 1,
+          "snapshot_step": 1,
+          "kind": "RESOLVED_GEOMETRY",
+          "saved_count": 0,
+          "legacy_count": 1,
+          "saved_first_keys": [],
+          "legacy_first_keys": [
+            {
+              "kind": "RESOLVED_GEOMETRY",
+              "owner": "selection_000001",
+              "local_index": 0
+            }
+          ]
+        },
+        {
+          "action_index": 2,
+          "snapshot_step": 2,
+          "kind": "RESOLVED_GEOMETRY",
+          "saved_count": 0,
+          "legacy_count": 1,
+          "saved_first_keys": [],
+          "legacy_first_keys": [
+            {
+              "kind": "RESOLVED_GEOMETRY",
+              "owner": "selection_000001",
+              "local_index": 0
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "identity": [
+        "zero2cad100k-train",
+        "sample-08000",
+        "000",
+        "v000"
+      ],
+      "differing_snapshots": {
+        "RESOLVED_GEOMETRY": 3
+      },
+      "examples": [
+        {
+          "action_index": 1,
+          "snapshot_step": 1,
+          "kind": "RESOLVED_GEOMETRY",
+          "saved_count": 0,
+          "legacy_count": 1,
+          "saved_first_keys": [],
+          "legacy_first_keys": [
+            {
+              "kind": "RESOLVED_GEOMETRY",
+              "owner": "selection_000001",
+              "local_index": 0
+            }
+          ]
+        },
+        {
+          "action_index": 2,
+          "snapshot_step": 2,
+          "kind": "RESOLVED_GEOMETRY",
+          "saved_count": 0,
+          "legacy_count": 1,
+          "saved_first_keys": [],
+          "legacy_first_keys": [
+            {
+              "kind": "RESOLVED_GEOMETRY",
+              "owner": "selection_000001",
+              "local_index": 0
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "identity": [
+        "zero2cad100k-train",
+        "sample-08018",
+        "000",
+        "v000"
+      ],
+      "differing_snapshots": {
+        "RESOLVED_GEOMETRY": 10,
+        "BODY": 8
+      },
+      "examples": [
+        {
+          "action_index": 1,
+          "snapshot_step": 1,
+          "kind": "RESOLVED_GEOMETRY",
+          "saved_count": 0,
+          "legacy_count": 1,
+          "saved_first_keys": [],
+          "legacy_first_keys": [
+            {
+              "kind": "RESOLVED_GEOMETRY",
+              "owner": "selection_000001",
+              "local_index": 0
+            }
+          ]
+        },
+        {
+          "action_index": 2,
+          "snapshot_step": 2,
+          "kind": "RESOLVED_GEOMETRY",
+          "saved_count": 0,
+          "legacy_count": 1,
+          "saved_first_keys": [],
+          "legacy_first_keys": [
+            {
+              "kind": "RESOLVED_GEOMETRY",
+              "owner": "selection_000001",
+              "local_index": 0
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "certified_consumer": "uses every saved row in saved order; verified at admission, target loading and model scoring"
+}

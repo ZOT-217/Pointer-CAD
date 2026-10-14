@@ -273,7 +273,7 @@ def save_checkpoint(path, model, optimizer, scheduler, metadata, epoch, cursor, 
                     order_hash, consumed_hash, rng_states):
     state = {name: value.detach().cpu() for name, value in model.state_dict().items()
              if name in metadata["trainable_shapes"] or not name.startswith("base_model.")}
-    value = {"format": "stage2-vlm-v2-provisional-checkpoint-v1", "model": state,
+    value = {"format": metadata.get("checkpoint_format", "stage2-vlm-v2-provisional-checkpoint-v1"), "model": state,
              "optimizer": optimizer.state_dict(), "scheduler": scheduler.state_dict(),
              "metadata": metadata, "epoch": epoch, "cursor": cursor, "global_step": global_step,
              "order_hash": order_hash, "consumed_hash": consumed_hash, "rng_by_rank": rng_states,
@@ -285,7 +285,7 @@ def save_checkpoint(path, model, optimizer, scheduler, metadata, epoch, cursor, 
 
 def resume(path, model, optimizer, scheduler, metadata, expected_order, rank):
     value = torch.load(path, map_location="cpu", weights_only=False)
-    if value.get("format") != "stage2-vlm-v2-provisional-checkpoint-v1" or value["metadata"] != metadata:
+    if value.get("format") != metadata.get("checkpoint_format", "stage2-vlm-v2-provisional-checkpoint-v1") or value["metadata"] != metadata:
         raise ValueError("checkpoint identity mismatch")
     if value["order_hash"] != order_digest(expected_order):
         raise ValueError("checkpoint data order mismatch")
@@ -626,4 +626,8 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    if "--certified-release" in sys.argv:
+        from train_pointer_v05_vlm import main as certified_main
+        certified_main()
+    else:
+        main()
