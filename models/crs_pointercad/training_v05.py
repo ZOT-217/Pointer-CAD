@@ -58,6 +58,66 @@ def text_logits(model, hidden):
     raise ValueError("variable TEXT needs the existing backbone language-output head")
 
 
+def _size_bucket(size):
+    if size == 1:
+        return "1"
+    if size <= 8:
+        return "2-8"
+    if size <= 32:
+        return "9-32"
+    if size <= 128:
+        return "33-128"
+    if size <= 512:
+        return "129-512"
+    return ">512"
+
+
+def pointer_ranking_stats(logits_by_slot, sources):
+    """Exact rank and loss diagnostics for certified single-positive slots."""
+    require(len(logits_by_slot) == len(sources), "pointer diagnostic slots differ from target sources")
+    list_lengths = Counter((source["kind"], source["field"]) for source in sources)
+    result = {"slots": 0, "any_positive_at_1": 0, "top3": 0, "reciprocal_rank_sum": 0.0,
+              "rank_sum": 0, "margin_sum": 0.0, "margin_slots": 0,
+              "bce_loss_sum": 0.0, "ce_loss_sum": 0.0, "positive_probability_sum": 0.0,
+              "by_type": {}, "by_bank_size": {}, "by_list_size": {}, "by_large_list": {}}
+
+    def add(group, rank, margin, bce, ce, probability):
+        group["slots"] = group.get("slots", 0) + 1
+        group["any_positive_at_1"] = group.get("any_positive_at_1", 0) + int(rank == 1)
+        group["top3"] = group.get("top3", 0) + int(rank <= 3)
+        group["reciprocal_rank_sum"] = group.get("reciprocal_rank_sum", 0.0) + 1.0 / rank
+        group["rank_sum"] = group.get("rank_sum", 0) + rank
+        group["bce_loss_sum"] = group.get("bce_loss_sum", 0.0) + bce
+        group["ce_loss_sum"] = group.get("ce_loss_sum", 0.0) + ce
+        group["positive_probability_sum"] = group.get("positive_probability_sum", 0.0) + probability
+        if margin is not None:
+            group["margin_sum"] = group.get("margin_sum", 0.0) + margin
+            group["margin_slots"] = group.get("margin_slots", 0) + 1
+
+    for logits, source in zip(logits_by_slot, sources):
+        index = source["target_index"]
+        require(logits.ndim == 1 and 0 <= index < logits.numel(), "pointer diagnostic target escapes bank")
+        scores = logits.detach().float()
+        rank = int((scores.argsort(descending=True) == index).nonzero()[0]) + 1
+        other = torch.cat((scores[:index], scores[index + 1:]))
+        margin = float(scores[index] - other.max()) if other.numel() else None
+        positive = torch.zeros_like(scores)
+        positive[index] = 1
+        bce = float(F.binary_cross_entropy_with_logits(scores, positive, reduction="mean"))
+        ce = float(F.cross_entropy(scores.unsqueeze(0), torch.tensor([index], device=scores.device)))
+        probability = float(scores.softmax(0)[index])
+        kind = source["kind"]
+        bank_bucket = _size_bucket(scores.numel())
+        list_length = list_lengths[(kind, source["field"])]
+        list_bucket = _size_bucket(list_length)
+        for group in (result, result["by_type"].setdefault(kind, {}),
+                      result["by_bank_size"].setdefault(bank_bucket, {}),
+                      result["by_list_size"].setdefault(list_bucket, {}),
+                      result["by_large_list"].setdefault(">=16" if list_length >= 16 else "<16", {})):
+            add(group, rank, margin, bce, ce, probability)
+    return result
+
+
 def training_action_loss_v05(model, sequence, supervision, action_index, state, prepared_brep, *,
                              visual_features=None, return_details=False):
     require(sequence.supervision_version == V05 and model.numeric_profile == "v05", "v0.5 loss requires version-specific numeric heads")
@@ -117,7 +177,8 @@ def training_action_loss_v05(model, sequence, supervision, action_index, state, 
     record_loss = torch.stack([F.mse_loss(v.float(), record_targets[k]) for k, v in record_predictions.items()]).mean() if record_predictions else output.hidden_states.sum() * 0.0
     loss, metrics = model.loss(grammar_logits=grammar_logits, grammar_targets=grammar_targets,
                                pointer_logits=output.pointer_logits_by_example[0], pointer_positive=positives,
-                               scalar_loss=scalar_loss, record_loss=record_loss)
+                               scalar_loss=scalar_loss, record_loss=record_loss,
+                               pointer_objective="single_positive_ce")
     text_indices = [i for i, t in enumerate(sequence.text_positions) if t.action_index == action_index]
     if text_indices:
         text_hidden = torch.stack([output.hidden_states[0, local(sequence.text_positions[i].model_position)] for i in text_indices])
@@ -129,18 +190,8 @@ def training_action_loss_v05(model, sequence, supervision, action_index, state, 
         text_loss, text_correct = output.hidden_states.sum() * 0.0, 0
     loss = loss + text_loss
     metrics["text"] = text_loss
-    pointer_stats = {"slots": len(pointers), "any_positive_at_1": 0, "top3": 0, "by_type": {}}
-    for spec, logits, positive in zip(specs, output.pointer_logits_by_example[0], positives):
-        order = logits.argsort(descending=True)
-        rank = int((order == int(positive.nonzero()[0])).nonzero()[0]) + 1
-        kind = spec["pointer_type"].value.removeprefix("PTR_")
-        group = pointer_stats["by_type"].setdefault(kind, {"slots": 0, "any_positive_at_1": 0, "top3": 0})
-        for item in (pointer_stats, group):
-            if item is group:
-                item["slots"] += 1
-            item["any_positive_at_1"] += int(rank == 1)
-            item["top3"] += int(rank <= 3)
-    metrics["pointer_stats"] = pointer_stats
+    pointer_sources = [supervision["pointer_targets"][target.source_index] for _, target in pointers]
+    metrics["pointer_stats"] = pointer_ranking_stats(output.pointer_logits_by_example[0], pointer_sources)
     metrics["grammar_stats"] = {"tokens": len(grammar_indices), "correct": int((grammar_logits.argmax(-1) == grammar_targets).sum())}
     metrics["scalar_stats"] = _regression_stats(scalar_predictions, scalar_targets, [sequence.scalar_sources[i] for i in scalar_indices])
     metrics["scalar_channels"] = {}
@@ -160,12 +211,19 @@ def training_action_loss_v05(model, sequence, supervision, action_index, state, 
                              "record_associations": sum(t["action_index"] == action_index for t in sequence.record_associations)}
     require(metrics["accounting"]["parameter_scalar"] + metrics["accounting"]["geometry_scalar"] == len(scalar_indices), "silent scalar target drop")
     if return_details:
+        with torch.no_grad():
+            feedback_vectors = [model.feedback_for(spec["pointer_type"], bank, spec["target_index"]).detach().float().cpu()
+                                for spec, bank in zip(specs, output.candidate_banks_by_example[0])]
+            input_embedding_norms = model.base_model.get_input_embeddings()(ids)[0, [s["position"] for s in specs]].float().norm(dim=-1).cpu().tolist() if specs else []
         details = {"grammar": grammar_logits.detach().float().cpu(),
                    "pointer": [v.detach().float().cpu() for v in output.pointer_logits_by_example[0]],
                    "scalar": scalar_predictions.detach().float().cpu(),
                    "record": {k: v.detach().float().cpu() for k, v in record_predictions.items()},
                    "action_tokens": ids.shape[1], "input_ids": ids.detach().cpu(), "attention_mask": mask.detach().cpu(),
                    "candidate_keys": [[entry.external_key for entry in bank] for bank in output.candidate_banks_by_example[0]],
-                   "hidden_states": output.hidden_states.detach().float().cpu()}
+                   "hidden_states": output.hidden_states.detach().float().cpu(),
+                   "pointer_hidden": [v.detach().float().cpu() for v in output.pointer_hidden_by_example[0]],
+                   "feedback_vectors": feedback_vectors, "input_embedding_norms": input_embedding_norms,
+                   "pointer_specs": specs}
         return loss, metrics, details
     return loss, metrics

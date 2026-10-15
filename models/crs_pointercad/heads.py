@@ -120,13 +120,55 @@ def pointer_bce_per_slot(logits: Iterable[torch.Tensor], positives: Iterable[tor
     return torch.stack(losses).mean(), len(losses)
 
 
+def pointer_single_positive_ce_per_slot(
+    logits: Iterable[torch.Tensor], positives: Iterable[torch.Tensor],
+    valid_masks: Iterable[torch.Tensor] | None = None,
+) -> tuple[torch.Tensor, int]:
+    """v0.5: categorical CE on each valid single-positive bank.
+
+    Ragged banks already contain only execution-local candidates. An optional
+    mask excludes padding or otherwise unavailable rows when callers batch
+    them. A genuinely multi-positive slot keeps its BCE objective; it is never
+    coerced to one arbitrary target index.
+    """
+    logits = tuple(logits)
+    positives = tuple(positives)
+    masks = tuple(valid_masks) if valid_masks is not None else (None,) * len(logits)
+    if len(logits) != len(positives) or len(logits) != len(masks):
+        raise ValueError("pointer logits, positive masks and valid masks must align")
+    losses = []
+    for slot_logits, positive, valid in zip(logits, positives, masks):
+        if slot_logits.ndim != 1 or not slot_logits.numel():
+            raise ValueError("categorical pointer slot needs a nonempty one-dimensional bank")
+        positive = positive.to(device=slot_logits.device, dtype=torch.bool)
+        valid = (torch.ones_like(positive) if valid is None else valid.to(device=slot_logits.device, dtype=torch.bool))
+        if positive.shape != slot_logits.shape or valid.shape != slot_logits.shape or not bool(valid.any()):
+            raise ValueError("pointer masks do not match a nonempty candidate bank")
+        if bool((positive & ~valid).any()):
+            raise ValueError("pointer positive lies outside the valid candidate bank")
+        selected = positive[valid]
+        count = int(selected.sum())
+        if not count:
+            raise ValueError("pointer slot has no positive candidate")
+        scores = slot_logits[valid].float()
+        if count == 1:
+            losses.append(F.cross_entropy(scores.unsqueeze(0), selected.nonzero().flatten().long()))
+        else:
+            losses.append(F.binary_cross_entropy_with_logits(scores, selected.float(), reduction="mean"))
+    if not losses:
+        anchor = logits[0] if logits else torch.zeros((), requires_grad=True)
+        return anchor.sum() * 0.0, 0
+    return torch.stack(losses).mean(), len(losses)
+
+
 class ExpandedLoss(nn.Module):
     def __init__(self, lambda_g: float = 1.0, lambda_p: float = 1.0, lambda_s: float = 1.0, lambda_r: float = 1.0):
         super().__init__()
         self.weights = (lambda_g, lambda_p, lambda_s, lambda_r)
 
     def forward(self, grammar_logits=None, grammar_targets=None, pointer_logits=(), pointer_positive=(), scalar_loss=None, record_loss=None,
-                scalar_predictions=None, scalar_targets=None, record_predictions=None, record_targets=None):
+                scalar_predictions=None, scalar_targets=None, record_predictions=None, record_targets=None,
+                pointer_objective="bce", pointer_valid_masks=None):
         if grammar_logits is None or grammar_targets is None or grammar_logits.numel() == 0:
             grammar = torch.zeros((), device=self._device(pointer_logits, scalar_loss, record_loss))
         else:
@@ -134,7 +176,12 @@ class ExpandedLoss(nn.Module):
                 grammar_logits = grammar_logits.reshape(-1, grammar_logits.shape[-1])
                 grammar_targets = grammar_targets.reshape(-1)
             grammar = F.cross_entropy(grammar_logits, grammar_targets)
-        pointer, slots = pointer_bce_per_slot(pointer_logits, pointer_positive)
+        if pointer_objective == "bce":
+            pointer, slots = pointer_bce_per_slot(pointer_logits, pointer_positive)
+        elif pointer_objective == "single_positive_ce":
+            pointer, slots = pointer_single_positive_ce_per_slot(pointer_logits, pointer_positive, pointer_valid_masks)
+        else:
+            raise ValueError(f"unsupported pointer objective {pointer_objective!r}")
         if scalar_loss is None:
             scalar = self._numeric_mse(scalar_predictions, scalar_targets, grammar)
         else:

@@ -222,20 +222,62 @@ class CertifiedPointerV05Corpus:
     """Explicit certified release loading; one bounded Native pack cache."""
     def __init__(self, release, *, corpus_root, anchors, b3_source, verifier_python,
                  verification_output, image_index=None, arrow_root=None, image_certification=None,
-                 accepted_b3_commit="88bc60c134c30ae131bb8bcf1be9c17f8d7c3e27"):
+                 accepted_b3_commit="88bc60c134c30ae131bb8bcf1be9c17f8d7c3e27",
+                 verified_receipt=None, verified_receipt_sha256=None):
         self.root = Path(release).resolve()
         self.manifest = json.loads((self.root / "manifest.json").read_text())
         require((self.manifest["schema"], self.manifest["representation"], self.manifest["supervision"]) ==
                 ("native-v2-pointer-v05-release-v1", "pointer/0.2", V05), "incompatible certified release")
         output = Path(verification_output).resolve()
         output.parent.mkdir(parents=True, exist_ok=True)
-        script = Path(__file__).resolve().parents[2] / "scripts/check_pointer_v05_release.py"
-        argv = [str(verifier_python), str(script), "--b3-source", str(b3_source), "--corpus-root", str(corpus_root),
-                "--anchors", str(anchors), "--release", str(self.root), "--output", str(output),
-                "--expected-b3-commit", accepted_b3_commit]
-        with output.with_suffix(".log").open("w") as log:
-            subprocess.run(argv, stdout=log, stderr=subprocess.STDOUT, check=True)
-        receipt = json.loads(output.read_text())
+        if verified_receipt is None:
+            script = Path(__file__).resolve().parents[2] / "scripts/check_pointer_v05_release.py"
+            argv = [str(verifier_python), str(script), "--b3-source", str(b3_source), "--corpus-root", str(corpus_root),
+                    "--anchors", str(anchors), "--release", str(self.root), "--output", str(output),
+                    "--expected-b3-commit", accepted_b3_commit]
+            with output.with_suffix(".log").open("w") as log:
+                subprocess.run(argv, stdout=log, stderr=subprocess.STDOUT, check=True)
+            receipt = json.loads(output.read_text())
+        else:
+            require(verified_receipt_sha256 is not None and file_sha(verified_receipt) == verified_receipt_sha256,
+                    "previous certified verification receipt hash differs")
+            receipt = json.loads(Path(verified_receipt).read_text())
+            require(receipt.get("schema") == "pointer-v05-consumer-verification-v1"
+                    and receipt.get("b3_commit") == accepted_b3_commit
+                    and self.manifest["compiler"]["source_commit"] == accepted_b3_commit,
+                    "previous verification has different B3 provenance")
+            for name, checksum in self.manifest["compiler"]["source_files"]:
+                require(file_sha(Path(b3_source) / "src/cadquery2crs" / name) == checksum,
+                        "B3 verifier source differs from certified release")
+            trusted = json.loads(Path(anchors).read_text())
+            require(trusted.get("schema") == "native-v2-b3-pinned-evidence-v1"
+                    and len(trusted["certified"]) == len(self.manifest["entries"]),
+                    "trusted anchor membership differs from prior verification")
+            anchors_by_id = {row["anchor"]["record_id"]: row for row in trusted["certified"]}
+            roots = {row["record_id"]: row for row in receipt["records"]}
+            require(len(anchors_by_id) == len(roots) == len(self.manifest["entries"])
+                    and set(anchors_by_id) == set(roots) == {e["record_id"] for e in self.manifest["entries"]},
+                    "prior verification receipt has missing or duplicate records")
+            for entry in self.manifest["entries"]:
+                anchor = anchors_by_id[entry["record_id"]]
+                relative = Path(anchor["record_path"])
+                require(not relative.is_absolute() and ".." not in relative.parts,
+                        "trusted Native record path escapes corpus")
+                root = (Path(corpus_root) / relative).resolve()
+                record = roots[entry["record_id"]]
+                require(record["root"] == str(root) and record["identity"] == entry["identity"]
+                        and record["execution_id"] == entry["execution_id"]
+                        and anchor["anchor"]["identity"] == entry["identity"],
+                        "prior verification record identity or execution differs")
+                files = dict(anchor["anchor"]["files"])
+                require(set(files) == {"record.json", "record.pack", "execution_bindings.json",
+                                       "geometry_certificate.json", "current-execution.step"}
+                        and files["record.pack"] == entry["record_pack_sha256"],
+                        "trusted admission file inventory differs")
+                for name, checksum in files.items():
+                    require(file_sha(root / name) == checksum, f"trusted admission artifact changed: {entry['record_id']}/{name}")
+            output.write_bytes(Path(verified_receipt).read_bytes())
+            output.with_suffix(".log").write_text("Reused hash-pinned B4 verification receipt; rechecked B3 sources and all five anchored files per record.\n")
         require(receipt["release_sha256"] == file_sha(self.root / "manifest.json") and
                 receipt["anchors_sha256"] == file_sha(anchors), "verification receipt identity changed")
         roots = {r["record_id"]: r for r in receipt["records"]}

@@ -689,9 +689,11 @@ class CRSExpandedPointerCAD(nn.Module):
         return executor(state, action.to_crs_semantics())
 
     def loss(self, *, grammar_logits=None, grammar_targets=None, pointer_logits=(), pointer_positive=(), scalar_loss=None, record_loss=None,
-             scalar_predictions=None, scalar_targets=None, record_predictions=None, record_targets=None):
+             scalar_predictions=None, scalar_targets=None, record_predictions=None, record_targets=None,
+             pointer_objective="bce", pointer_valid_masks=None):
         return self.loss_fn(grammar_logits, grammar_targets, pointer_logits, pointer_positive, scalar_loss, record_loss,
-                            scalar_predictions, scalar_targets, record_predictions, record_targets)
+                            scalar_predictions, scalar_targets, record_predictions, record_targets,
+                            pointer_objective, pointer_valid_masks)
 
     def training_loss(self, output: ExpandedForward, *, grammar_targets, pointer_positive=(),
                       scalar_targets=None, record_targets=None):

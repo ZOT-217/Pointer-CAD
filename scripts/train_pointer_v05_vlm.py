@@ -28,6 +28,7 @@ from models.crs_pointercad.action_order import order_digest
 import scripts.train_provisional_v2_vlm as legacy
 
 CHECKPOINT = "pointer-v05-certified-vlm-checkpoint-v1"
+CHAMFER_OUTLIER = (("zero2cad100k-train", "sample-00212", "000", "v000"), 4)
 
 
 def emit(path, value):
@@ -52,6 +53,33 @@ def gradient_report(model):
             item["nonzero_gradient_parameters"] += active
             item["gradient_l1"] += float(parameter.grad.abs().sum())
     return report
+
+
+def trainable_digest(model):
+    """Compare the exact initialized trainable state across controlled runs."""
+    digest = hashlib.sha256()
+    for name, parameter in sorted(model.named_parameters()):
+        if parameter.requires_grad:
+            digest.update(name.encode())
+            value = parameter.detach().cpu().contiguous()
+            digest.update(str((tuple(value.shape), value.dtype)).encode())
+            digest.update(value.reshape(-1).view(torch.uint8).numpy().tobytes())
+    return digest.hexdigest()
+
+
+def certified_action_order(corpus, exclude_chamfer_outlier=False):
+    order = [(key, action["action_index"]) for key, record in sorted(corpus.records.items())
+             for action in record.supervision["command"]["action_boundaries"]]
+    if exclude_chamfer_outlier:
+        require(order.count(CHAMFER_OUTLIER) == 1, "the pinned Chamfer action is absent or duplicated")
+        key, action = CHAMFER_OUTLIER
+        record = corpus.records[key].supervision
+        targets = [t for t in record["pointer_targets"] if t["action_index"] == action]
+        require(record["command"]["operations"][action] == "ChamferFeature" and len(targets) == 444
+                and all(t["kind"] == "EDGE" and len(record["candidate_banks"][t["candidate_bank"]]["candidates"]) == 456
+                        for t in targets), "pinned Chamfer diagnostic no longer matches certified release")
+        order.remove(CHAMFER_OUTLIER)
+    return order
 
 
 def verify_resume_state(saved, model, optimizer, scheduler, cursor, step, order):
@@ -91,8 +119,15 @@ def main(argv=None):
     parser.add_argument("--resume", type=Path)
     parser.add_argument("--dry-run", action="store_true")
     parser.add_argument("--engineering-causality-check", action="store_true")
+    parser.add_argument("--exclude-444-chamfer", action="store_true",
+                        help="diagnostic only: omit certified sample-00212 action 4")
+    parser.add_argument("--checkpoint-every", type=int, default=1)
+    parser.add_argument("--verified-receipt", type=Path,
+                        help="reuse a hash-pinned, previously completed B3 verification receipt")
+    parser.add_argument("--verified-receipt-sha256")
     args = parser.parse_args(argv)
-    require(0 < args.expected_records <= 32 and args.accumulation > 0 and args.epochs > 0 and args.max_steps > 0, "invalid bounded run budget")
+    require(0 < args.expected_records <= 32 and args.accumulation > 0 and args.epochs > 0
+            and args.max_steps > 0 and args.checkpoint_every > 0, "invalid bounded run budget")
     args.output.mkdir(parents=True, exist_ok=True)
     invocation = "resume" if args.resume else "initial"
     log = args.output / (invocation + "-metrics.jsonl")
@@ -102,12 +137,13 @@ def main(argv=None):
     corpus = CertifiedPointerV05Corpus(args.certified_release, corpus_root=args.corpus_root, anchors=args.anchors,
                 b3_source=args.b3_source, verifier_python=args.verifier_python, verification_output=args.output / (invocation + "-verification.json"),
                 image_index=args.image_index, arrow_root=args.arrow_root, image_certification=args.image_certification,
-                accepted_b3_commit=args.b3_compiler_commit)
+                accepted_b3_commit=args.b3_compiler_commit,
+                verified_receipt=args.verified_receipt, verified_receipt_sha256=args.verified_receipt_sha256)
     require(len(corpus) == args.expected_records, "certified release membership differs from explicit run size")
     grammar = {label: i for i, label in enumerate(next(iter(corpus.records.values())).supervision["grammar_vocabulary"])}
     processor = AutoProcessor.from_pretrained(args.model, local_files_only=True, use_fast=False)
     collator = Stage2QwenCollator(processor, grammar_vocabulary=grammar, stage2_conditioning="multiview_vlm")
-    order = [(key, action["action_index"]) for key, record in sorted(corpus.records.items()) for action in record.supervision["command"]["action_boundaries"]]
+    order = certified_action_order(corpus, args.exclude_444_chamfer)
     if args.dry_run:
         image_report, target_examples, counts = [], [], Counter()
         for key, record in sorted(corpus.records.items()):
@@ -163,6 +199,8 @@ def main(argv=None):
                 "trainable_shapes": {name: list(p.shape) for name, p in model.named_parameters() if p.requires_grad},
                 "trainable_dtypes": {name: str(p.dtype) for name, p in model.named_parameters() if p.requires_grad},
                 "order_sha256": order_digest(order), "seed": args.seed, "lr": args.lr, "epochs": args.epochs,
+                "pointer_objective": "single_positive_ce", "excluded_action": CHAMFER_OUTLIER if args.exclude_444_chamfer else None,
+                "verified_receipt_sha256": args.verified_receipt_sha256,
                 "gradient_checkpointing": {"use_reentrant": False},
                 "native_activation_checkpoint": "nonreentrant_preserve_running_buffers",
                 "native_attention_weights": "discarded_without_materializing",
@@ -174,6 +212,9 @@ def main(argv=None):
                                     Path(__file__).with_name("check_pointer_v05_causality.py")]}}
     emit(log, {"phase": "runtime", "model": model.training_config(), "certified_records": len(corpus),
                "actions": len(order), "device": str(torch.cuda.get_device_properties(device)),
+               "pointer_objective": "single_positive_ce", "excluded_action": CHAMFER_OUTLIER if args.exclude_444_chamfer else None,
+               "verified_receipt_sha256": args.verified_receipt_sha256,
+               "initial_trainable_sha256": trainable_digest(model) if not args.resume else None,
                "gradient_checkpointing": metadata["gradient_checkpointing"],
                "native_activation_checkpoint": metadata["native_activation_checkpoint"],
                "native_attention_weights": metadata["native_attention_weights"],
@@ -211,7 +252,7 @@ def main(argv=None):
                 (loss / len(block)).backward()
                 totals.update(metrics["accounting"])
                 consumed_records.add(key)
-                emit(log, {"phase": "action", "identity": key, "action": action, "operation": record.supervision["command"]["operations"][action],
+                emit(log, {"phase": "action", "epoch": e + 1, "identity": key, "action": action, "operation": record.supervision["command"]["operations"][action],
                            "loss": float(loss.detach()), "channels": {k: float(metrics[k].detach()) for k in ("grammar", "pointer", "scalar", "record", "text")},
                            "accounting": metrics["accounting"], "pointer": metrics["pointer_stats"], "grammar": metrics["grammar_stats"],
                            "numeric": metrics["scalar_channels"], "records": metrics["record_stats"], "text": metrics["text_stats"]})
@@ -222,11 +263,13 @@ def main(argv=None):
             scheduler.step()
             cursor += len(block)
             step += 1
-            legacy.checkpoint(args.output / f"step-{step:08d}.pt", model, optimizer, scheduler, metadata, e, cursor, step, order, 0, 1)
-            emit(log, {"phase": "optimizer", "global_step": step, "cursor": cursor, "gradients": gradients,
+            stopping = bool(legacy._STOP or step >= args.max_steps or args.stop_after_step and step >= args.stop_after_step)
+            if step % args.checkpoint_every == 0 or stopping or (e == args.epochs - 1 and cursor == len(order)):
+                legacy.checkpoint(args.output / f"step-{step:08d}.pt", model, optimizer, scheduler, metadata, e, cursor, step, order, 0, 1)
+            emit(log, {"phase": "optimizer", "epoch": e + 1, "global_step": step, "cursor": cursor, "gradients": gradients,
                        "finite_backward": True, "consumed_records_invocation": len(consumed_records), "counts_invocation": dict(totals),
                        "peak_cuda_allocated": torch.cuda.max_memory_allocated(), "elapsed_seconds": time.perf_counter() - start_time})
-            if legacy._STOP or step >= args.max_steps or args.stop_after_step and step >= args.stop_after_step:
+            if stopping:
                 corpus.close()
                 return
         cursor = 0
