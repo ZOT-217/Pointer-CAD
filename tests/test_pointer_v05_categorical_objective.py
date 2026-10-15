@@ -78,11 +78,12 @@ def test_v05_action_uses_ce_and_reports_exact_rank_groups():
     assert stats["margin_slots"] == stats["slots"]
     assert len(details["feedback_vectors"]) == stats["slots"]
     assert len(details["pointer_hidden"]) == stats["slots"]
+    assert details["first_candidate_embeddings"].shape[0] == len(details["candidate_keys"][0])
 
 
 def test_rank_stats_separate_large_list_and_bank_size():
-    sources = [{"kind": "EDGE", "field": "input_entities.edges", "target_index": index}
-               for index in (2, 0, 1)]
+    sources = [{"kind": "EDGE", "field": f"input_entities.edges[{slot}]", "target_index": index}
+               for slot, index in enumerate((2, 0, 1))]
     scores = [torch.tensor([0.0, 1.0, 2.0]), torch.tensor([3.0, 2.0, 1.0]),
               torch.tensor([3.0, 2.0, 1.0])]
     stats = pointer_ranking_stats(scores, sources)
@@ -91,6 +92,11 @@ def test_rank_stats_separate_large_list_and_bank_size():
     assert stats["by_list_size"]["2-8"]["slots"] == 3
     assert stats["reciprocal_rank_sum"] == pytest.approx(2.5)
     assert stats["margin_sum"] == pytest.approx(1.0)
+    large = pointer_ranking_stats([scores[0]] * 16,
+        [{"kind": "EDGE", "field": f"input_entities.edges[{slot}]", "target_index": 2}
+         for slot in range(16)])
+    assert large["by_large_list"][">=16"]["slots"] == 16
+    assert large["by_list_size"]["9-32"]["slots"] == 16
 
 
 def test_diagnostic_exclusion_removes_only_the_verified_chamfer_action():

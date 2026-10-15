@@ -23,6 +23,7 @@ import scripts.train_provisional_v2_vlm as legacy
 
 NUMERIC_KEYS = ("slots", "any_positive_at_1", "top3", "reciprocal_rank_sum", "rank_sum", "margin_sum",
                 "margin_slots", "bce_loss_sum", "ce_loss_sum", "positive_probability_sum")
+EDGE_PROBE = (("zero2cad100k-train", "sample-07997", "000", "v000"), 3)
 
 
 def _add(group, row):
@@ -137,6 +138,64 @@ def _outlier_details(model, details, sources, sequence, action, state, brep, vis
     return result
 
 
+def _ordinary_edge_details(model, details, sources, sequence, action, state, brep, visual):
+    from models.crs_pointercad.contracts import PointerType
+    require(len(sources) == len(details["pointer"]) == 24 and
+            all(source["kind"] == "EDGE" for source in sources) and
+            len({source["target_index"] for source in sources}) == 24 and
+            all(len(scores) == 36 for scores in details["pointer"]),
+            "ordinary EDGE probe differs from its certified 24-of-36 bank")
+    require(all(row == details["candidate_keys"][0] for row in details["candidate_keys"]),
+            "ordinary EDGE slots use different candidate banks")
+    candidates = details["first_candidate_embeddings"]
+    require(candidates.shape == (36, model.query_heads.pointer_dim), "ordinary EDGE embeddings differ")
+    normalized_candidates = F.normalize(candidates, dim=-1)
+    pairwise = normalized_candidates @ normalized_candidates.T
+    candidate_pairs = pairwise[torch.triu_indices(36, 36, offset=1).unbind(0)]
+    hidden = torch.stack(details["pointer_hidden"])
+    queries = model.query_heads.query(hidden.to(next(model.query_heads.parameters()).device), PointerType.EDGE).detach().float().cpu()
+    normalized_queries = F.normalize(queries, dim=-1)
+    feedback = torch.stack(details["feedback_vectors"])
+    prefix = torch.cat((feedback.new_zeros((1, feedback.shape[-1])), feedback.cumsum(0)[:-1]), dim=0)
+    scores = torch.stack(details["pointer"])
+    positives = torch.tensor([source["target_index"] for source in sources])
+    positive_scores = scores.gather(1, positives[:, None]).squeeze(1)
+    negative_scores = scores.clone()
+    negative_scores.scatter_(1, positives[:, None], float("-inf"))
+    specs = details["pointer_specs"]
+    require(all(a["position"] < a["feedback_position"] <= b["position"] for a, b in zip(specs, specs[1:])),
+            "ordinary EDGE feedback overlaps its next prediction")
+    changed = [dict(spec) for spec in specs]
+    changed[0]["target_index"] = (changed[0]["target_index"] + 12) % 36
+    ids, mask, _ = action_inputs_v05(sequence, action, device=next(model.parameters()).device)
+    with torch.no_grad():
+        output = model.forward_ragged(input_ids=ids, attention_mask=mask, states=[state], pointer_specs=[changed],
+                                      breps=[brep], pixel_values=sequence.pixel_values,
+                                      image_grid_thw=sequence.image_grid_thw,
+                                      context_positions=[sequence.context_position],
+                                      visual_token_positions=[sequence.visual_token_positions], visual_features=visual)
+    deltas = [float((details["pointer"][i] - output.pointer_logits_by_example[0][i].detach().float().cpu()).abs().max())
+              for i in (0, 1, 23)]
+    require(deltas[0] <= 1e-2 and max(deltas[1:]) > max(1e-4, deltas[0] * 10),
+            "ordinary EDGE teacher feedback did not obey the causal boundary")
+    return {"identity": EDGE_PROBE[0], "action_index": action, "pointer_slots": 24, "bank_rows": 36,
+            "candidate_embedding_norm": _quantiles(candidates.norm(dim=-1).tolist()),
+            "candidate_pairwise_cosine": _quantiles(candidate_pairs.tolist()),
+            "query_norm": _quantiles(queries.norm(dim=-1).tolist()),
+            "query_consecutive_cosine": _quantiles(F.cosine_similarity(normalized_queries[1:], normalized_queries[:-1], dim=-1).tolist()),
+            "query_selected_candidate_cosine": _quantiles((normalized_queries * normalized_candidates[positives]).sum(-1).tolist()),
+            "feedback_vector_norm": _quantiles(feedback.norm(dim=-1).tolist()),
+            "accumulated_feedback_norm_before_slot": _quantiles(prefix.norm(dim=-1).tolist()),
+            "marker_input_embedding_norm": _quantiles(details["input_embedding_norms"]),
+            "score_standard_deviation_across_bank": _quantiles(scores.std(dim=-1).tolist()),
+            "positive_logit": _quantiles(positive_scores.tolist()),
+            "hardest_negative_logit": _quantiles(negative_scores.max(-1).values.tolist()),
+            "typed_temperature": float(model.query_heads.log_tau["PTR_EDGE"].detach().exp().clamp(max=100)),
+            "first_feedback_perturbation": {"old_index": specs[0]["target_index"],
+                                            "new_index": changed[0]["target_index"],
+                                            "max_score_delta_slots_0_1_23": deltas}}
+
+
 def _load_checkpoint(model, path, release_hash, anchors_hash):
     saved = torch.load(path, map_location="cpu", weights_only=False)
     meta = saved["metadata"]
@@ -154,18 +213,20 @@ def _load_checkpoint(model, path, release_hash, anchors_hash):
             "training_pointer_objective": meta.get("pointer_objective", "bce")}
 
 
-def _evaluate(model, corpus, collator, only_outlier, perturb):
+def _evaluate(model, corpus, collator, only_outlier, perturb, only_edge_probe):
     groups = defaultdict(Counter)
     by_kind, by_kind_no, by_bank, by_bank_no = defaultdict(Counter), defaultdict(Counter), defaultdict(Counter), defaultdict(Counter)
     by_list, by_large = defaultdict(Counter), defaultdict(Counter)
     accounting, accounting_no = Counter(), Counter()
     channels, grammar = Counter(), Counter()
-    actions, outlier = 0, None
+    actions, outlier, edge_probe = 0, None, None
     with torch.no_grad():
         for key, record in sorted(corpus.records.items()):
             action_ids = [a["action_index"] for a in record.supervision["command"]["action_boundaries"]]
             if only_outlier:
                 action_ids = [action for action in action_ids if (key, action) == CHAMFER_OUTLIER]
+            if only_edge_probe:
+                action_ids = [action for action in action_ids if (key, action) == EDGE_PROBE]
             if not action_ids:
                 continue
             sequence = corpus.collate_record(key, collator)
@@ -173,9 +234,10 @@ def _evaluate(model, corpus, collator, only_outlier, perturb):
             for action in action_ids:
                 state, brep = corpus.state_for(key, action)
                 is_outlier = (key, action) == CHAMFER_OUTLIER
+                is_edge_probe = only_edge_probe and (key, action) == EDGE_PROBE
                 evaluated = training_action_loss_v05(model, sequence, record.supervision, action, state, brep,
-                                      visual_features=visual, return_details=is_outlier)
-                if is_outlier:
+                                      visual_features=visual, return_details=is_outlier or is_edge_probe)
+                if is_outlier or is_edge_probe:
                     loss, metrics, details = evaluated
                 else:
                     loss, metrics = evaluated
@@ -193,6 +255,9 @@ def _evaluate(model, corpus, collator, only_outlier, perturb):
                 else:
                     _add(groups["without_outlier"], pointer)
                     accounting_no.update(metrics["accounting"])
+                if is_edge_probe:
+                    sources = [record.supervision["pointer_targets"][t.source_index] for t in sequence.pointer_positions if t.action_index == action]
+                    edge_probe = _ordinary_edge_details(model, details, sources, sequence, action, state, brep, visual)
                 for kind, row in pointer["by_type"].items():
                     _add(by_kind[kind], row)
                     if not is_outlier:
@@ -219,7 +284,7 @@ def _evaluate(model, corpus, collator, only_outlier, perturb):
                         "by_bank_size_without_outlier": {k: _final(v) for k, v in sorted(by_bank_no.items())},
                         "by_list_size": {k: _final(v) for k, v in sorted(by_list.items())},
                         "by_large_list": {k: _final(v) for k, v in sorted(by_large.items())}},
-            "outlier_diagnostic": outlier}
+            "outlier_diagnostic": outlier, "ordinary_edge_diagnostic": edge_probe}
 
 
 def main(argv=None):
@@ -232,12 +297,14 @@ def main(argv=None):
     parser.add_argument("--checkpoint", action="append", default=[], help="label=/absolute/path/to/step.pt")
     parser.add_argument("--include-initial", action="store_true")
     parser.add_argument("--only-outlier", action="store_true")
+    parser.add_argument("--only-edge-probe", action="store_true")
     parser.add_argument("--perturb-feedback", action="store_true")
     parser.add_argument("--verified-receipt", type=Path)
     parser.add_argument("--verified-receipt-sha256")
     args = parser.parse_args(argv)
     require(args.include_initial or args.checkpoint, "fixed evaluation needs an initial state or a checkpoint")
     require(not args.perturb_feedback or args.only_outlier, "feedback perturbation is a bounded outlier-only check")
+    require(not (args.only_outlier and args.only_edge_probe), "choose one bounded pointer probe")
     args.output.parent.mkdir(parents=True, exist_ok=True)
     random.seed(args.seed)
     torch.manual_seed(args.seed)
@@ -261,12 +328,13 @@ def main(argv=None):
     require(release_hash == "7d0c1eb13c82e90a75249a4f0835d3b46117dcc23eaf2c594e545493768def69", "release identity changed")
     result = {"schema": "pointer-v05-fixed-ranking-diagnostic-v1", "release_manifest_sha256": release_hash,
               "anchors_sha256": anchors_hash, "seed": args.seed, "only_outlier": args.only_outlier,
+              "only_edge_probe": args.only_edge_probe,
               "checkpoints": {}}
     if args.include_initial:
         digest = trainable_digest(model)
         print(json.dumps({"phase": "fixed_start", "label": "initial", "initial_trainable_sha256": digest}), flush=True)
         result["checkpoints"]["initial"] = {"initial_trainable_sha256": digest,
-                                            **_evaluate(model, corpus, collator, args.only_outlier, args.perturb_feedback)}
+                                            **_evaluate(model, corpus, collator, args.only_outlier, args.perturb_feedback, args.only_edge_probe)}
         args.output.write_text(json.dumps(result, indent=2, sort_keys=True) + "\n")
     for specification in args.checkpoint:
         require("=" in specification, "checkpoint must be label=path")
@@ -277,7 +345,7 @@ def main(argv=None):
         model.eval()
         print(json.dumps({"phase": "fixed_start", "label": label, "checkpoint": str(path), **state}), flush=True)
         result["checkpoints"][label] = {"checkpoint": str(path), **state,
-                                         **_evaluate(model, corpus, collator, args.only_outlier, args.perturb_feedback)}
+                                         **_evaluate(model, corpus, collator, args.only_outlier, args.perturb_feedback, args.only_edge_probe)}
         args.output.write_text(json.dumps(result, indent=2, sort_keys=True) + "\n")
     corpus.close()
     print(json.dumps({"phase": "fixed_complete", "output": str(args.output),

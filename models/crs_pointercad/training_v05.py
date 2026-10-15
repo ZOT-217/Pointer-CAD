@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from collections import Counter
+import re
 import torch
 import torch.nn.functional as F
 
@@ -75,7 +76,10 @@ def _size_bucket(size):
 def pointer_ranking_stats(logits_by_slot, sources):
     """Exact rank and loss diagnostics for certified single-positive slots."""
     require(len(logits_by_slot) == len(sources), "pointer diagnostic slots differ from target sources")
-    list_lengths = Counter((source["kind"], source["field"]) for source in sources)
+    def list_key(source):
+        return source["kind"], re.sub(r"\[\d+\]", "[]", source["field"])
+
+    list_lengths = Counter(list_key(source) for source in sources)
     result = {"slots": 0, "any_positive_at_1": 0, "top3": 0, "reciprocal_rank_sum": 0.0,
               "rank_sum": 0, "margin_sum": 0.0, "margin_slots": 0,
               "bce_loss_sum": 0.0, "ce_loss_sum": 0.0, "positive_probability_sum": 0.0,
@@ -108,7 +112,7 @@ def pointer_ranking_stats(logits_by_slot, sources):
         probability = float(scores.softmax(0)[index])
         kind = source["kind"]
         bank_bucket = _size_bucket(scores.numel())
-        list_length = list_lengths[(kind, source["field"])]
+        list_length = list_lengths[list_key(source)]
         list_bucket = _size_bucket(list_length)
         for group in (result, result["by_type"].setdefault(kind, {}),
                       result["by_bank_size"].setdefault(bank_bucket, {}),
@@ -217,6 +221,8 @@ def training_action_loss_v05(model, sequence, supervision, action_index, state, 
             input_embedding_norms = model.base_model.get_input_embeddings()(ids)[0, [s["position"] for s in specs]].float().norm(dim=-1).cpu().tolist() if specs else []
         details = {"grammar": grammar_logits.detach().float().cpu(),
                    "pointer": [v.detach().float().cpu() for v in output.pointer_logits_by_example[0]],
+                   "first_candidate_embeddings": (output.candidate_banks_by_example[0][0].embeddings().detach().float().cpu()
+                                                  if specs else None),
                    "scalar": scalar_predictions.detach().float().cpu(),
                    "record": {k: v.detach().float().cpu() for k, v in record_predictions.items()},
                    "action_tokens": ids.shape[1], "input_ids": ids.detach().cpu(), "attention_mask": mask.detach().cpu(),
