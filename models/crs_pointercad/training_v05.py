@@ -214,6 +214,9 @@ def training_action_loss_v05(model, sequence, supervision, action_index, state, 
                              "derived_annotations": sum(t["action_index"] == action_index for t in sequence.derived_annotations),
                              "record_associations": sum(t["action_index"] == action_index for t in sequence.record_associations)}
     require(metrics["accounting"]["parameter_scalar"] + metrics["accounting"]["geometry_scalar"] == len(scalar_indices), "silent scalar target drop")
+    if return_details == "rankings":
+        return loss, metrics, {"pointer": [v.detach().float().cpu() for v in output.pointer_logits_by_example[0]],
+                               "grammar": grammar_logits.detach().float().cpu()}
     if return_details:
         with torch.no_grad():
             feedback_vectors = [model.feedback_for(spec["pointer_type"], bank, spec["target_index"]).detach().float().cpu()

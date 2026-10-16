@@ -1,0 +1,133 @@
+{
+  "by_phase": {
+    "heldout": {
+      "actions": 2240,
+      "bank_size_buckets": {
+        "1-8": 1735,
+        "33-128": 856,
+        "9-32": 1146,
+        ">128": 571
+      },
+      "edge_list_sizes": {
+        "1": 15,
+        "2-7": 69,
+        "32-64": 11,
+        "8-31": 63
+      },
+      "operation_actions": {
+        "BooleanFeature": 384,
+        "ChamferFeature": 98,
+        "ExtrudeFeature": 338,
+        "FilletFeature": 60,
+        "LoftFeature": 6,
+        "MirrorFeature": 3,
+        "RevolveFeature": 438,
+        "ShellFeature": 24,
+        "Sketch": 798,
+        "SplitFeature": 2,
+        "SweepFeature": 9,
+        "TransformFeature": 80
+      },
+      "pointer_targets": {
+        "BODY": 1262,
+        "EDGE": 1591,
+        "FACE": 119,
+        "PROFILE": 859,
+        "RESOLVED_GEOMETRY": 30,
+        "SKETCH_REFERENCE": 447
+      },
+      "records": 128
+    },
+    "pilot128": {
+      "actions": 2487,
+      "bank_size_buckets": {
+        "1-8": 1727,
+        "33-128": 637,
+        "9-32": 1333,
+        ">128": 645
+      },
+      "edge_list_sizes": {
+        "1": 17,
+        "2-7": 66,
+        "32-64": 6,
+        "8-31": 66
+      },
+      "operation_actions": {
+        "BooleanFeature": 403,
+        "ChamferFeature": 100,
+        "ExtrudeFeature": 407,
+        "FilletFeature": 55,
+        "LoftFeature": 4,
+        "MirrorFeature": 3,
+        "RevolveFeature": 464,
+        "ShellFeature": 24,
+        "Sketch": 888,
+        "SplitFeature": 5,
+        "SweepFeature": 7,
+        "TransformFeature": 127
+      },
+      "pointer_targets": {
+        "BODY": 1373,
+        "EDGE": 1376,
+        "FACE": 124,
+        "PROFILE": 987,
+        "RESOLVED_GEOMETRY": 11,
+        "SKETCH_REFERENCE": 471
+      },
+      "records": 128
+    },
+    "train512": {
+      "actions": 10506,
+      "bank_size_buckets": {
+        "1-8": 7057,
+        "33-128": 3722,
+        "9-32": 6089,
+        ">128": 3098
+      },
+      "edge_list_sizes": {
+        "1": 47,
+        "2-7": 276,
+        "32-64": 26,
+        "8-31": 272
+      },
+      "operation_actions": {
+        "BooleanFeature": 1791,
+        "ChamferFeature": 417,
+        "ExtrudeFeature": 1653,
+        "FilletFeature": 204,
+        "LoftFeature": 17,
+        "MirrorFeature": 9,
+        "RevolveFeature": 1973,
+        "ShellFeature": 83,
+        "Sketch": 3704,
+        "SplitFeature": 10,
+        "SweepFeature": 26,
+        "TransformFeature": 619
+      },
+      "pointer_targets": {
+        "BODY": 7048,
+        "EDGE": 5967,
+        "FACE": 522,
+        "PROFILE": 4324,
+        "RESOLVED_GEOMETRY": 106,
+        "SKETCH_REFERENCE": 1999
+      },
+      "records": 512
+    }
+  },
+  "excluded_stress_records": 153,
+  "schema": "pointer-v05-b4-scaleup-stats-v1",
+  "source": "certified B3 overlays; upstream Zero2CAD test split reused for internal controlled split",
+  "split_integrity": {
+    "pilot_is_subset_of_train": true,
+    "train_original_identities": 512,
+    "train_validation_original_identity_overlap": 0,
+    "validation_original_32_identity_overlap": 0,
+    "validation_original_identities": 128
+  },
+  "training_exclusion_policy": {
+    "max_action_atoms": 2048,
+    "max_edge_list": 64,
+    "stress_inventory": "see selection.json"
+  }
+}

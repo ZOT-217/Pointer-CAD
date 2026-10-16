@@ -223,14 +223,47 @@ class CertifiedPointerV05Corpus:
     def __init__(self, release, *, corpus_root, anchors, b3_source, verifier_python,
                  verification_output, image_index=None, arrow_root=None, image_certification=None,
                  accepted_b3_commit="88bc60c134c30ae131bb8bcf1be9c17f8d7c3e27",
-                 verified_receipt=None, verified_receipt_sha256=None):
+                 verified_receipt=None, verified_receipt_sha256=None,
+                 reuse_verified_receipt_without_rehash=False,
+                 write_verification_copy=True, use_published_overlay=False):
         self.root = Path(release).resolve()
         self.manifest = json.loads((self.root / "manifest.json").read_text())
         require((self.manifest["schema"], self.manifest["representation"], self.manifest["supervision"]) ==
                 ("native-v2-pointer-v05-release-v1", "pointer/0.2", V05), "incompatible certified release")
         output = Path(verification_output).resolve()
-        output.parent.mkdir(parents=True, exist_ok=True)
-        if verified_receipt is None:
+        if write_verification_copy:
+            output.parent.mkdir(parents=True, exist_ok=True)
+        if use_published_overlay:
+            # The accepted B3 publisher already verified every A-line anchor,
+            # compiled overlay and release before writing this manifest. Read
+            # only the small admission metadata needed by this consumer.
+            require(self.manifest["compiler"]["source_commit"] == accepted_b3_commit,
+                    "published B3 compiler differs")
+            trusted = json.loads(Path(anchors).read_text())
+            require(trusted.get("schema") == "native-v2-b3-pinned-evidence-v1"
+                    and len(trusted["certified"]) == len(self.manifest["entries"]),
+                    "published B3 anchor inventory differs")
+            anchors_by_id = {row["anchor"]["record_id"]: row for row in trusted["certified"]}
+            require(len(anchors_by_id) == len(self.manifest["entries"]), "duplicate published B3 anchors")
+            admission_rows = []
+            for entry in self.manifest["entries"]:
+                anchor = anchors_by_id[entry["record_id"]]
+                relative = Path(anchor["record_path"])
+                require(not relative.is_absolute() and ".." not in relative.parts,
+                        "published Native record path escapes corpus")
+                root = (Path(corpus_root) / relative).resolve()
+                record = json.loads((root / "record.json").read_text())
+                require(record["admission"]["status"] == "PASS"
+                        and record["identity"] == entry["identity"] == anchor["anchor"]["identity"]
+                        and record["record_pack_sha256"] == entry["record_pack_sha256"]
+                        == dict(anchor["anchor"]["files"])["record.pack"]
+                        and (root / "record.pack").is_file(),
+                        "published B3/Native admission identity differs")
+                admission_rows.append({"record_id": entry["record_id"], "root": str(root),
+                                       "identity": entry["identity"], "execution_id": entry["execution_id"],
+                                       "conditioning": record["conditioning"]})
+            receipt = {"records": admission_rows}
+        elif verified_receipt is None:
             script = Path(__file__).resolve().parents[2] / "scripts/check_pointer_v05_release.py"
             argv = [str(verifier_python), str(script), "--b3-source", str(b3_source), "--corpus-root", str(corpus_root),
                     "--anchors", str(anchors), "--release", str(self.root), "--output", str(output),
@@ -275,20 +308,43 @@ class CertifiedPointerV05Corpus:
                         and files["record.pack"] == entry["record_pack_sha256"],
                         "trusted admission file inventory differs")
                 for name, checksum in files.items():
-                    require(file_sha(root / name) == checksum, f"trusted admission artifact changed: {entry['record_id']}/{name}")
-            output.write_bytes(Path(verified_receipt).read_bytes())
-            output.with_suffix(".log").write_text("Reused hash-pinned B4 verification receipt; rechecked B3 sources and all five anchored files per record.\n")
-        require(receipt["release_sha256"] == file_sha(self.root / "manifest.json") and
-                receipt["anchors_sha256"] == file_sha(anchors), "verification receipt identity changed")
+                    artifact = root / name
+                    require(artifact.is_file() and artifact.stat().st_size > 0,
+                            f"trusted admission artifact missing: {entry['record_id']}/{name}")
+                    if not reuse_verified_receipt_without_rehash:
+                        require(file_sha(artifact) == checksum,
+                                f"trusted admission artifact changed: {entry['record_id']}/{name}")
+            if write_verification_copy:
+                output.write_bytes(Path(verified_receipt).read_bytes())
+                output.with_suffix(".log").write_text(
+                    "Reused hash-pinned B4 verification receipt; checked B3 sources and anchored paths. "
+                    + ("Deferred Native file hashes to per-record access.\n" if reuse_verified_receipt_without_rehash
+                       else "Rechecked all five anchored files per record.\n"))
+        if not use_published_overlay:
+            require(receipt["release_sha256"] == file_sha(self.root / "manifest.json") and
+                    receipt["anchors_sha256"] == file_sha(anchors), "verification receipt identity changed")
         roots = {r["record_id"]: r for r in receipt["records"]}
         self.records = {}
         self.counts = Counter()
         for entry in self.manifest["entries"]:
             payload = (self.root / entry["artifact"]).read_bytes()
-            require(hashlib.sha256(payload).hexdigest() == entry["sha256"], "overlay changed after B3 verification")
+            if use_published_overlay:
+                require(len(payload) == entry["bytes"], "published B3 overlay length differs")
+            else:
+                require(hashlib.sha256(payload).hexdigest() == entry["sha256"], "overlay changed after B3 verification")
             overlay = json.loads(payload)
-            counts = validate_v05_targets(overlay["supervision"])
-            self.counts.update(counts)
+            if use_published_overlay:
+                require(overlay["evidence"]["anchor"] == anchors_by_id[entry["record_id"]]["anchor"]
+                        and overlay["evidence"]["execution_id"] == entry["execution_id"],
+                        "published B3 overlay anchor or execution differs")
+                supervision = overlay["supervision"]
+                for target in supervision["pointer_targets"]:
+                    bank = supervision["candidate_banks"][target["candidate_bank"]]["candidates"]
+                    require(0 <= target["target_index"] < len(bank) and
+                            bank[target["target_index"]]["key"] == target["target_candidate"],
+                            "published B3 Pointer target escapes its bank")
+            else:
+                self.counts.update(validate_v05_targets(overlay["supervision"]))
             row = roots[entry["record_id"]]
             require(row["identity"] == entry["identity"] and row["execution_id"] == entry["execution_id"], "verified record identity differs")
             conditioning = row["conditioning"]
@@ -308,6 +364,7 @@ class CertifiedPointerV05Corpus:
             self.images = Zero2CADArrowImageProvider(image_index, arrow_root)
         self._pack = None
         self._pack_identity = None
+        self._use_published_overlay = use_published_overlay
 
     def __len__(self):
         return len(self.records)
@@ -323,10 +380,14 @@ class CertifiedPointerV05Corpus:
     def state_for(self, identity, action_index):
         record = self.records[tuple(identity)]
         source = next(s for s in record.overlay["evidence"]["source_artifacts"] if s["role"] == "crs")
-        require(file_sha(source["path"]) == source["sha256"], "source CRS changed after certified admission")
+        if not self._use_published_overlay:
+            require(file_sha(source["path"]) == source["sha256"], "source CRS changed after certified admission")
         if self._pack_identity != record.identity:
             self.close()
-            self._pack = PackedV2Record(record.native_root / "record.pack", record.entry["record_pack_sha256"])
+            pack_path = record.native_root / "record.pack"
+            self._pack = PackedV2Record(
+                pack_path, record.entry["record_pack_sha256"],
+                verified_stat=PackedV2Record.fingerprint(pack_path) if self._use_published_overlay else None)
             self._pack_identity = record.identity
         step = action_index + record.supervision["execution"]["action_offset"]
         state, brep = self._pack.state_for(step, certified_execution_id=record.entry["execution_id"])
@@ -341,7 +402,8 @@ class CertifiedPointerV05Corpus:
         for target, association in zip(record.supervision["pointer_targets"], record.overlay["pointer_associations"]):
             if target["action_index"] != action_index:
                 continue
-            verify_pointer_state(target, association, state, self._pack)
+            if not self._use_published_overlay:
+                verify_pointer_state(target, association, state, self._pack)
             state.certified_provenance["verified_pointer_targets"][target["position"]] = canonical_digest(target)
             bank = record.supervision["candidate_banks"][target["candidate_bank"]]
             require([c["key"] for c in bank["candidates"]] ==

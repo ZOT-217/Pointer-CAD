@@ -1,0 +1,69 @@
+#!/usr/bin/env bash
+# Manually invoke one stage inside an ACP shell. No scheduler integration.
+set -euo pipefail
+ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
+MODE="${1:?use preflight, microfit, pilot128, train512, evaluate or resume}"
+shift
+PYTHON_BIN=/root/miniconda/envs/PointerCAD/bin/python
+OUTPUT_ROOT=/mnt/afs/L202500475/experiments/pointer-v05-b4-scaleup-20261016
+export PYTHONPATH="${ROOT}:${PYTHONPATH:-}"
+export PYTHONUNBUFFERED=1
+export PYTHONDONTWRITEBYTECODE=1
+MAX_WALL_SECONDS="${B4_MAX_WALL_SECONDS:-21600}"
+
+if [[ "${MODE}" == preflight ]]; then
+  exec "${PYTHON_BIN}" "${ROOT}/scripts/check_pointer_v05_scaleup.py"
+fi
+
+case "${MODE}" in
+  microfit)
+    STAGE=microfit; RUN_MODE=train; EPOCHS=40; MAX_STEPS=320; ACCUM=1; CHECKPOINT_EVERY=20; EVAL_EVERY=20
+    ;;
+  pilot128)
+    STAGE=pilot128; RUN_MODE=train; EPOCHS=2; MAX_STEPS=622; ACCUM=8; CHECKPOINT_EVERY=25; EVAL_EVERY=100
+    ;;
+  train512)
+    STAGE=train512; RUN_MODE=train; EPOCHS=2; MAX_STEPS=2628; ACCUM=8; CHECKPOINT_EVERY=50; EVAL_EVERY=200
+    ;;
+  evaluate|resume)
+    STAGE="${B4_STAGE:?Set B4_STAGE to microfit, pilot128 or train512}"
+    [[ "${STAGE}" == microfit || "${STAGE}" == pilot128 || "${STAGE}" == train512 ]] || exit 1
+    case "${STAGE}" in
+      microfit) EPOCHS=40; MAX_STEPS=320; ACCUM=1; CHECKPOINT_EVERY=20; EVAL_EVERY=20 ;;
+      pilot128) EPOCHS=2; MAX_STEPS=622; ACCUM=8; CHECKPOINT_EVERY=25; EVAL_EVERY=100 ;;
+      train512) EPOCHS=2; MAX_STEPS=2628; ACCUM=8; CHECKPOINT_EVERY=50; EVAL_EVERY=200 ;;
+    esac
+    if [[ "${MODE}" == evaluate ]]; then RUN_MODE=evaluate; else RUN_MODE=train; fi
+    : "${B4_CHECKPOINT:?Set B4_CHECKPOINT to the checkpoint path for this stage}"
+    ;;
+  *) echo "Unknown mode: ${MODE}" >&2; exit 1 ;;
+esac
+
+OUTPUT="${OUTPUT_ROOT}/${STAGE}"
+if [[ "${MODE}" == evaluate ]]; then OUTPUT="${OUTPUT}/evaluation"; fi
+mkdir -p "${OUTPUT}/logs"
+LOG_DIR="$(mktemp -d "${OUTPUT}/logs/launch-$(date -u +%Y%m%dT%H%M%SZ)-XXXXXX")"
+exec > >(tee "${LOG_DIR}/console.log") 2>&1
+printf 'UTC start: %s\nMode: %s\nStage: %s\nOutput: %s\n' "$(date -u +%FT%TZ)" "${MODE}" "${STAGE}" "${OUTPUT}"
+"${PYTHON_BIN}" -c 'import torch; assert torch.cuda.is_available(), "CUDA is required inside the ACP allocation"'
+[[ -f "${ROOT}/config/pointer_v05_scaleup/index.json" && -f "${ROOT}/config/pointer_v05_scaleup/microfit.json" ]] || {
+  echo 'Certified B3 index or microfit manifest is missing' >&2; exit 1;
+}
+if [[ "${RUN_MODE}" == train && "${MODE}" != resume && -e "${OUTPUT}/metrics.jsonl" ]]; then
+  echo "Stage output already has training metrics: ${OUTPUT}; use resume" >&2
+  exit 1
+fi
+if [[ "${MODE}" == resume ]]; then
+  [[ -f "${B4_CHECKPOINT}" && "$(realpath "$(dirname "${B4_CHECKPOINT}")")" == "$(realpath -m "${OUTPUT}")" ]] || {
+    echo "Resume checkpoint must exist in ${OUTPUT}" >&2; exit 1;
+  }
+fi
+EXTRA=()
+if [[ "${MODE}" == resume ]]; then EXTRA+=(--resume "${B4_CHECKPOINT}"); fi
+if [[ "${MODE}" == evaluate ]]; then EXTRA+=(--checkpoint "${B4_CHECKPOINT}"); fi
+cd "${ROOT}"
+exec "${PYTHON_BIN}" -u scripts/train_pointer_v05_scaleup.py \
+  --stage "${STAGE}" --mode "${RUN_MODE}" --output "${OUTPUT}" \
+  --epochs "${EPOCHS}" --max-steps "${MAX_STEPS}" --accumulation "${ACCUM}" \
+  --checkpoint-every "${CHECKPOINT_EVERY}" --eval-every "${EVAL_EVERY}" \
+  --max-wall-seconds "${MAX_WALL_SECONDS}" "${EXTRA[@]}" "$@"

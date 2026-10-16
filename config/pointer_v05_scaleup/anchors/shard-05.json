@@ -1,0 +1,1285 @@
+{
+  "certified": [
+    {
+      "actions": 15,
+      "anchor": {
+        "files": [
+          [
+            "current-execution.step",
+            "0c44547361d59caf40b1f13829242b25e464714d572fc3e272bec793ce8e7a5f"
+          ],
+          [
+            "execution_bindings.json",
+            "1c9787337805ad603fd2d7938fe5b5a95ebba0bef04f6cbe8297e03101379c1a"
+          ],
+          [
+            "geometry_certificate.json",
+            "fe9e049c26ea5e31aa86b7b0268bcdb4040f330e11b665d8115b6cedb8f58113"
+          ],
+          [
+            "record.json",
+            "acd92789882f933ba18933aba9ec80c498773e4862037a2f0fb5328b1c7ac053"
+          ],
+          [
+            "record.pack",
+            "7fa1217b182db7be0342a7adc5cbdc02217b32c0c99d4713058840f605d7f3a4"
+          ]
+        ],
+        "identity": [
+          "zero2cad100k-train",
+          "sample-00625",
+          "000",
+          "v000"
+        ],
+        "record_id": "9d7eae0ff339cc9d5832",
+        "replay_id": "805b0ab518c3fa064a772117bd228e92",
+        "resolver_commit": "704dd056c3d84b442e452dc758b4f4b47d2a861e",
+        "run_id": "20261014T142741Z-3459-5db9b8b7"
+      },
+      "declarations": 1,
+      "pointers": 22,
+      "record_path": "outputs/native-v2-certified-9k-v3/records/9d7eae0ff339cc9d5832"
+    },
+    {
+      "actions": 6,
+      "anchor": {
+        "files": [
+          [
+            "current-execution.step",
+            "83d57cd4f6c9c4b6bb0436a5f60b99e361fcad6b36cf59cad794409742c46795"
+          ],
+          [
+            "execution_bindings.json",
+            "55fb2ba13f96ca51b0899a5e3dfb8f9728788e3a442888acf581c4f598f3b14a"
+          ],
+          [
+            "geometry_certificate.json",
+            "b63d1f622a72d8f292ed6b102b57b4617509835fe3628de1ce0b8fc58f4425ee"
+          ],
+          [
+            "record.json",
+            "a8b1e1f36780172d3c8e6569705d1872277d626b0158a5b88035fb828e325ee2"
+          ],
+          [
+            "record.pack",
+            "4e5eb774d357169e77eb1506a64efe2de91a69b9f0669ab89bb08544b6251aa3"
+          ]
+        ],
+        "identity": [
+          "zero2cad100k-train",
+          "sample-01206",
+          "000",
+          "v000"
+        ],
+        "record_id": "884c9b69b198d20748d9",
+        "replay_id": "2e9c08a92f3eec258180713247ff1f32",
+        "resolver_commit": "40ad492e1de49ec13a95859342caa1d0a5670d7c",
+        "run_id": "20261015T114728Z-631-37e37f1d"
+      },
+      "declarations": 0,
+      "pointers": 10,
+      "record_path": "outputs/native-v2-certified-9k-v3/records/884c9b69b198d20748d9"
+    },
+    {
+      "actions": 13,
+      "anchor": {
+        "files": [
+          [
+            "current-execution.step",
+            "69b201f2ee805d8c4564c0329d4a934176295e3109319ab26fe81e67160601f0"
+          ],
+          [
+            "execution_bindings.json",
+            "0207b4c9479459c7cdd1ff9104c63927d0b8a71c3fccd09aa322529ee13155b6"
+          ],
+          [
+            "geometry_certificate.json",
+            "23c23fda3f2a9a8e13f3503d316ae7543b9d9d528d5c50001afba2637f263bbd"
+          ],
+          [
+            "record.json",
+            "a6c130cf867e05f3ef75b8f955facc9ece38b63c09c2f9f369729e1e433542e1"
+          ],
+          [
+            "record.pack",
+            "7b4d1f135f870a5742a3f03bbb21e6436d22bbad39a6ee2b14aaae5fd96dc541"
+          ]
+        ],
+        "identity": [
+          "zero2cad100k-train",
+          "sample-00920",
+          "000",
+          "v000"
+        ],
+        "record_id": "c3b5a95fba501a910132",
+        "replay_id": "7081fc88a597b1d8ff0645ae6af626e1",
+        "resolver_commit": "704dd056c3d84b442e452dc758b4f4b47d2a861e",
+        "run_id": "20261014T151201Z-5139-60f1804d"
+      },
+      "declarations": 2,
+      "pointers": 42,
+      "record_path": "outputs/native-v2-certified-9k-v3/records/c3b5a95fba501a910132"
+    },
+    {
+      "actions": 13,
+      "anchor": {
+        "files": [
+          [
+            "current-execution.step",
+            "e845fea9533cf291a317d4592b49ec8fec96221a4df351559940ba0ef6f1c22a"
+          ],
+          [
+            "execution_bindings.json",
+            "029494fa09dfb248982e20297ad2f64eede4e78057662e098f112e492dbc15bb"
+          ],
+          [
+            "geometry_certificate.json",
+            "9f7722496b627207f38c5fe19a0cf1b68c5b995666953ad24ca21eae6e9bdff4"
+          ],
+          [
+            "record.json",
+            "39df20369e3c4c6ebab9a4e7b006dcca0d2a1f33215443d21224ce8b1d605fce"
+          ],
+          [
+            "record.pack",
+            "9fc5a2616b7546b866f05c73f1aa0ad3cbc8f993c359d3ca5ba011e45654df16"
+          ]
+        ],
+        "identity": [
+          "zero2cad100k-train",
+          "sample-03234",
+          "000",
+          "v000"
+        ],
+        "record_id": "34cbed537ee0ad1a47b2",
+        "replay_id": "0170cd62fe850ceb788a913d2d39ebb1",
+        "resolver_commit": "40ad492e1de49ec13a95859342caa1d0a5670d7c",
+        "run_id": "20261015T210919Z-4348-5eee8717"
+      },
+      "declarations": 0,
+      "pointers": 20,
+      "record_path": "outputs/native-v2-certified-9k-v3/records/34cbed537ee0ad1a47b2"
+    },
+    {
+      "actions": 14,
+      "anchor": {
+        "files": [
+          [
+            "current-execution.step",
+            "aab44e8d3948cfc1fbf5e307dbfa3b91b098fdc09dce80fa0df4c9a3682791a9"
+          ],
+          [
+            "execution_bindings.json",
+            "ae3dadf85af8b8345b2ecc072aadc2a5bc5f1041b50b2c9432715dd253dd6d0c"
+          ],
+          [
+            "geometry_certificate.json",
+            "748c28e19605ff87afaa4ba8a5a17d79da6bec4b441599d9c755628ae9a9444b"
+          ],
+          [
+            "record.json",
+            "9d990929345421684a1b26fc676253016f6324eefe43e012aea53f7abbfa6d77"
+          ],
+          [
+            "record.pack",
+            "8f80da29d3036b0aafffa467459c38cb414bd5a46a2971a35dcca041b8734e5c"
+          ]
+        ],
+        "identity": [
+          "zero2cad100k-train",
+          "sample-06822",
+          "000",
+          "v000"
+        ],
+        "record_id": "a8c74738084c3ef48009",
+        "replay_id": "65984eb4265f1d604577bf7ca5e6b470",
+        "resolver_commit": "b584eea11b7081db57053dd8409c2c18604c9a0b",
+        "run_id": "20261016T150035Z-8766-b0891870"
+      },
+      "declarations": 3,
+      "pointers": 27,
+      "record_path": "outputs/native-v2-certified-9k-v3/records/a8c74738084c3ef48009"
+    },
+    {
+      "actions": 13,
+      "anchor": {
+        "files": [
+          [
+            "current-execution.step",
+            "8539948465e2d70c19868fd3be91a91ea0036e227516b738a14f0c36a1d58f6c"
+          ],
+          [
+            "execution_bindings.json",
+            "66f7c69849b1bc76da45881669f891e8fefef9c6a50e9d6b10641ce4d2cb3ce6"
+          ],
+          [
+            "geometry_certificate.json",
+            "12640bb33315a59e0530ad1d2a3e8c8897a826ca60e58ae416b52bfe7bfd4175"
+          ],
+          [
+            "record.json",
+            "8540664cda1c0e92ead4324b206f40935e3b475e8ad8442cf2090065448abbd4"
+          ],
+          [
+            "record.pack",
+            "4a0a2f47ae5ed28172c7fa6c2052d4b6b51232eb53dfde98fd928e0e405dc2c2"
+          ]
+        ],
+        "identity": [
+          "zero2cad100k-train",
+          "sample-04010",
+          "000",
+          "v000"
+        ],
+        "record_id": "d775bce94019493abd09",
+        "replay_id": "f38377693741b0cf571aa1c6f111a0e8",
+        "resolver_commit": "40ad492e1de49ec13a95859342caa1d0a5670d7c",
+        "run_id": "20261016T011045Z-8670-f1e44289"
+      },
+      "declarations": 3,
+      "pointers": 15,
+      "record_path": "outputs/native-v2-certified-9k-v3/records/d775bce94019493abd09"
+    },
+    {
+      "actions": 14,
+      "anchor": {
+        "files": [
+          [
+            "current-execution.step",
+            "08b6dfdce875ea856df8ae33e317b657f7be5d4f711e1c1895aa74e20eee85dc"
+          ],
+          [
+            "execution_bindings.json",
+            "fc3ea012fabe5869add8d23ba79fe70327e896632618d36600456bb8f0100ae5"
+          ],
+          [
+            "geometry_certificate.json",
+            "f6d7fdad22c37b24915723af3483abb9469f019a7d8170e46ce9970b785a9839"
+          ],
+          [
+            "record.json",
+            "0bca5734d24b73b31e59e75c9e23a0a866804722cfb41d7942eb7e6972da9a3b"
+          ],
+          [
+            "record.pack",
+            "cfbe5d2361db690f2a628bb8d12e06af4ce87813367874a56cae5ef7814b6717"
+          ]
+        ],
+        "identity": [
+          "zero2cad100k-train",
+          "sample-01938",
+          "000",
+          "v000"
+        ],
+        "record_id": "31c76aea5006bdf974b0",
+        "replay_id": "800939a5c76f6f8ec63f178ea65c85b4",
+        "resolver_commit": "40ad492e1de49ec13a95859342caa1d0a5670d7c",
+        "run_id": "20261015T143510Z-1050-2d242c81"
+      },
+      "declarations": 1,
+      "pointers": 16,
+      "record_path": "outputs/native-v2-certified-9k-v3/records/31c76aea5006bdf974b0"
+    },
+    {
+      "actions": 12,
+      "anchor": {
+        "files": [
+          [
+            "current-execution.step",
+            "64b368119aa52100b7f1d51a22a7dc72321f96fb56613193a2da8e08cf37518c"
+          ],
+          [
+            "execution_bindings.json",
+            "780ce844adc114871400d5ccabff1c6c24f29f0dea8e43df009208811b80c421"
+          ],
+          [
+            "geometry_certificate.json",
+            "45f5b367fbf3fe857c99784bbb7d07a2e094e47cfc3af748a7e71599a1762245"
+          ],
+          [
+            "record.json",
+            "d6f05d15a7114fb21598e9d4ae5762eb8b7fc7537be26e7f7fcb2adad7f64e13"
+          ],
+          [
+            "record.pack",
+            "1d3f17fb27d7188d5e8de548643292627e53a1b049a8fd12fd58e7b4bfcbfd19"
+          ]
+        ],
+        "identity": [
+          "zero2cad100k-train",
+          "sample-07119",
+          "000",
+          "v000"
+        ],
+        "record_id": "dcda5e4317ccfc8c86ef",
+        "replay_id": "97280974a75e6473917513dd04b0ca37",
+        "resolver_commit": "b584eea11b7081db57053dd8409c2c18604c9a0b",
+        "run_id": "20261016T151844Z-10442-f063d90b"
+      },
+      "declarations": 0,
+      "pointers": 27,
+      "record_path": "outputs/native-v2-certified-9k-v3/records/dcda5e4317ccfc8c86ef"
+    },
+    {
+      "actions": 15,
+      "anchor": {
+        "files": [
+          [
+            "current-execution.step",
+            "66b53afe543cf0ae1397b7872bb3577b4fdc018cf78ee6a8e4848991cb825bdf"
+          ],
+          [
+            "execution_bindings.json",
+            "96b8719e4da26e75e00091db41c46ef034fa5a44da0ea0824c79ce19f4d206af"
+          ],
+          [
+            "geometry_certificate.json",
+            "abe20e50f282cdce3347ede68dfda2a2dacb2eb04867473fb44a921a086a8508"
+          ],
+          [
+            "record.json",
+            "2a77d8619c275494eff11789ad720dbbc46e43d4ad5f14840374aca5b6c19baa"
+          ],
+          [
+            "record.pack",
+            "91804e8896abae253d52ef16556e620a4124cf29e1a56f181f69b36b22cc441c"
+          ]
+        ],
+        "identity": [
+          "zero2cad100k-train",
+          "sample-04173",
+          "000",
+          "v000"
+        ],
+        "record_id": "669538285cea1c9aa1b2",
+        "replay_id": "5e37088b6fbe7914803001fd9e4ee1a5",
+        "resolver_commit": "40ad492e1de49ec13a95859342caa1d0a5670d7c",
+        "run_id": "20261016T015058Z-9564-43f9ab8e"
+      },
+      "declarations": 6,
+      "pointers": 25,
+      "record_path": "outputs/native-v2-certified-9k-v3/records/669538285cea1c9aa1b2"
+    },
+    {
+      "actions": 11,
+      "anchor": {
+        "files": [
+          [
+            "current-execution.step",
+            "2fb0901fdbf92cd454d7473009ed00321b947852a42c4270a5310213f9bc987f"
+          ],
+          [
+            "execution_bindings.json",
+            "18ade0bb9ab2d3f883e83d6d4995c7762454d2f1f3882061408847c774d34b9a"
+          ],
+          [
+            "geometry_certificate.json",
+            "c653f39358ce5dda0191355d408b6360e9166e8c88b306ad69da70b08c60f984"
+          ],
+          [
+            "record.json",
+            "526f67d261c0297dfe79906a7f74572bfd4e7532d6364c33543ddb3af19b781b"
+          ],
+          [
+            "record.pack",
+            "e6916559ea839ad64b60e345f0656973e7786fc885b705c1779cb67640d22c0a"
+          ]
+        ],
+        "identity": [
+          "zero2cad100k-train",
+          "sample-00110",
+          "000",
+          "v000"
+        ],
+        "record_id": "1d6dc011637f0de26dda",
+        "replay_id": "5acb457f24bf5f99aebcf6d478303baa",
+        "resolver_commit": "704dd056c3d84b442e452dc758b4f4b47d2a861e",
+        "run_id": "20261014T135608Z-574-cd35081c"
+      },
+      "declarations": 3,
+      "pointers": 20,
+      "record_path": "outputs/native-v2-certified-9k-v3/records/1d6dc011637f0de26dda"
+    },
+    {
+      "actions": 11,
+      "anchor": {
+        "files": [
+          [
+            "current-execution.step",
+            "836ad8d93c7d3c69fabccbeca9055bc0ef828f430dea44d7d6cb288e4d6f545c"
+          ],
+          [
+            "execution_bindings.json",
+            "71ec520d84a0a1e8b84c76f5eef16b0d3ad7fb98f88c94a00034e4fc2e6fca53"
+          ],
+          [
+            "geometry_certificate.json",
+            "ca59aa49fa78b1f8edbc1563e9534bd4b7ae71168878daa97a5dd9ed2b8b9f62"
+          ],
+          [
+            "record.json",
+            "2af9b8ece312948d30cf5c0bacea890f4a7ea6e47bd110040c956795793bbe4b"
+          ],
+          [
+            "record.pack",
+            "01e617b261200528537f9ae441b4b04780cdf7ba8fe992061383e1b8ac2beaa8"
+          ]
+        ],
+        "identity": [
+          "zero2cad100k-train",
+          "sample-01396",
+          "000",
+          "v000"
+        ],
+        "record_id": "1479b83ec7e67dd618a0",
+        "replay_id": "bb4161b3b5577021a4e162d8af3ade2b",
+        "resolver_commit": "40ad492e1de49ec13a95859342caa1d0a5670d7c",
+        "run_id": "20261015T121134Z-1671-a6e13db4"
+      },
+      "declarations": 1,
+      "pointers": 50,
+      "record_path": "outputs/native-v2-certified-9k-v3/records/1479b83ec7e67dd618a0"
+    },
+    {
+      "actions": 11,
+      "anchor": {
+        "files": [
+          [
+            "current-execution.step",
+            "5043ee7c638c3dd8368ba9cb47883daeccbdd4540abddd90d688c81b72f95bf1"
+          ],
+          [
+            "execution_bindings.json",
+            "ecd2c994351e822a63eddeeca9f9222d4a9bb27f80d092dc185d2d68eb560001"
+          ],
+          [
+            "geometry_certificate.json",
+            "47a7af7db9cb7c7878fce367903154d7a3f8a2bd58d6f9af58a163ddbbf78205"
+          ],
+          [
+            "record.json",
+            "04c46c17462391289bb1e2f7a9d634c36a2ca5fdd3a29ca4a47a5f00203e6248"
+          ],
+          [
+            "record.pack",
+            "cab0097f9fb3fc62e7fbe547d7144ce5b14019dfb40ede32ebbdaab3e974946f"
+          ]
+        ],
+        "identity": [
+          "zero2cad100k-train",
+          "sample-06699",
+          "000",
+          "v000"
+        ],
+        "record_id": "61a22fd968716ba4c62a",
+        "replay_id": "c6114d955639d70d589d7df1e29cfb58",
+        "resolver_commit": "b584eea11b7081db57053dd8409c2c18604c9a0b",
+        "run_id": "20261016T145322Z-8120-5abc0a99"
+      },
+      "declarations": 0,
+      "pointers": 15,
+      "record_path": "outputs/native-v2-certified-9k-v3/records/61a22fd968716ba4c62a"
+    },
+    {
+      "actions": 12,
+      "anchor": {
+        "files": [
+          [
+            "current-execution.step",
+            "cc4196ba81be5f4a1ec2dd545331d83be5f687bcc08380c0d05c72fd7e2fc9b8"
+          ],
+          [
+            "execution_bindings.json",
+            "7df2219b79b6671256ef505ffdf842a43d9e9fa96168df49e5dbaa770fac2690"
+          ],
+          [
+            "geometry_certificate.json",
+            "b4823a7c9d4c4a17845b58c890f410006be9af8549e82e37a7c65ff6e6ee1cd7"
+          ],
+          [
+            "record.json",
+            "4ceca49c0eeb77260582c8820214ed682af11890ed2cca173786cd2feb4d4c96"
+          ],
+          [
+            "record.pack",
+            "0e92e11f1b87add4b7b54760bc487f9ffc8639872c77ee13ca420b75c806fac7"
+          ]
+        ],
+        "identity": [
+          "zero2cad100k-train",
+          "sample-01908",
+          "000",
+          "v000"
+        ],
+        "record_id": "6b6a4120b1c699231ee5",
+        "replay_id": "c6d20e7f7ead858a867282c92933c4ac",
+        "resolver_commit": "40ad492e1de49ec13a95859342caa1d0a5670d7c",
+        "run_id": "20261015T143214Z-886-4e15b6e8"
+      },
+      "declarations": 1,
+      "pointers": 34,
+      "record_path": "outputs/native-v2-certified-9k-v3/records/6b6a4120b1c699231ee5"
+    },
+    {
+      "actions": 14,
+      "anchor": {
+        "files": [
+          [
+            "current-execution.step",
+            "57a0d4f291f71e7b5429728de75efbaebbe092d60faee49e04c0f146e6387993"
+          ],
+          [
+            "execution_bindings.json",
+            "75794654f79f8d54da8f902ca53295ddca6a5394fd9275d4eca36b0ca2e449e8"
+          ],
+          [
+            "geometry_certificate.json",
+            "13c87dd7ba804feb572ac62a228cdac5e1f65987e8b8f958a6d8a8d90dd10109"
+          ],
+          [
+            "record.json",
+            "272965ac40c10b033f90191d208002692262665ec4c5f81834b8622583f50ee7"
+          ],
+          [
+            "record.pack",
+            "36a0593654219bdc175f13f00c2243a11bd7b2a9090074dc741518852e3663ed"
+          ]
+        ],
+        "identity": [
+          "zero2cad100k-train",
+          "sample-00960",
+          "000",
+          "v000"
+        ],
+        "record_id": "2f4753d156330e458510",
+        "replay_id": "ce076fdf96e51ebccd8c093e25f8b111",
+        "resolver_commit": "704dd056c3d84b442e452dc758b4f4b47d2a861e",
+        "run_id": "20261014T154506Z-277-3e2f4f18"
+      },
+      "declarations": 4,
+      "pointers": 38,
+      "record_path": "outputs/native-v2-certified-9k-v3/records/2f4753d156330e458510"
+    },
+    {
+      "actions": 13,
+      "anchor": {
+        "files": [
+          [
+            "current-execution.step",
+            "ecf5288ca3ca376eaab55af4e54106f0f3ae6d900fda3740d29dd3e874fedfac"
+          ],
+          [
+            "execution_bindings.json",
+            "4ba323c169747fdaebf7be784b08b40538a4390763d5c19849a34141d2b91e79"
+          ],
+          [
+            "geometry_certificate.json",
+            "209d32fb70f83100e318b02d2bbe2e613d2e8af0cc7c29d063c064a0c8449305"
+          ],
+          [
+            "record.json",
+            "2c46e7a47e4a3b1930618f1ff47ea6fe7dc0125417bba90cbe5300487d75ef27"
+          ],
+          [
+            "record.pack",
+            "c2da151600eaef6bf2d675f478b2547dde6bc28df96e58f8cd3db5508fab9383"
+          ]
+        ],
+        "identity": [
+          "zero2cad100k-train",
+          "sample-05460",
+          "000",
+          "v000"
+        ],
+        "record_id": "8e0cfb4228543bc51b1e",
+        "replay_id": "3ad2c509d5cbbf87eb26b4243e595a72",
+        "resolver_commit": "b584eea11b7081db57053dd8409c2c18604c9a0b",
+        "run_id": "20261016T134852Z-1167-54946ec6"
+      },
+      "declarations": 3,
+      "pointers": 35,
+      "record_path": "outputs/native-v2-certified-9k-v3/records/8e0cfb4228543bc51b1e"
+    },
+    {
+      "actions": 15,
+      "anchor": {
+        "files": [
+          [
+            "current-execution.step",
+            "f9488e4de69a627b936fe80449e2f8110fb8073b92ecedce0ff05887955882e8"
+          ],
+          [
+            "execution_bindings.json",
+            "e2ae18404a317ba0d04470579dc22636803ee387866a6a3027262ceb850b929d"
+          ],
+          [
+            "geometry_certificate.json",
+            "671833f9062d37243fe495dcb0f6affa61f6aadb3392be6652764a51611eb268"
+          ],
+          [
+            "record.json",
+            "c7c699ce3137d8e9488db5ada2ea2a2914e9e3ceb16114a2238163745db89341"
+          ],
+          [
+            "record.pack",
+            "457c8409cb9462a368c7e84b5f91b97d981229107bb03e65d26c3088d142878b"
+          ]
+        ],
+        "identity": [
+          "zero2cad100k-train",
+          "sample-06475",
+          "000",
+          "v000"
+        ],
+        "record_id": "6619bbd5fd9d0e9076c0",
+        "replay_id": "f8e1ccc4dd39327e7e99794e8d164f53",
+        "resolver_commit": "b584eea11b7081db57053dd8409c2c18604c9a0b",
+        "run_id": "20261016T143853Z-6849-cd210957"
+      },
+      "declarations": 5,
+      "pointers": 22,
+      "record_path": "outputs/native-v2-certified-9k-v3/records/6619bbd5fd9d0e9076c0"
+    },
+    {
+      "actions": 7,
+      "anchor": {
+        "files": [
+          [
+            "current-execution.step",
+            "7d584d05c2ab8e549cd75f3d2c7961903766e8aad1f4b2d8705a78aeddc0cdbc"
+          ],
+          [
+            "execution_bindings.json",
+            "0caca72c6eaf8e003e3e93978df0b0adbc4ad79c1f9c9db4af8a1fe086c60632"
+          ],
+          [
+            "geometry_certificate.json",
+            "1ab1b0adcc13912d1607b7b7b054f6eaadb04a9968a28d52b3ba5132c2f1c6e7"
+          ],
+          [
+            "record.json",
+            "39a9369b97fa564a1c1c509c9ee3e8e18e0190867009ab8ed19c0f369646fdda"
+          ],
+          [
+            "record.pack",
+            "3fe56eb73c0d5614afaf9e757aa65cb6d87afc67c75e4ca59c6630b4efd50d9e"
+          ]
+        ],
+        "identity": [
+          "zero2cad100k-train",
+          "sample-02363",
+          "000",
+          "v000"
+        ],
+        "record_id": "700d8a92bb58271f248c",
+        "replay_id": "a5579f845c885fbddf1b9e2b4e527cf7",
+        "resolver_commit": "40ad492e1de49ec13a95859342caa1d0a5670d7c",
+        "run_id": "20261015T155349Z-3494-773b7695"
+      },
+      "declarations": 2,
+      "pointers": 13,
+      "record_path": "outputs/native-v2-certified-9k-v3/records/700d8a92bb58271f248c"
+    },
+    {
+      "actions": 15,
+      "anchor": {
+        "files": [
+          [
+            "current-execution.step",
+            "719edf83dd5ae0a182ce4adfc2eea26ddf334fbeba59e32657732dac0eb12ab1"
+          ],
+          [
+            "execution_bindings.json",
+            "38477f69c956ea34939fc5805ee6c2e4a5ebe008d700c34e01370ca8f190f20b"
+          ],
+          [
+            "geometry_certificate.json",
+            "fcd1b5cadfc9dab9589da8c08a34431eaea6ef432b169cd1b1f9c55c49b4b6f1"
+          ],
+          [
+            "record.json",
+            "1f5548c6103e8c2d1c87e6b0b5c1baf57b1f921292382763e15edc34423b98db"
+          ],
+          [
+            "record.pack",
+            "13332fea7a50dee83c3d9721d2c97e57382dea36de7e8587cf139f5f6924de22"
+          ]
+        ],
+        "identity": [
+          "zero2cad100k-train",
+          "sample-01279",
+          "000",
+          "v000"
+        ],
+        "record_id": "7c3eb0d0b01d607c8263",
+        "replay_id": "ddd561906e1c4304102b3bfb796731d3",
+        "resolver_commit": "40ad492e1de49ec13a95859342caa1d0a5670d7c",
+        "run_id": "20261015T115634Z-1023-dad517f6"
+      },
+      "declarations": 3,
+      "pointers": 17,
+      "record_path": "outputs/native-v2-certified-9k-v3/records/7c3eb0d0b01d607c8263"
+    },
+    {
+      "actions": 15,
+      "anchor": {
+        "files": [
+          [
+            "current-execution.step",
+            "cce3780c831aeadaa7750bef099deec8a4a0d2fdf0456db2a87ded2c0b7cdc6a"
+          ],
+          [
+            "execution_bindings.json",
+            "7b0322233c00d1196bd9ca7df401abc0a04ba01cbd714e5a73855efeb1a2609a"
+          ],
+          [
+            "geometry_certificate.json",
+            "b79e35371558750a3c4507c77031c0b946e2c2cee19d800122a632f4d91e0dec"
+          ],
+          [
+            "record.json",
+            "8673c468b0c47119d6d261d0e640b82968a3b5a86b804c8bd26d5c3e1acbeef9"
+          ],
+          [
+            "record.pack",
+            "ac99e809ad02e9aa90060fcf726dc1f1d3d103b707586c8250e99b43c96fafe0"
+          ]
+        ],
+        "identity": [
+          "zero2cad100k-train",
+          "sample-02721",
+          "000",
+          "v000"
+        ],
+        "record_id": "930b69f8d7f083861710",
+        "replay_id": "eea6ba23d2e1378b4a15e3df39e48e0d",
+        "resolver_commit": "40ad492e1de49ec13a95859342caa1d0a5670d7c",
+        "run_id": "20261015T190724Z-1435-b84520a1"
+      },
+      "declarations": 0,
+      "pointers": 38,
+      "record_path": "outputs/native-v2-certified-9k-v3/records/930b69f8d7f083861710"
+    },
+    {
+      "actions": 15,
+      "anchor": {
+        "files": [
+          [
+            "current-execution.step",
+            "689e4fe40fa29089162217159380fb39be20af90a6f28cd7fe43e1cac4b8229d"
+          ],
+          [
+            "execution_bindings.json",
+            "15cf92fe1842bb084202d328db2489f9305a96aa47bd50c86d0b89936f2b1c5c"
+          ],
+          [
+            "geometry_certificate.json",
+            "e2803e0b8f60cf85183f4977c6b26a77328d618fa5c63775a64a13f103f9bb91"
+          ],
+          [
+            "record.json",
+            "000017d4268c292d562a52b7f998b6f39c361655e1b6c0fbd08fa16762f2863e"
+          ],
+          [
+            "record.pack",
+            "99450523a34ea35c8dbe683c05ab71c7e69ecf71e67f1db4b16e1d0b9a831e5c"
+          ]
+        ],
+        "identity": [
+          "zero2cad100k-train",
+          "sample-06276",
+          "000",
+          "v000"
+        ],
+        "record_id": "281a3121b0514d74e03a",
+        "replay_id": "3316f9526a033fbfff7b873c0266003d",
+        "resolver_commit": "b584eea11b7081db57053dd8409c2c18604c9a0b",
+        "run_id": "20261016T142756Z-5694-0c57b55a"
+      },
+      "declarations": 0,
+      "pointers": 37,
+      "record_path": "outputs/native-v2-certified-9k-v3/records/281a3121b0514d74e03a"
+    },
+    {
+      "actions": 7,
+      "anchor": {
+        "files": [
+          [
+            "current-execution.step",
+            "ed2a68299bae7bf00e38e2ff8bd8afca762e1517c0c58d6966700430d5d52bfa"
+          ],
+          [
+            "execution_bindings.json",
+            "83879030ce1c39b65836fb852f4b396d304f6e4b41f43f4711dec129ac22d056"
+          ],
+          [
+            "geometry_certificate.json",
+            "7887ae9d455f7a94e6330567268f949381021d3895d70c77fa62979021635ce1"
+          ],
+          [
+            "record.json",
+            "8bc3e0e9bd28f7ccb1f02a2d0c9c596c9bdcb5873cac14ae2db4ed716717ab76"
+          ],
+          [
+            "record.pack",
+            "ca645ecc482729e5e4f2dac742a48d9fc8bd7c574aaa3e9b91133cb78e9b7c93"
+          ]
+        ],
+        "identity": [
+          "zero2cad100k-train",
+          "sample-03067",
+          "000",
+          "v000"
+        ],
+        "record_id": "107e6208852f477d3ce0",
+        "replay_id": "1f924cf87e704bacbbab90573048687e",
+        "resolver_commit": "40ad492e1de49ec13a95859342caa1d0a5670d7c",
+        "run_id": "20261015T200658Z-3391-6cb0df05"
+      },
+      "declarations": 0,
+      "pointers": 65,
+      "record_path": "outputs/native-v2-certified-9k-v3/records/107e6208852f477d3ce0"
+    },
+    {
+      "actions": 12,
+      "anchor": {
+        "files": [
+          [
+            "current-execution.step",
+            "1e0c07c9123f58625a689bb7638b4d0c2d8baed93b362197e3ddb34f5ad0c744"
+          ],
+          [
+            "execution_bindings.json",
+            "53b44b8fceb7fe20a71ee4b28d5a4ea8283fb624153dc9b06a8576f56207618d"
+          ],
+          [
+            "geometry_certificate.json",
+            "520a8d3ed9cdf54ce43430b064cf275af608bc5f3ebc90a4a88214514e0d8ae6"
+          ],
+          [
+            "record.json",
+            "0c08866b3f5737aa4eff29ea69b743d1cac503361105e96566453766674ea2cc"
+          ],
+          [
+            "record.pack",
+            "21137fb89f6d27e2252b6d6ba35abc81bb089509415ac93f97d9669bf8ad5d14"
+          ]
+        ],
+        "identity": [
+          "zero2cad100k-train",
+          "sample-00127",
+          "000",
+          "v000"
+        ],
+        "record_id": "70c912783966b6ae9b84",
+        "replay_id": "5a8de5b586678ff43c8208c06f0262fe",
+        "resolver_commit": "704dd056c3d84b442e452dc758b4f4b47d2a861e",
+        "run_id": "20261014T135700Z-640-b4625d04"
+      },
+      "declarations": 2,
+      "pointers": 13,
+      "record_path": "outputs/native-v2-certified-9k-v3/records/70c912783966b6ae9b84"
+    },
+    {
+      "actions": 10,
+      "anchor": {
+        "files": [
+          [
+            "current-execution.step",
+            "aa5bb62ead1e337759fc644bb2ecd4beff416895e72115acc84f2d0c7a596cd3"
+          ],
+          [
+            "execution_bindings.json",
+            "926e55df6f860648abf0d91f0606342eb5f5fd693617cf8a720675b698fe786a"
+          ],
+          [
+            "geometry_certificate.json",
+            "cc4301d8bd6fb1ab9a53a4d3e70f93a66eb6731fc7471b2957303a4b68779ee0"
+          ],
+          [
+            "record.json",
+            "723ed0cbc34911b1a0121e71fcc47c5a4c3a66358256d4edef6a08d87f7bf448"
+          ],
+          [
+            "record.pack",
+            "59dbec45c141a89a298194225922d291d96ad12aabd87cf5c4a218a919919e06"
+          ]
+        ],
+        "identity": [
+          "zero2cad100k-train",
+          "sample-03435",
+          "000",
+          "v000"
+        ],
+        "record_id": "4fbd04e5c8ca929b1403",
+        "replay_id": "f47907ad9390c11482d9b7d2bea27ef4",
+        "resolver_commit": "40ad492e1de49ec13a95859342caa1d0a5670d7c",
+        "run_id": "20261015T220826Z-5470-da087b50"
+      },
+      "declarations": 1,
+      "pointers": 98,
+      "record_path": "outputs/native-v2-certified-9k-v3/records/4fbd04e5c8ca929b1403"
+    },
+    {
+      "actions": 13,
+      "anchor": {
+        "files": [
+          [
+            "current-execution.step",
+            "9a0df260053a56c74cc8c6fba25b9bda04b66a178bf9ca2d258ec1c0cc90d4ea"
+          ],
+          [
+            "execution_bindings.json",
+            "640784142457b83b65eb021378a5620c5bae0f636b6f692b64be8db17016f6b4"
+          ],
+          [
+            "geometry_certificate.json",
+            "b317f4a8e4e29cab7fdb03299ecb63e35cbf2e638878b25b21d398fe9f9921c9"
+          ],
+          [
+            "record.json",
+            "aaf50c10a32d58c9eb5fc17388fb9d1df4b3850ca8f247bec3cc6f2d00ab4625"
+          ],
+          [
+            "record.pack",
+            "c5856fe4303ed5a66408446dffb259b37dd9c6b8238f4bbeba14120aecd5f5ab"
+          ]
+        ],
+        "identity": [
+          "zero2cad100k-train",
+          "sample-02490",
+          "000",
+          "v000"
+        ],
+        "record_id": "73e6582c980c6f6db40c",
+        "replay_id": "a1d4e067ff85c46796d5b5b559e1f0b3",
+        "resolver_commit": "40ad492e1de49ec13a95859342caa1d0a5670d7c",
+        "run_id": "20261015T184933Z-202-2bc340a6"
+      },
+      "declarations": 4,
+      "pointers": 23,
+      "record_path": "outputs/native-v2-certified-9k-v3/records/73e6582c980c6f6db40c"
+    },
+    {
+      "actions": 12,
+      "anchor": {
+        "files": [
+          [
+            "current-execution.step",
+            "01e2e66f1902e370c80bd1f2d71a0080c6d48542e59d0970e8a0e444fb938726"
+          ],
+          [
+            "execution_bindings.json",
+            "63f7c8ead3ec7a0b2893db6dcfd43bf94f3cec6138942bf4e0a3cbcd7ce69668"
+          ],
+          [
+            "geometry_certificate.json",
+            "45c7100358e1c2d88ad70dd5147cab6a716c2b47b5a4aa72a11098e94571a3f5"
+          ],
+          [
+            "record.json",
+            "9486eb19429cf0670238873fdffe14dbecccef1b910be53d6c7ea27ee16466f2"
+          ],
+          [
+            "record.pack",
+            "061f47a6ebf868fdb12058ac11454504433e95271cce4e46964aaef29ae4fc61"
+          ]
+        ],
+        "identity": [
+          "zero2cad100k-train",
+          "sample-06493",
+          "000",
+          "v000"
+        ],
+        "record_id": "11f449d7e07bebded6cf",
+        "replay_id": "807cd02057c389426f256f8978a7a7b0",
+        "resolver_commit": "b584eea11b7081db57053dd8409c2c18604c9a0b",
+        "run_id": "20261016T144008Z-6961-d2a29557"
+      },
+      "declarations": 0,
+      "pointers": 18,
+      "record_path": "outputs/native-v2-certified-9k-v3/records/11f449d7e07bebded6cf"
+    },
+    {
+      "actions": 11,
+      "anchor": {
+        "files": [
+          [
+            "current-execution.step",
+            "9ca4dd7b06c9b9623beea8934b08e88c8e54085d0931a1c268aa6cf67d8256a6"
+          ],
+          [
+            "execution_bindings.json",
+            "acab716ac3174955553ba1cb25249716406ec11049fd6239f26abe78e6976e92"
+          ],
+          [
+            "geometry_certificate.json",
+            "4f71665aa642d97083edcfe23bef7019774d86d8ae5175db1d86889b84d35a77"
+          ],
+          [
+            "record.json",
+            "c171dee5dea0c7d48a5392b20f2cc8ca7c25554916ccd767387affce482246ba"
+          ],
+          [
+            "record.pack",
+            "29016894c2e1c167a33e13090c87701292041cb7f90b6a33dd9c30311f8a19dd"
+          ]
+        ],
+        "identity": [
+          "zero2cad100k-train",
+          "sample-00486",
+          "000",
+          "v000"
+        ],
+        "record_id": "ae106e89b5b4c3b30d3d",
+        "replay_id": "c3f1a832d7dd8ed547fb618a0b5de2f7",
+        "resolver_commit": "704dd056c3d84b442e452dc758b4f4b47d2a861e",
+        "run_id": "20261014T141724Z-2639-ef11d06c"
+      },
+      "declarations": 0,
+      "pointers": 31,
+      "record_path": "outputs/native-v2-certified-9k-v3/records/ae106e89b5b4c3b30d3d"
+    },
+    {
+      "actions": 14,
+      "anchor": {
+        "files": [
+          [
+            "current-execution.step",
+            "8ffaaa5e16e906606866806408da33158998ae475b39c3801ab326fcd0179d0c"
+          ],
+          [
+            "execution_bindings.json",
+            "80132372dedfe6544580b01e063baa47187a480c1dc59104e09eea0d23d94c3b"
+          ],
+          [
+            "geometry_certificate.json",
+            "1beacfd8dbfff8f44f899562c662e5a460ecc20e3fbe2171e5dcc3571e11d2b9"
+          ],
+          [
+            "record.json",
+            "f59c028a57c6fa1faf98d54f2e82f72fa4aa148c1651e253daf06ba54cc58821"
+          ],
+          [
+            "record.pack",
+            "140a3321d48b3ee814bb11d4f4314a762c924276334ee1c4a31a8823ba1ee862"
+          ]
+        ],
+        "identity": [
+          "zero2cad100k-train",
+          "sample-04351",
+          "000",
+          "v000"
+        ],
+        "record_id": "eb81ae9d3c2997139795",
+        "replay_id": "f348ee651324d462b7dae093e417f3c8",
+        "resolver_commit": "40ad492e1de49ec13a95859342caa1d0a5670d7c",
+        "run_id": "20261016T024137Z-10579-58652d35"
+      },
+      "declarations": 3,
+      "pointers": 18,
+      "record_path": "outputs/native-v2-certified-9k-v3/records/eb81ae9d3c2997139795"
+    },
+    {
+      "actions": 11,
+      "anchor": {
+        "files": [
+          [
+            "current-execution.step",
+            "f20b1bbb629970ca32984a4f4c67e2d10a9e4d69f72f5a7ca9f8dc8db8ff4524"
+          ],
+          [
+            "execution_bindings.json",
+            "22f5f7a96b10d819fba3c8c1b5484d181f080db906d0d825d67897f4f0c294b2"
+          ],
+          [
+            "geometry_certificate.json",
+            "a887a2595cfbab2d69487f351860d374b99b900b62c55a9fdef58eb309224f77"
+          ],
+          [
+            "record.json",
+            "da301ce146f753aff8e084fbbc80a38388a4d46678b88391640aac1ffab919fb"
+          ],
+          [
+            "record.pack",
+            "157b7371975a88c11528f68d01b3418b23ec8d6c2f70bc56546828e9b6c4c1ca"
+          ]
+        ],
+        "identity": [
+          "zero2cad100k-train",
+          "sample-01452",
+          "000",
+          "v000"
+        ],
+        "record_id": "e2420ee0e1511840c3ca",
+        "replay_id": "c93684425b614216c16e90c894c9911f",
+        "resolver_commit": "40ad492e1de49ec13a95859342caa1d0a5670d7c",
+        "run_id": "20261015T121727Z-1977-37c303ba"
+      },
+      "declarations": 2,
+      "pointers": 40,
+      "record_path": "outputs/native-v2-certified-9k-v3/records/e2420ee0e1511840c3ca"
+    },
+    {
+      "actions": 7,
+      "anchor": {
+        "files": [
+          [
+            "current-execution.step",
+            "13ca0104181a92747cd49454e1e1425cce29e96dec1afd5938e390e21613df10"
+          ],
+          [
+            "execution_bindings.json",
+            "b7251f21313dfb7b08c58f6ea085700d830fe2bffdc78484f3c5fd8de3bd9ded"
+          ],
+          [
+            "geometry_certificate.json",
+            "d504f1d14e67a139c89338228309b188c49bf6d1b175b7bfba788c300acfa86a"
+          ],
+          [
+            "record.json",
+            "051b9c144e0f2ac26e39941274fcf2361adc648fe6518c77f37514e501b0d59c"
+          ],
+          [
+            "record.pack",
+            "e77eefd0db3e338234ebd6b147bda9179285a95a2f185c24a5e9774bf72bebf6"
+          ]
+        ],
+        "identity": [
+          "zero2cad100k-train",
+          "sample-04426",
+          "000",
+          "v000"
+        ],
+        "record_id": "7a2f34e228e6e2d3addb",
+        "replay_id": "909095f7c1ef9bfa401f451806ff5de5",
+        "resolver_commit": "40ad492e1de49ec13a95859342caa1d0a5670d7c",
+        "run_id": "20261016T031430Z-11010-206e1408"
+      },
+      "declarations": 1,
+      "pointers": 66,
+      "record_path": "outputs/native-v2-certified-9k-v3/records/7a2f34e228e6e2d3addb"
+    },
+    {
+      "actions": 14,
+      "anchor": {
+        "files": [
+          [
+            "current-execution.step",
+            "517702ec0b38bf1733d086cd66fe1efa62271a679b46216f3bff23b346ec75d8"
+          ],
+          [
+            "execution_bindings.json",
+            "0b0b878103898bf71aa97bf3b55c2c7bf9d26bb4531f705f2b4d038e1b07e0e5"
+          ],
+          [
+            "geometry_certificate.json",
+            "70d64cf0b0179bb8dc656c186f7b7d04e9735f2cd7b1905512d5e933ee25516d"
+          ],
+          [
+            "record.json",
+            "d6ea5044eae250080107fdc0124effd886e4ab947a7f3d32de0626668d712e50"
+          ],
+          [
+            "record.pack",
+            "d85f21b2ee4ab80b34ea00e606e6d0fbe3054298b64691236cb5247588b1c9b5"
+          ]
+        ],
+        "identity": [
+          "zero2cad100k-train",
+          "sample-00271",
+          "000",
+          "v000"
+        ],
+        "record_id": "d2b786ff44141c72567a",
+        "replay_id": "bfe7056174a9e1a3f5c6f49a5ac950fe",
+        "resolver_commit": "704dd056c3d84b442e452dc758b4f4b47d2a861e",
+        "run_id": "20261014T140508Z-1490-2f5299c3"
+      },
+      "declarations": 4,
+      "pointers": 21,
+      "record_path": "outputs/native-v2-certified-9k-v3/records/d2b786ff44141c72567a"
+    },
+    {
+      "actions": 37,
+      "anchor": {
+        "files": [
+          [
+            "current-execution.step",
+            "caf9a8a0a45c60c31f462eb1f872f2f79e9033368d98586a7fd379506f95be77"
+          ],
+          [
+            "execution_bindings.json",
+            "bd550e3c40aacf314116e3c3a797e9f82109453b2b43221fc68300662cfb48a9"
+          ],
+          [
+            "geometry_certificate.json",
+            "86533d58df113823411d5784c04447a8127154cb70e58af10c5786d53613d7fa"
+          ],
+          [
+            "record.json",
+            "f227dbb8f485aa8c919eda5a828cb954a2a2bab03e644c0debb4903b2c11c214"
+          ],
+          [
+            "record.pack",
+            "5fa49570c84e3ca04f397365dcadd82a98d1011540a32e842e039798d0f14d1b"
+          ]
+        ],
+        "identity": [
+          "zero2cad100k-train",
+          "sample-04815",
+          "000",
+          "v000"
+        ],
+        "record_id": "b68044a85e3fb9cb9a7d",
+        "replay_id": "83c3f7d98abae2fe6d179ad1353a4184",
+        "resolver_commit": "40ad492e1de49ec13a95859342caa1d0a5670d7c",
+        "run_id": "20261016T053834Z-13182-f04b35c9"
+      },
+      "declarations": 13,
+      "pointers": 88,
+      "record_path": "outputs/native-v2-certified-9k-v3/records/b68044a85e3fb9cb9a7d"
+    },
+    {
+      "actions": 30,
+      "anchor": {
+        "files": [
+          [
+            "current-execution.step",
+            "dc0433fa4ac19690a29499d9b6a67120700b691c6b852a13dca31c5e1d994f27"
+          ],
+          [
+            "execution_bindings.json",
+            "56e58415854218b8f64cafbaa324009e9bc6db864c5c22c1399329c3c7b09b3c"
+          ],
+          [
+            "geometry_certificate.json",
+            "c19bce9e8c348fdca4908d5f5e4218241b18a7d9aeced28c40a74e4188549e91"
+          ],
+          [
+            "record.json",
+            "2ee1c5bb87c386182bb33c1cb44340b19b1f802d45aad13e68b863581b273ee5"
+          ],
+          [
+            "record.pack",
+            "dafe722c0c69741c35e159fd67e52613f8572be4a2f73211d2182be60998c770"
+          ]
+        ],
+        "identity": [
+          "zero2cad100k-train",
+          "sample-04742",
+          "000",
+          "v000"
+        ],
+        "record_id": "b04186986edbf8aae117",
+        "replay_id": "33ade6c2e438f8a3412d2bd56cdef4a3",
+        "resolver_commit": "40ad492e1de49ec13a95859342caa1d0a5670d7c",
+        "run_id": "20261016T051041Z-12772-ec49d2c0"
+      },
+      "declarations": 8,
+      "pointers": 70,
+      "record_path": "outputs/native-v2-certified-9k-v3/records/b04186986edbf8aae117"
+    }
+  ],
+  "schema": "native-v2-b3-pinned-evidence-v1"
+}
