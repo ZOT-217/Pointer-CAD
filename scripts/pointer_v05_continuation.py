@@ -139,7 +139,7 @@ def read_evaluation(output, step, metadata):
 
 
 def publish_evaluation(output, step, metadata, train, validation):
-    report = {"phase": "fixed_eval", "global_step": step, "stage": "pilot128",
+    report = {"phase": "fixed_eval", "global_step": step, "stage": metadata.get("stage", "pilot128"),
               "checkpoint": str(Path(output) / f"step-{step:08d}.pt"),
               "metadata_sha256": digest(metadata), "train": train, "validation": validation}
     path = evaluation_path(output, step)

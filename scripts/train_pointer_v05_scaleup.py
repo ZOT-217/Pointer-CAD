@@ -263,6 +263,8 @@ def main():
     parser.add_argument("--accumulation", type=int, default=8)
     parser.add_argument("--checkpoint-every", type=int, default=25)
     parser.add_argument("--eval-every", type=int, default=100)
+    parser.add_argument("--eval-steps", type=int, nargs="*", default=[],
+                        help="Additional fixed E1 boundaries, e.g. the step-622 scaling reference")
     parser.add_argument("--lr", type=float, default=1e-4)
     parser.add_argument("--max-wall-seconds", type=float, default=21600)
     parser.add_argument("--resume", type=Path)
@@ -270,21 +272,23 @@ def main():
     parser.add_argument("--continuation-config", type=Path,
                         help="Explicit, pinned Pilot128 step-622 to step-933 continuation")
     parser.add_argument("--owner-state-context", action="store_true",
-                        help="Fresh Pilot128 EDGE owner Body context treatment")
+                        help="Fresh Pilot128 or Train512 EDGE owner Body context treatment")
     args = parser.parse_args()
     continuation = continuation_state.load_config(args.continuation_config) if args.continuation_config else None
-    if args.owner_state_context and (args.stage != "pilot128" or continuation):
-        raise ValueError("owner-state context is a fresh Pilot128 treatment only")
+    if args.owner_state_context and (args.stage not in {"pilot128", "train512"} or continuation):
+        raise ValueError("owner-state context requires fresh Pilot128 or Train512 training")
     if continuation:
         continuation_state.validate_arguments(args, continuation)
         if args.resume is None:
             args.resume = Path(continuation["parent_checkpoint"])
-    primary_bn_batch_stats = args.stage == "pilot128"
+    primary_bn_batch_stats = args.stage == "pilot128" or args.owner_state_context
     invocation_started = time.perf_counter()
     if not torch.cuda.is_available():
         raise RuntimeError("B4 training/evaluation requires a user-launched CUDA allocation")
     if args.epochs <= 0 or args.max_steps <= 0 or args.accumulation <= 0:
         raise ValueError("invalid training budget")
+    if args.eval_every <= 0 or any(not 0 <= step <= args.max_steps for step in args.eval_steps):
+        raise ValueError("invalid fixed E1 schedule")
     index = validate_index()
     train_ids = stage_records(index, args.stage)
     validation_ids = {tuple(row["identity"]) for row in index["records"] if row["phase"] == "heldout"}
@@ -295,6 +299,9 @@ def main():
     random.seed(SEED)
     torch.manual_seed(SEED)
     args.output.mkdir(parents=True, exist_ok=True)
+    if args.owner_state_context and args.mode == "train" and args.resume is None and (
+            (args.output / "metrics.jsonl").exists() or any(args.output.glob("step-*.pt"))):
+        raise ValueError("owner-state context outputs already exist; use --resume")
     corpus = ShardedCorpus(index, required, args.output, read_only=bool(continuation))
     first = corpus.records[next(iter(sorted(required)))].supervision
     grammar = {token: i for i, token in enumerate(first["grammar_vocabulary"])}
@@ -305,6 +312,19 @@ def main():
     fixed_train_ids = train_ids if args.stage != "train512" else {
         tuple(row["identity"]) for row in index["records"] if row["phase"] == "pilot128"}
     train_examples = micro_order(micro, 0) if micro else fixed_examples(corpus, fixed_train_ids)
+    scale_budget = None
+    if args.stage == "train512" and args.owner_state_context:
+        actions_per_epoch = len(order_for(0))
+        updates_per_epoch = (actions_per_epoch + args.accumulation - 1) // args.accumulation
+        if args.max_steps != args.epochs * updates_per_epoch:
+            raise ValueError("Train512 max-steps must cover the requested complete epochs")
+        scale_budget = {"distinct_records": len(train_ids), "actions_per_epoch": actions_per_epoch,
+                        "pointer_targets_per_epoch": sum(len(corpus.records[key].supervision["pointer_targets"])
+                                                         for key in train_ids),
+                        "optimizer_updates_per_epoch": updates_per_epoch,
+                        "fixed_train_records": len(fixed_train_ids),
+                        "eval_every": args.eval_every, "extra_eval_steps": sorted(set(args.eval_steps)),
+                        "eval_uvnet_bn_batch_stats": primary_bn_batch_stats}
     model = CRSExpandedPointerCAD(qwen_model=str(MODEL), dtype="bf16", use_lora=True, lora_rank=8,
                                   hidden_dim=2048, pointer_dim=128, grammar_vocab_size=len(grammar),
                                   registry_context_mode="TYPE_POOLED", use_native_brep=True, numeric_profile="v05",
@@ -342,6 +362,10 @@ def main():
             "fusion": "EDGE scoring key + zero-initialized bias-free Linear(128,128); original Native EDGE feedback",
             "added_parameters": sum(p.numel() for p in model.edge_owner_context.parameters()),
         }
+    if scale_budget:
+        metadata["train512_budget"] = scale_budget
+    elif args.eval_steps:
+        metadata["extra_eval_steps"] = sorted(set(args.eval_steps))
     runtime_metadata = metadata
     if continuation:
         extra_sources = ("scripts/pointer_v05_continuation.py", "config/pointer_v05_scaleup_acp.sh",
@@ -391,6 +415,7 @@ def main():
     emit(log, {"phase": "startup", "stage": args.stage, "train_records": len(train_ids),
                "validation_records": len(validation_ids) if val_examples else 0,
                "actions_per_epoch": len(order_for(0)), "fixed_validation_actions": len(val_examples),
+               "train512_budget": scale_budget,
                "fresh_trainable_sha256": trainable_digest(model) if not path else None,
                "checkpoint_resume": str(path) if path else None,
                "continuation": continuation,
@@ -420,7 +445,7 @@ def main():
 
     if args.owner_state_context:
         if step > args.max_steps:
-            raise ValueError("owner-state context checkpoint exceeds Pilot128 budget")
+            raise ValueError("owner-state context checkpoint exceeds the training budget")
         if not path:
             random.seed(SEED)
             torch.manual_seed(SEED)
@@ -435,6 +460,11 @@ def main():
             emit(log, {"phase": "complete", "global_step": step})
             corpus.close()
             return
+        if path and step > 0 and (step % args.eval_every == 0 or step in args.eval_steps or
+                                  cursor == len(order_for(epoch))):
+            # A checkpoint is published before E1. Finish a preempted scheduled
+            # evaluation before advancing, reusing an already atomic report.
+            fixed_evaluation(step)
     elif not path:
         random.seed(SEED)
         torch.manual_seed(SEED)
@@ -494,7 +524,7 @@ def main():
             stop = bool(legacy._STOP or step >= args.max_steps or
                         time.perf_counter() - invocation_started >= args.max_wall_seconds - 900)
             eval_due = step in continuation["evaluation_steps"] if continuation else (
-                step % args.eval_every == 0 or stop or cursor == len(order))
+                step % args.eval_every == 0 or step in args.eval_steps or stop or cursor == len(order))
             if step % args.checkpoint_every == 0 or stop or cursor == len(order) or eval_due:
                 legacy.checkpoint(args.output / f"step-{step:08d}.pt", model, optimizer, scheduler,
                                   metadata, e, cursor, step, order, 0, 1)
