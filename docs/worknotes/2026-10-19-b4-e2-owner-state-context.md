@@ -1,6 +1,15 @@
 # B4-E2: Pilot128 owner / construction-state context
 
-Prepared experiment only. No GPU training, Train512, data generation, A-line changes, or checkpoint modification was performed.
+**Results update, 2026-10-19:** an existing run completed 622 updates. Saved
+validation reports give ALL strict 291/1469, EDGE strict 148/1192, ordinary
+unique EDGE 87/588 and duplicate EDGE strict 59/531. See the
+[current research status](../stage-one-status.md) and its compact evidence
+extract for attribution and limits. No training or evaluation was run during
+publication. The preparation record and decision criteria below are preserved.
+
+At preparation time this was an implemented experiment only; no GPU training,
+Train512, data generation, A-line changes or checkpoint modification was
+performed during that implementation task.
 
 ## Representation question
 

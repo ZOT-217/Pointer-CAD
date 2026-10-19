@@ -1,5 +1,11 @@
 # B4 Pilot128 EDGE error analysis
 
+**Publication update, 2026-10-19:** the recommended continuation and the later
+B4-E2 owner-context experiment both have completed saved results. See the
+[current research status](../stage-one-status.md). The baseline analysis below
+is historical; its hypotheses are not claims that either later experiment
+was still pending at publication.
+
 ## Executive diagnosis
 
 Pilot128 learned an EDGE signal, but ordinary unique EDGE reached only 104/578 on the fixed train subset and 76/588 on validation under E1. The 604 validation slots outside `ordinary_unique_EDGE` comprise 531 with an exact raw-feature peer and 73 raw-unique targets in selection lists of at least 32. Three inspected duplicate targets have identical regular-edge input arrays across current and historical body versions; the native pointer path contains no owner/history signal to separate those inputs, although final learned Key tensors were not saved. Ambiguity still does not explain the whole result: 478/531 raw-peer targets are below inclusive top-1, and raw-unique targets also fail within and across bodies. No CandidateBank/indexing defect is demonstrated by the saved metadata and focused source inspection. Validation EDGE strict accuracy falls from 59/275 for banks 9–32 to 1/375 above 128, while train accuracy remains low and both accuracy curves flatten late. The original cosine schedule reaches zero learning rate at step 622, so this plateau does not establish convergence under a continued nonzero learning rate. Recommend A: one bounded additional epoch at an explicitly nonzero learning rate, unchanged CE/architecture/E1, judging fit on the ordinary subset separately from the demonstrated historical-alias limitation.

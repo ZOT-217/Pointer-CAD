@@ -1,6 +1,15 @@
 # B4 Pilot128: one-epoch nonzero-LR continuation
 
-Prepared only; no ACP launch, GPU training, full-model evaluation, data recertification or new receipts. This implements the accepted next experiment from analysis commit `3744047c8b579b48954d669c56c1ce2c3a7e0171`.
+**Results update, 2026-10-19:** the existing continuation completed step 933,
+with 311 additional updates and exact optimizer recovery. Final validation
+ordinary unique EDGE is 76/588 and full EDGE strict is 79/1192. See the
+[current research status](../stage-one-status.md) for the saved trajectory,
+report attribution and limits. Publication did not launch training/evaluation.
+
+At preparation time there was no ACP launch, GPU training, full-model
+evaluation, data recertification or new receipt. The implementation below
+follows analysis commit `3744047c8b579b48954d669c56c1ce2c3a7e0171`;
+its original preparation narrative and decision criteria are preserved.
 
 ## Training configuration
 

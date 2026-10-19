@@ -1,5 +1,17 @@
 # Pointer-CAD source code
 
+## CAD-MLLM Stage One research branch — 2026-10-19
+
+This branch develops **image-to-CAD** with Qwen-VL, a UV-Net B-Rep pathway and
+certified Pointer v0.5 supervision from the separate
+[A-line data pipeline](https://github.com/ZOT-217/cadquery2crs/tree/research/stage-one-20261019).
+The [current research status](docs/stage-one-status.md) covers the architecture,
+reproduction references, Pilot128, the step-933 continuation and the completed
+B4-E2 owner-context run. EDGE grounding remains an open research problem.
+The original paper's text-conditioned architecture and attribution follow below.
+
+## Upstream Pointer-CAD
+
 
 [![Paper](https://img.shields.io/badge/arXiv-2603.04337-b31b1b.svg)](https://arxiv.org/abs/2603.04337)
 [![Project Page](https://img.shields.io/badge/WebPage-Pointer--CAD-blue)](https://snitro.github.io/Pointer-CAD-Page/)
