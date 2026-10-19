@@ -13,6 +13,7 @@ from torch import nn
 from .candidates import CandidateBank, CandidateView, ContextView
 from .contracts import ExecutionState, ExternalKey, ModelMode, PointerType
 from .encoders import BodyCandidateEncoder, RegistryContextEncoder, default_encoders
+from .edge_owner_context import EdgeOwnerContext
 from .grammar import ActionAST
 from .heads import ExpandedLoss, NumericHeads, PointerFeedback, TypedPointerHeads
 
@@ -90,7 +91,7 @@ class CRSExpandedPointerCAD(nn.Module):
                  autoregressive_pointer_feedback: bool = True, numeric_profile: str = "v04",
                  native_activation_checkpoint: bool = False,
                  native_efficient_attention: bool = False,
-                 native_bf16_autocast: bool = False):
+                 native_bf16_autocast: bool = False, edge_owner_context: bool = False):
         super().__init__()
         self.configured_base_model = qwen_model
         self.vlm_backbone = False
@@ -174,9 +175,10 @@ class CRSExpandedPointerCAD(nn.Module):
                 # Import is optional for dependency-light unit tests; production
                 # configs with a DGL graph fail closed in _native_maps.
                 self.brep = None
+        self.edge_owner_context = EdgeOwnerContext(pointer_dim) if edge_owner_context else None
 
     def training_config(self) -> dict[str, Any]:
-        return {
+        config = {
             "dtype": self.base_model_dtype,
             "peft_lora": self.peft_lora,
             "trainable_parameters": sum(parameter.numel() for parameter in self.parameters() if parameter.requires_grad),
@@ -198,6 +200,10 @@ class CRSExpandedPointerCAD(nn.Module):
                                                       ("registry_context", self.registry_context))
                                  if module is not None},
         }
+        if self.edge_owner_context is not None:
+            config["edge_owner_context"] = "zero-initialized Linear(128,128,bias=False) of pre-action BODY embedding"
+            config["trainable_groups"]["edge_owner_context"] = sum(p.numel() for p in self.edge_owner_context.parameters())
+        return config
 
     def _native_maps(self, states: Sequence[ExecutionState], breps=None):
         maps = [(dict(state.native_face_embeddings), dict(state.native_edge_embeddings), dict(state.native_body_face_embeddings)) for state in states]
@@ -311,7 +317,8 @@ class CRSExpandedPointerCAD(nn.Module):
             result = result.masked_scatter(face_mask.unsqueeze(-1), self.brep_projection(face_values.to(result.dtype)).expand_as(result[face_mask]))
         return result
 
-    def candidate_view(self, state: ExecutionState, pointer_type: PointerType, decoder_substate=None, *, native_maps=None) -> CandidateBank:
+    def candidate_view(self, state: ExecutionState, pointer_type: PointerType, decoder_substate=None, *, native_maps=None,
+                       owner_body_cache=None) -> CandidateBank:
         encoders = {ptype: self.encoders[ptype.value] for ptype in PointerType}
         if native_maps is not None:
             face_map, edge_map, body_face_map = native_maps
@@ -319,15 +326,27 @@ class CRSExpandedPointerCAD(nn.Module):
             state.native_face_embeddings = face_map
             state.native_edge_embeddings = edge_map
             state.native_body_face_embeddings = {key: tuple(value) for key, value in body_face_map.items()}
-        bank = CandidateView(state, encoders=encoders).bank(pointer_type, decoder_substate)
+        view = CandidateView(state, encoders=encoders)
+        bank = view.bank(pointer_type, decoder_substate)
         if state.certified_snapshot is None and pointer_type is PointerType.FACE and not self.enable_historical_face:
             bank = CandidateBank.build(pointer_type, [entry for entry in bank if not entry.legal_metadata.get("historical")])
         if state.certified_snapshot is None and pointer_type is PointerType.EDGE and not self.enable_historical_edge:
             bank = CandidateBank.build(pointer_type, [entry for entry in bank if not entry.legal_metadata.get("historical")])
+        if pointer_type is PointerType.EDGE and self.edge_owner_context is not None and len(bank):
+            if owner_body_cache is None:
+                body_bank = view.bank(PointerType.BODY)
+            else:
+                if "bank" not in owner_body_cache:
+                    owner_body_cache["bank"] = view.bank(PointerType.BODY)
+                body_bank = owner_body_cache["bank"]
+            bank = self.edge_owner_context(state, bank, body_bank)
         return bank
 
     def _banks(self, state: ExecutionState, pointer_slots, decoder_substates=(), native_maps=None):
-        return tuple(self.candidate_view(state, pointer_type, decoder_substates[index] if index < len(decoder_substates) else None, native_maps=native_maps) for index, pointer_type in enumerate(pointer_slots))
+        owner_body_cache = {}
+        return tuple(self.candidate_view(state, pointer_type, decoder_substates[index] if index < len(decoder_substates) else None,
+                                         native_maps=native_maps, owner_body_cache=owner_body_cache)
+                     for index, pointer_type in enumerate(pointer_slots))
 
     def _context(self, state: ExecutionState, native_maps=None):
         encoders = {ptype: self.encoders[ptype.value] for ptype in PointerType}
@@ -501,6 +520,7 @@ class CRSExpandedPointerCAD(nn.Module):
             # backbone once. This removes the old one-forward-per-pointer loop.
             banks = []
             feedback_by_position = {}
+            owner_body_cache = {}
             for slot_index, slot in enumerate(slots):
                 if isinstance(slot, Mapping):
                     position = int(slot["position"])
@@ -519,7 +539,8 @@ class CRSExpandedPointerCAD(nn.Module):
                 pointer_type = pointer_type if isinstance(pointer_type, PointerType) else PointerType(pointer_type)
                 if not 0 <= position < ids.shape[1]:
                     raise ValueError("pointer slot position is outside action sequence")
-                bank = self.candidate_view(state, pointer_type, substate, native_maps=native_maps)
+                bank = self.candidate_view(state, pointer_type, substate, native_maps=native_maps,
+                                           owner_body_cache=owner_body_cache)
                 banks.append((position, pointer_type, bank))
                 if target_key is not None:
                     if target_index is not None:
@@ -563,7 +584,9 @@ class CRSExpandedPointerCAD(nn.Module):
         )
 
     def feedback_for(self, pointer_type: PointerType, bank: CandidateBank, selected_index: int) -> torch.Tensor:
-        embedding = bank.embeddings()[selected_index]
+        original = (bank.entries[selected_index].legal_metadata.get("edge_owner_base_embedding")
+                    if pointer_type is PointerType.EDGE else None)
+        embedding = original if original is not None else bank.embeddings()[selected_index]
         return embedding.new_zeros(self.hidden_dim) if self.feedback is None else self.feedback(pointer_type, embedding)
 
     def teacher_forced_decode(self, input_ids, attention_mask, state: ExecutionState, pointer_positions: Sequence[int], pointer_types: Sequence[PointerType], recorded_indices: Sequence[int], feedback_positions: Sequence[int], decoder_substates=(), breps=None):
@@ -572,6 +595,7 @@ class CRSExpandedPointerCAD(nn.Module):
             raise ValueError("teacher pointer positions and feedback boundaries must align")
         embeddings = self.base_model.get_input_embeddings()(input_ids)
         native_maps = self._native_maps((state,), breps)[0]
+        owner_body_cache = {}
         before = self.base_model(inputs_embeds=embeddings, attention_mask=attention_mask).last_hidden_state
         selected = []
         for slot_index, (position, pointer_type, target_index) in enumerate(zip(pointer_positions, pointer_types, recorded_indices)):
@@ -579,7 +603,8 @@ class CRSExpandedPointerCAD(nn.Module):
             if not position < boundary <= input_ids.shape[1]:
                 raise ValueError("teacher feedback must follow its complete pointer span")
             substate = decoder_substates[slot_index] if slot_index < len(decoder_substates) else None
-            bank = self.candidate_view(state, pointer_type, substate, native_maps=native_maps)
+            bank = self.candidate_view(state, pointer_type, substate, native_maps=native_maps,
+                                       owner_body_cache=owner_body_cache)
             if not 0 <= target_index < len(bank):
                 raise IndexError("recorded GT pointer index is not in causal bank")
             selected.append(self.feedback_for(pointer_type, bank, target_index))
@@ -593,6 +618,7 @@ class CRSExpandedPointerCAD(nn.Module):
     def inference_pointer_decode(self, input_ids, attention_mask, state: ExecutionState, pointer_positions: Sequence[int], pointer_types: Sequence[PointerType], decoder_substates=(), breps=None, *, feedback_positions: Sequence[int], use_cache: bool | None = None, return_logits: bool = False, pixel_values=None, image_grid_thw=None, context_position: int = 0, visual_token_positions: Sequence[int] = (), visual_features=None):
         """Incremental inference using ``past_key_values`` when available."""
         native_maps = self._native_maps((state,), breps)[0]
+        owner_body_cache = {}
         embeddings, _ = self._prepare_embeddings(
             input_ids, state, attention_mask=attention_mask, breps=breps, native_maps=native_maps,
             pixel_values=pixel_values, image_grid_thw=image_grid_thw,
@@ -655,7 +681,8 @@ class CRSExpandedPointerCAD(nn.Module):
                 continue
             slot_index, pointer_type = pointer_by_position[position]
             substate = decoder_substates[slot_index] if slot_index < len(decoder_substates) else None
-            bank = self.candidate_view(state, pointer_type, substate, native_maps=native_maps)
+            bank = self.candidate_view(state, pointer_type, substate, native_maps=native_maps,
+                                       owner_body_cache=owner_body_cache)
             logits = self.query_heads.score(hidden.squeeze(0), bank, pointer_type)
             logit_rows.append(logits)
             selected_index = int(logits.argmax())

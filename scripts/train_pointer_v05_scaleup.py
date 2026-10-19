@@ -269,8 +269,12 @@ def main():
     parser.add_argument("--checkpoint", type=Path)
     parser.add_argument("--continuation-config", type=Path,
                         help="Explicit, pinned Pilot128 step-622 to step-933 continuation")
+    parser.add_argument("--owner-state-context", action="store_true",
+                        help="Fresh Pilot128 EDGE owner Body context treatment")
     args = parser.parse_args()
     continuation = continuation_state.load_config(args.continuation_config) if args.continuation_config else None
+    if args.owner_state_context and (args.stage != "pilot128" or continuation):
+        raise ValueError("owner-state context is a fresh Pilot128 treatment only")
     if continuation:
         continuation_state.validate_arguments(args, continuation)
         if args.resume is None:
@@ -305,7 +309,8 @@ def main():
                                   hidden_dim=2048, pointer_dim=128, grammar_vocab_size=len(grammar),
                                   registry_context_mode="TYPE_POOLED", use_native_brep=True, numeric_profile="v05",
                                   native_activation_checkpoint=True, native_efficient_attention=True,
-                                  native_bf16_autocast=True).to(torch.device("cuda"))
+                                  native_bf16_autocast=True,
+                                  edge_owner_context=args.owner_state_context).to(torch.device("cuda"))
     model.base_model.model.gradient_checkpointing_enable(gradient_checkpointing_kwargs={"use_reentrant": False})
     optimizer = torch.optim.AdamW((p for p in model.parameters() if p.requires_grad), lr=args.lr)
     parent_resume = bool(continuation and args.resume.resolve() == Path(continuation["parent_checkpoint"]).resolve())
@@ -331,6 +336,12 @@ def main():
                                    "scripts/train_provisional_v2_vlm.py", "scripts/train_pointer_v05_vlm.py",
                                    *(str(path.relative_to(ROOT)) for path in
                                      sorted((ROOT / "models/crs_pointercad").glob("*.py"))))}}
+    if args.owner_state_context:
+        metadata["owner_state_context"] = {
+            "feature": "pre-action owner BODY candidate embedding: pooled Native faces, active, relative age, predecessor count",
+            "fusion": "EDGE scoring key + zero-initialized bias-free Linear(128,128); original Native EDGE feedback",
+            "added_parameters": sum(p.numel() for p in model.edge_owner_context.parameters()),
+        }
     runtime_metadata = metadata
     if continuation:
         extra_sources = ("scripts/pointer_v05_continuation.py", "config/pointer_v05_scaleup_acp.sh",
@@ -389,7 +400,42 @@ def main():
         emit(log, {"phase": "resume_state", "status": "EXACT", "epoch": epoch,
                    "cursor": cursor, "global_step": step, "verification": restoration,
                    "parent_to_continuation": parent_resume})
-    else:
+
+    def fixed_evaluation(current_step):
+        atomic_report = bool(continuation or args.owner_state_context)
+        report = continuation_state.read_evaluation(args.output, current_step, metadata) if atomic_report else None
+        if report is None:
+            train = evaluate(model, corpus, collator, train_examples, save_slots=args.stage == "microfit",
+                             bn_batch_stats=primary_bn_batch_stats)
+            validation = evaluate(model, corpus, collator, val_examples,
+                                  bn_batch_stats=primary_bn_batch_stats) if val_examples else None
+            if atomic_report:
+                report = continuation_state.publish_evaluation(
+                    args.output, current_step, metadata, train, validation)
+            else:
+                report = {"phase": "fixed_eval", "global_step": current_step,
+                          "train": train, "validation": validation}
+        # Atomic JSON is authoritative if interrupted before this log append.
+        emit(log, report)
+
+    if args.owner_state_context:
+        if step > args.max_steps:
+            raise ValueError("owner-state context checkpoint exceeds Pilot128 budget")
+        if not path:
+            random.seed(SEED)
+            torch.manual_seed(SEED)
+            legacy.checkpoint(args.output / "step-00000000.pt", model, optimizer, scheduler,
+                              metadata, 0, 0, 0, order_for(0), 0, 1)
+        if step == 0:
+            fixed_evaluation(0)
+        if step == args.max_steps:
+            if epoch != args.epochs - 1 or cursor != len(order_for(epoch)):
+                raise ValueError("completed owner-state context checkpoint has the wrong action cursor")
+            fixed_evaluation(step)
+            emit(log, {"phase": "complete", "global_step": step})
+            corpus.close()
+            return
+    elif not path:
         random.seed(SEED)
         torch.manual_seed(SEED)
         emit(log, {"phase": "fixed_initial", "train": evaluate(model, corpus, collator, train_examples,
@@ -399,22 +445,6 @@ def main():
                                           bn_batch_stats=primary_bn_batch_stats) if val_examples else None})
     signal.signal(signal.SIGTERM, legacy.request_stop)
     signal.signal(signal.SIGINT, legacy.request_stop)
-
-    def fixed_evaluation(current_step):
-        report = continuation_state.read_evaluation(args.output, current_step, metadata) if continuation else None
-        if report is None:
-            train = evaluate(model, corpus, collator, train_examples, save_slots=args.stage == "microfit",
-                             bn_batch_stats=primary_bn_batch_stats)
-            validation = evaluate(model, corpus, collator, val_examples,
-                                  bn_batch_stats=primary_bn_batch_stats) if val_examples else None
-            if continuation:
-                report = continuation_state.publish_evaluation(
-                    args.output, current_step, metadata, train, validation)
-            else:
-                report = {"phase": "fixed_eval", "global_step": current_step,
-                          "train": train, "validation": validation}
-        # Atomic JSON is authoritative if interrupted before this log append.
-        emit(log, report)
 
     if continuation:
         if step in continuation["evaluation_steps"]:
@@ -482,6 +512,8 @@ def main():
                 if continuation and step == args.max_steps:
                     emit(log, {"phase": "complete", "global_step": step,
                                "additional_optimizer_steps": step - continuation["start_step"]})
+                elif args.owner_state_context and step == args.max_steps:
+                    emit(log, {"phase": "complete", "global_step": step})
                 corpus.close()
                 return
         cursor = 0
