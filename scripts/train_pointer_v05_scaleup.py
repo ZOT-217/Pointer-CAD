@@ -26,6 +26,7 @@ from models.crs_pointercad.fixed_eval_v05 import fixed_slot_ranking
 from scripts.pointer_v05_scaleup_common import INDEX, MODEL, ROOT, ShardedCorpus, load, sha, stage_records, validate_index
 from scripts.train_pointer_v05_vlm import gradient_report, trainable_digest, verify_resume_state
 import scripts.train_provisional_v2_vlm as legacy
+from scripts import pointer_v05_continuation as continuation_state
 
 
 SEED = 20261016
@@ -135,13 +136,39 @@ def feature_peers(source, supervision, brep):
             (peer := features(candidate)) is not None and np.array_equal(target, peer)]
 
 
-def evaluate(model, corpus, collator, examples, *, save_slots=False):
+@contextmanager
+def uvnet_bn_batch_stats(model, enabled):
+    if not enabled:
+        yield
+        return
+    layers = [module for module in model.brep.modules()
+              if isinstance(module, (torch.nn.BatchNorm1d, torch.nn.BatchNorm2d, torch.nn.BatchNorm3d))]
+    if not layers:
+        raise ValueError("UV-Net has no BatchNorm layers")
+    saved = [(buffer, buffer.detach().clone()) for module in layers
+             for buffer in module.buffers(recurse=False)]
+    for module in layers:
+        module.train()
+    try:
+        selected = {id(module) for module in layers}
+        if any(module.training for module in model.modules() if id(module) not in selected):
+            raise RuntimeError("BN comparison enabled a non-BatchNorm module")
+        yield
+    finally:
+        with torch.no_grad():
+            for buffer, original in saved:
+                buffer.copy_(original)
+        for module in layers:
+            module.eval()
+
+
+def evaluate(model, corpus, collator, examples, *, save_slots=False, bn_batch_stats=False):
     model.eval()
     groups = defaultdict(lambda: Counter())
     slots = []
     totals = Counter()
     cached_key, sequence, visual = None, None, None
-    with preserve_rng(), torch.no_grad():
+    with preserve_rng(), torch.no_grad(), uvnet_bn_batch_stats(model, bn_batch_stats):
         for key, action in examples:
             if key != cached_key:
                 sequence = corpus.collate_record(key, collator)
@@ -214,7 +241,9 @@ def evaluate(model, corpus, collator, examples, *, save_slots=False):
                       "mean_margin": row["margin_sum"] / row["margin_slots"] if row["margin_slots"] else None,
                       "matched_uniform_random_top1_expectation": row["random_top1_sum"] / row["slots"]}
                for name, row in groups.items()}
-    result = {"teacher_forced": True, "model_mode": "eval", "native_autocast": "bf16",
+    result = {"teacher_forced": True,
+              "model_mode": "eval_uvnet_bn_batch_stats" if bn_batch_stats else "eval",
+              "native_autocast": "bf16",
               "actions": totals["actions"], "mean_action_loss": totals["loss_sum"] / max(1, totals["actions"]),
               "grammar_accuracy": totals["grammar_correct"] / max(1, totals["grammar_tokens"]),
               "scalar_mae": totals["scalar_absolute_error_sum"] / max(1, totals["scalar_components"]),
@@ -238,7 +267,15 @@ def main():
     parser.add_argument("--max-wall-seconds", type=float, default=21600)
     parser.add_argument("--resume", type=Path)
     parser.add_argument("--checkpoint", type=Path)
+    parser.add_argument("--continuation-config", type=Path,
+                        help="Explicit, pinned Pilot128 step-622 to step-933 continuation")
     args = parser.parse_args()
+    continuation = continuation_state.load_config(args.continuation_config) if args.continuation_config else None
+    if continuation:
+        continuation_state.validate_arguments(args, continuation)
+        if args.resume is None:
+            args.resume = Path(continuation["parent_checkpoint"])
+    primary_bn_batch_stats = args.stage == "pilot128"
     invocation_started = time.perf_counter()
     if not torch.cuda.is_available():
         raise RuntimeError("B4 training/evaluation requires a user-launched CUDA allocation")
@@ -254,7 +291,7 @@ def main():
     random.seed(SEED)
     torch.manual_seed(SEED)
     args.output.mkdir(parents=True, exist_ok=True)
-    corpus = ShardedCorpus(index, required, args.output)
+    corpus = ShardedCorpus(index, required, args.output, read_only=bool(continuation))
     first = corpus.records[next(iter(sorted(required)))].supervision
     grammar = {token: i for i, token in enumerate(first["grammar_vocabulary"])}
     processor = AutoProcessor.from_pretrained(MODEL, local_files_only=True, use_fast=False)
@@ -271,7 +308,12 @@ def main():
                                   native_bf16_autocast=True).to(torch.device("cuda"))
     model.base_model.model.gradient_checkpointing_enable(gradient_checkpointing_kwargs={"use_reentrant": False})
     optimizer = torch.optim.AdamW((p for p in model.parameters() if p.requires_grad), lr=args.lr)
-    scheduler = torch.optim.lr_scheduler.CosineAnnealingLR(optimizer, T_max=args.max_steps)
+    parent_resume = bool(continuation and args.resume.resolve() == Path(continuation["parent_checkpoint"]).resolve())
+    if continuation and not parent_resume:
+        scheduler = continuation_state.constant_scheduler(optimizer, continuation)
+    else:
+        scheduler = torch.optim.lr_scheduler.CosineAnnealingLR(
+            optimizer, T_max=continuation["start_step"] if continuation else args.max_steps)
     shards = {name: sha(MODEL / name) for name in legacy.BASE_SHARDS}
     if shards != legacy.BASE_SHARDS:
         raise ValueError("Qwen backbone differs from accepted baseline")
@@ -289,22 +331,46 @@ def main():
                                    "scripts/train_provisional_v2_vlm.py", "scripts/train_pointer_v05_vlm.py",
                                    *(str(path.relative_to(ROOT)) for path in
                                      sorted((ROOT / "models/crs_pointercad").glob("*.py"))))}}
+    runtime_metadata = metadata
+    if continuation:
+        extra_sources = ("scripts/pointer_v05_continuation.py", "config/pointer_v05_scaleup_acp.sh",
+                         str(args.continuation_config.resolve().relative_to(ROOT)))
+        metadata = continuation_state.continuation_metadata(
+            runtime_metadata, continuation, order_digest(train_examples),
+            {name: sha(ROOT / name) for name in extra_sources})
     epoch, cursor, step = 0, 0, 0
+    restoration = None
     path = args.checkpoint if args.mode == "evaluate" else args.resume
     if args.mode == "evaluate" and path is None:
         raise ValueError("evaluation requires --checkpoint")
     if path:
-        saved = torch.load(path, map_location="cpu", weights_only=False)
+        saved = torch.load(path, map_location="cpu", weights_only=False, mmap=True)
         epoch = int(saved["epoch"])
-        epoch, cursor, step = legacy.resume(path, model, optimizer, scheduler, metadata,
-                                             order_for(min(epoch, args.epochs - 1)), 0)
-        verify_resume_state(saved, model, optimizer, scheduler, cursor, step,
-                            order_for(min(epoch, args.epochs - 1)))
+        resume_order = order_for(min(epoch, args.epochs - 1))
+        if parent_resume:
+            continuation_state.validate_parent(saved, runtime_metadata, continuation, order_digest(resume_order))
+        resume_metadata = saved["metadata"] if parent_resume else metadata
+        epoch, cursor, step = legacy.resume(path, model, optimizer, scheduler, resume_metadata, resume_order, 0)
+        restoration = verify_resume_state(saved, model, optimizer, scheduler, cursor, step, resume_order)
+        if parent_resume:
+            scheduler = continuation_state.constant_scheduler(optimizer, continuation, from_parent=True)
+            epoch, cursor = continuation["parent_epochs"], 0
+        del saved
+        if continuation:
+            continuation_state.validate_position(epoch, cursor, step, order_for(epoch), continuation)
+            continuation_state.validate_lr(optimizer, scheduler, step, continuation)
+            if parent_resume:
+                # Publish the converted boundary before any metrics/evaluation;
+                # a retry then restores continuation state, never a fresh optimizer.
+                legacy.checkpoint(args.output / f"step-{step:08d}.pt", model, optimizer, scheduler,
+                                  metadata, epoch, cursor, step, order_for(epoch), 0, 1)
     if args.mode == "evaluate":
         report = {"checkpoint": str(path), "step": step, "stage": args.stage,
                   "train": evaluate(model, corpus, collator, train_examples,
-                                    save_slots=args.stage == "microfit"),
-                  "validation": evaluate(model, corpus, collator, val_examples) if val_examples else None}
+                                    save_slots=args.stage == "microfit",
+                                    bn_batch_stats=primary_bn_batch_stats),
+                  "validation": evaluate(model, corpus, collator, val_examples,
+                                         bn_batch_stats=primary_bn_batch_stats) if val_examples else None}
         destination = args.output / f"fixed-eval-step-{step:08d}.json"
         destination.write_text(json.dumps(report, indent=2, sort_keys=True) + "\n")
         print(json.dumps({"evaluation": str(destination), "step": step}))
@@ -316,18 +382,48 @@ def main():
                "actions_per_epoch": len(order_for(0)), "fixed_validation_actions": len(val_examples),
                "fresh_trainable_sha256": trainable_digest(model) if not path else None,
                "checkpoint_resume": str(path) if path else None,
+               "continuation": continuation,
+               "learning_rates": [group["lr"] for group in optimizer.param_groups],
                "device": str(torch.cuda.get_device_properties(0))})
     if path:
         emit(log, {"phase": "resume_state", "status": "EXACT", "epoch": epoch,
-                   "cursor": cursor, "global_step": step})
+                   "cursor": cursor, "global_step": step, "verification": restoration,
+                   "parent_to_continuation": parent_resume})
     else:
         random.seed(SEED)
         torch.manual_seed(SEED)
         emit(log, {"phase": "fixed_initial", "train": evaluate(model, corpus, collator, train_examples,
-                                                               save_slots=args.stage == "microfit"),
-                   "validation": evaluate(model, corpus, collator, val_examples) if val_examples else None})
+                                                               save_slots=args.stage == "microfit",
+                                                               bn_batch_stats=primary_bn_batch_stats),
+                   "validation": evaluate(model, corpus, collator, val_examples,
+                                          bn_batch_stats=primary_bn_batch_stats) if val_examples else None})
     signal.signal(signal.SIGTERM, legacy.request_stop)
     signal.signal(signal.SIGINT, legacy.request_stop)
+
+    def fixed_evaluation(current_step):
+        report = continuation_state.read_evaluation(args.output, current_step, metadata) if continuation else None
+        if report is None:
+            train = evaluate(model, corpus, collator, train_examples, save_slots=args.stage == "microfit",
+                             bn_batch_stats=primary_bn_batch_stats)
+            validation = evaluate(model, corpus, collator, val_examples,
+                                  bn_batch_stats=primary_bn_batch_stats) if val_examples else None
+            if continuation:
+                report = continuation_state.publish_evaluation(
+                    args.output, current_step, metadata, train, validation)
+            else:
+                report = {"phase": "fixed_eval", "global_step": current_step,
+                          "train": train, "validation": validation}
+        # Atomic JSON is authoritative if interrupted before this log append.
+        emit(log, report)
+
+    if continuation:
+        if step in continuation["evaluation_steps"]:
+            fixed_evaluation(step)
+        if step == args.max_steps:
+            emit(log, {"phase": "complete", "global_step": step,
+                       "additional_optimizer_steps": step - continuation["start_step"]})
+            corpus.close()
+            return
     cached_key, sequence, visual = None, None, None
     for e in range(epoch, args.epochs):
         order = order_for(e)
@@ -362,24 +458,30 @@ def main():
             scheduler.step()
             cursor += len(block)
             step += 1
+            if continuation:
+                continuation_state.validate_position(e, cursor, step, order, continuation)
+                continuation_state.validate_lr(optimizer, scheduler, step, continuation)
             stop = bool(legacy._STOP or step >= args.max_steps or
                         time.perf_counter() - invocation_started >= args.max_wall_seconds - 900)
-            if step % args.checkpoint_every == 0 or stop or cursor == len(order):
+            eval_due = step in continuation["evaluation_steps"] if continuation else (
+                step % args.eval_every == 0 or stop or cursor == len(order))
+            if step % args.checkpoint_every == 0 or stop or cursor == len(order) or eval_due:
                 legacy.checkpoint(args.output / f"step-{step:08d}.pt", model, optimizer, scheduler,
                                   metadata, e, cursor, step, order, 0, 1)
             emit(log, {"phase": "optimizer", "stage": args.stage, "epoch": e + 1,
                        "global_step": step, "cursor": cursor, "mean_action_loss": sum(losses) / len(losses),
+                       "learning_rates": [group["lr"] for group in optimizer.param_groups],
                        "gradients": gradients, "seconds_per_action": (time.perf_counter() - action_started) / len(block),
                        "image_load_and_encode_seconds": image_seconds, "native_load_seconds": native_seconds,
                        "peak_cuda_allocated": torch.cuda.max_memory_allocated(),
                        "gpu": gpu_utilization() if step % args.checkpoint_every == 0 else None})
-            if step % args.eval_every == 0 or stop or cursor == len(order):
-                emit(log, {"phase": "fixed_eval", "global_step": step,
-                           "train": evaluate(model, corpus, collator, train_examples,
-                                             save_slots=args.stage == "microfit"),
-                           "validation": evaluate(model, corpus, collator, val_examples) if val_examples else None})
+            if eval_due:
+                fixed_evaluation(step)
                 cached_key, sequence, visual = None, None, None
             if stop:
+                if continuation and step == args.max_steps:
+                    emit(log, {"phase": "complete", "global_step": step,
+                               "additional_optimizer_steps": step - continuation["start_step"]})
                 corpus.close()
                 return
         cursor = 0

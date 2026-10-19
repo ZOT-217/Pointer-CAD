@@ -220,9 +220,11 @@ class CRSExpandedPointerCAD(nn.Module):
                 edge_rows = {key: pointer_edge[batch_index][index] for index, key in enumerate(item.edge_keys)}
                 if item.loose_edge_keys:
                     features = torch.from_numpy(item.loose_edge_features).to(device)
-                    if features.shape[0] == 1 and self.training:
+                    if features.shape[0] == 1 and any(
+                            isinstance(module, nn.BatchNorm1d) and module.training
+                            for module in self.brep.curv_encoder.modules()):
                         # UVNetCurveEncoder contains BatchNorm1d; duplicate a
-                        # singleton only for its batch statistics.
+                        # singleton whenever its BN uses current batch statistics.
                         loose = self.brep.curv_encoder(torch.cat((features, features), dim=0))[:1]
                     else:
                         loose = self.brep.curv_encoder(features)

@@ -1,0 +1,23 @@
+{
+  "schema": "pointer-v05-b4-pilot128-continuation-v1",
+  "parent_checkpoint": "/mnt/afs/L202500475/experiments/pointer-v05-b4-scaleup-20261016/pilot128/step-00000622.pt",
+  "output": "/mnt/afs/L202500475/experiments/pointer-v05-b4-scaleup-20261016/pilot128-continuation-lr2p5e-5",
+  "parent_metadata_sha256": "875a0f526558c447c513263891bc13c73858cf51d9265735940066db0a0383aa",
+  "parent_trainer_sha256": "4cba7e0178b1b7229be88ee79f0963dc09aeeaa462cb120d84b95fbfb160f42f",
+  "parent_order_sha256": "c14a08740e3f36a8abda15679fbb664b005910df9a177384e4f728c22366abd5",
+  "validation_actions_sha256": "3b70171ce664a1357116e35e20e4dbf6080300a171bbdeb4091971cf519b1cda",
+  "parent_epochs": 2,
+  "parent_lr": 0.0001,
+  "start_step": 622,
+  "additional_steps": 311,
+  "final_step": 933,
+  "epochs": 3,
+  "actions_per_epoch": 2487,
+  "accumulation": 8,
+  "scheduler": "constant",
+  "lr": 0.000025,
+  "checkpoint_every": 25,
+  "eval_every": 100,
+  "evaluation_steps": [622, 722, 822, 933],
+  "bn_batch_stats": true
+}
