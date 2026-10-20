@@ -1,0 +1,37 @@
+{
+  "experiment": "train2k-owner-state-context",
+  "stage": "train2k",
+  "output": "/mnt/afs/L202500475/experiments/pointer-v05-b4-scaleup-20261016/train2k-owner-state-context",
+  "selection": {
+    "distinct_train_records": 2048,
+    "selection_seed": "train2k-owner-state-context-20261020",
+    "fixed_index": "config/pointer_v05_scaleup/index.json",
+    "fit_records": 128,
+    "source_groups": [
+      {
+        "group_id": "zero2cad-train-20261019-A-0001",
+        "root": "/mnt/aoss/zero2cad-train-20261019-A-0001"
+      },
+      {
+        "group_id": "zero2cad-train-20261019-B-0001",
+        "root": "/mnt/aoss/zero2cad-train-20261019-B-0001"
+      }
+    ],
+    "identity": "AOSS sample_key + physical_source dataset/revision/kind/split/row_index/uuid"
+  },
+  "epochs": 2,
+  "accumulation": 8,
+  "seed": 20261016,
+  "owner_state_context": true,
+  "fresh_initialization": "Original Qwen/LoRA/UV-Net policy; zero owner projection; no trained checkpoint",
+  "lr": 0.0001,
+  "scheduler": "CosineAnnealingLR(T_max=derived_total_optimizer_updates)",
+  "checkpoint_every": 50,
+  "evaluation_target_intervals": 15,
+  "compute_matched_eval_step": 2628,
+  "expected_fixed_validation_records": 128,
+  "training_image_protocol": "blender-eight-view-rgb-4",
+  "fixed_validation_image_protocol": "existing Arrow image_0..image_7 reader",
+  "world_size": 1,
+  "max_wall_seconds": 86400
+}

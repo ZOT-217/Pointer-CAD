@@ -17,6 +17,8 @@ from scripts.pointer_v05_scaleup_common import INDEX, load, stage_records
 ROOT = Path(__file__).resolve().parents[1]
 CONFIG = ROOT / "config/pointer_v05_scaleup/train512_owner_scale.json"
 LAUNCHER = ROOT / "config/pointer_v05_train512_owner_scale_acp.sh"
+TRAIN2K_CONFIG = ROOT / "config/pointer_v05_scaleup/train2k_owner_scale.json"
+TRAIN2K_LAUNCHER = ROOT / "config/pointer_v05_train2k_owner_state_context.sh"
 
 
 def test_existing_selection_availability_and_actual_budget():
@@ -89,8 +91,23 @@ def toy_scale(tmp_path, monkeypatch):
 
     class Corpus:
         def __init__(self, index, required, output, **kwargs):
-            assert required == set(keys) | {val_key}
+            expected = {val_key} if controls.get("stage") == "train2k" else set(keys) | {val_key}
+            assert required == expected
             self.records = records
+
+        def collate_record(self, *args):
+            return SimpleNamespace(pixel_values=None, image_grid_thw=None)
+
+        def state_for(self, *args):
+            return None, None
+
+        def close(self):
+            pass
+
+    class Train2KCorpus:
+        def __init__(self, selection):
+            assert {tuple(row["identity"]) for row in selection["records"]} == set(keys[:2])
+            self.records = {key: records[key] for key in keys[:2]}
 
         def collate_record(self, *args):
             return SimpleNamespace(pixel_values=None, image_grid_thw=None)
@@ -146,13 +163,16 @@ def toy_scale(tmp_path, monkeypatch):
                 raise RuntimeError("simulated preemption during E1")
         return {"model_mode": "eval_uvnet_bn_batch_stats", "mean_action_loss": 1.0, "groups": {}}
 
-    patches = {"validate_index": lambda: index, "ShardedCorpus": Corpus, "CRSExpandedPointerCAD": Model,
+    patches = {"validate_index": lambda: index, "ShardedCorpus": Corpus,
+               "CRSExpandedPointerCAD": Model,
                "Stage2QwenCollator": lambda *a, **kw: None,
                "AutoProcessor": SimpleNamespace(from_pretrained=lambda *a, **kw: None),
                "fixed_examples": examples, "training_action_loss": loss, "gradient_report": gradients,
                "evaluate": evaluate, "gpu_utilization": lambda: {}}
     for name, value in patches.items():
         monkeypatch.setattr(trainer, name, value)
+    monkeypatch.setattr(trainer.train2k_data, "Train2KCorpus", Train2KCorpus)
+    monkeypatch.setattr(trainer.train2k_data, "validate_selection", lambda selection, **kw: selection)
     monkeypatch.setattr(trainer.legacy, "BASE_SHARDS", {})
     monkeypatch.setattr(trainer.legacy, "_STOP", False)
     monkeypatch.setattr(torch.cuda, "is_available", lambda: True)
@@ -163,13 +183,30 @@ def toy_scale(tmp_path, monkeypatch):
     monkeypatch.setattr(torch.cuda, "max_memory_allocated", lambda: 0)
     monkeypatch.setattr(trainer.signal, "signal", lambda *args: None)
 
-    def run(resume=None, destination=None, max_steps=4):
+    def run(resume=None, destination=None, max_steps=4, stage="train512"):
         nonlocal output
         if destination:
             output = destination
-        args = ["trainer", "--stage", "train512", "--mode", "train", "--owner-state-context",
+        controls["stage"] = stage
+        args = ["trainer", "--stage", stage, "--mode", "train", "--owner-state-context",
                 "--output", str(output), "--epochs", "2", "--max-steps", str(max_steps),
                 "--accumulation", "8", "--checkpoint-every", "50", "--eval-every", "200", "--eval-steps", "1"]
+        if stage == "train2k":
+            from scripts.pointer_v05_train2k_data import SELECTION_SCHEMA
+            selection_path = output / "train2k-selection.json"
+            selection_path.parent.mkdir(parents=True, exist_ok=True)
+            sample_records = [{"sample_key": str(i), "identity": list(key), "actions": count,
+                               "pointer_targets": count, "physical_source": {
+                                   "dataset": "ADSKAILab/Zero-To-CAD-100k", "uuid": str(i),
+                                   "kind": "arrow-row", "split": "train"}}
+                              for i, (key, count) in enumerate(zip(keys[:2], (5, 4)))]
+            selection_path.write_text(json.dumps({
+                "schema": SELECTION_SCHEMA, "records": sample_records,
+                "fit_record_identities": [list(key) for key in keys[:2]],
+                "actions_per_epoch": 9, "pointer_targets_per_epoch": 9,
+                "training_image_protocol": "blender-eight-view-rgb-4",
+            }))
+            args.extend(["--train2k-selection", str(selection_path)])
         if resume:
             args.extend(["--resume", str(resume)])
         monkeypatch.setattr(trainer.sys, "argv", args)
@@ -236,6 +273,32 @@ def test_budget_and_trained_pilot_checkpoint_cannot_silently_change_run(toy_scal
         run.run(path)
 
 
+def test_train2k_uses_sample_corpus_and_fixed_e1_reader_with_exact_resume(toy_scale):
+    run = toy_scale
+    run.controls["stop_at"] = 1
+    run.run(stage="train2k")
+    first = torch.load(run.output / "step-00000001.pt", weights_only=False)
+    assert first["global_step"] == 1 and first["epoch"] == 0 and first["cursor"] == 8
+    assert first["scheduler"]["T_max"] == 4
+    assert first["metadata"]["stage"] == "train2k"
+    assert first["metadata"]["train2k_budget"]["distinct_records"] == 2
+    assert first["metadata"]["train2k_budget"]["optimizer_updates_per_epoch"] == 2
+    assert first["metadata"]["world_size"] == 1
+
+    trainer.legacy._STOP = False
+    run.controls["stop_at"] = None
+    run.run(resume=run.output / "step-00000001.pt", stage="train2k")
+    final_path = run.output / "step-00000004.pt"
+    final = torch.load(final_path, weights_only=False)
+    assert final["global_step"] == 4 and final["scheduler"]["last_epoch"] == 4
+    report = json.loads((run.output / "fixed-eval-step-00000004.json").read_text())
+    assert report["global_step"] == 4 and report["stage"] == "train2k"
+    assert run.controls["updates"] == 4
+    before = len(run.controls["evaluations"])
+    run.run(resume=final_path, stage="train2k")
+    assert run.controls["updates"] == 4 and len(run.controls["evaluations"]) == before
+
+
 def test_same_launcher_fresh_latest_final_logs_and_failure_exit(tmp_path):
     repo, output = tmp_path / "repo", tmp_path / "output"
     config = load(CONFIG)
@@ -281,3 +344,75 @@ def test_same_launcher_fresh_latest_final_logs_and_failure_exit(tmp_path):
     assert len(logs) == 4 and all("UTC start:" in p.read_text() for p in logs)
     assert "trainer double complete" in logs[-1].read_text() or any(
         "trainer double complete" in p.read_text() for p in logs)
+
+
+def test_train2k_launcher_derives_budget_resumes_and_skips_completed_run(tmp_path):
+    repo, output = tmp_path / "repo", tmp_path / "output"
+    config = load(TRAIN2K_CONFIG)
+    config["output"] = str(output)
+    config_path = repo / TRAIN2K_CONFIG.relative_to(ROOT)
+    config_path.parent.mkdir(parents=True)
+    config_path.write_text(json.dumps(config))
+    output.mkdir()
+    (output / "train2k-selection.json").write_text(json.dumps({
+        "distinct_train_records": 2048,
+        "actions_per_epoch": 42024,
+        "optimizer_updates_total": 10506,
+        "epochs": 2,
+        "accumulation": 8,
+    }))
+    (output / "step-00000100.pt").write_bytes(b"interrupted checkpoint")
+
+    spy = tmp_path / "python-spy"
+    spy.write_text(
+        "#!/root/miniconda/envs/PointerCAD/bin/python\n"
+        "import json, os, sys\nfrom pathlib import Path\n"
+        "if sys.argv[1] == '-': os.execv(sys.executable, [sys.executable, *sys.argv[1:]])\n"
+        "if sys.argv[1] == '-c': print('CPU CUDA-check double'); sys.exit(0)\n"
+        "if sys.argv[1:3] == ['-u', 'scripts/train_pointer_v05_scaleup.py']:\n"
+        " args = sys.argv[1:]\n"
+        " out = Path(args[args.index('--output') + 1])\n"
+        " step = int(args[args.index('--max-steps') + 1])\n"
+        " mode = os.environ['TRAINER_MODE']\n"
+        " if mode == 'partial':\n"
+        "  (out / 'step-00000400.pt').write_bytes(b'partial checkpoint')\n"
+        "  (out / 'metrics.jsonl').write_text(json.dumps({'phase': 'startup'}) + '\\n')\n"
+        " elif mode == 'complete':\n"
+        "  (out / f'step-{step:08d}.pt').write_bytes(b'complete checkpoint')\n"
+        "  with (out / 'metrics.jsonl').open('a') as stream:\n"
+        "   stream.write(json.dumps({'phase': 'complete', 'global_step': step}) + '\\n')\n"
+        "  (out / f'fixed-eval-step-{step:08d}.json').write_text(json.dumps({'global_step': step}))\n"
+        " with Path(os.environ['SEEN']).open('a') as stream: stream.write(json.dumps(args) + '\\n')\n"
+        " print('trainer double complete', flush=True); sys.exit(0)\n"
+        "sys.exit(0)\n"
+    )
+    spy.chmod(0o755)
+    script = repo / TRAIN2K_LAUNCHER.relative_to(ROOT)
+    script.parent.mkdir(parents=True, exist_ok=True)
+    script.write_text(TRAIN2K_LAUNCHER.read_text().replace(
+        "PYTHON_BIN=/root/miniconda/envs/PointerCAD/bin/python", f"PYTHON_BIN={spy}"
+    ).replace(load(TRAIN2K_CONFIG)["output"], str(output)))
+    seen = tmp_path / "trainer-arguments.jsonl"
+
+    def launch(mode):
+        return subprocess.run(["bash", str(script)], capture_output=True, text=True,
+                              env={**os.environ, "SEEN": str(seen), "TRAINER_MODE": mode})
+
+    first = launch("partial")
+    assert first.returncode == 0
+    first_args = json.loads(seen.read_text().splitlines()[0])
+    assert first_args[first_args.index("--resume") + 1].endswith("step-00000100.pt")
+    assert first_args[first_args.index("--max-steps") + 1] == "10506"
+    assert first_args[first_args.index("--eval-steps") + 1] == "2628"
+    assert "--owner-state-context" in first_args and "--checkpoint" not in first_args
+
+    second = launch("complete")
+    assert second.returncode == 0
+    second_args = json.loads(seen.read_text().splitlines()[1])
+    assert second_args[second_args.index("--resume") + 1].endswith("step-00000400.pt")
+    final = output / "fixed-eval-step-00010506.json"
+    assert json.loads(final.read_text())["global_step"] == 10506
+
+    third = launch("partial")
+    assert third.returncode == 0 and "already complete at step 10506" in third.stdout
+    assert len(seen.read_text().splitlines()) == 2

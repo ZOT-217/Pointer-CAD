@@ -24,6 +24,7 @@ from models.crs_pointercad.action_order import order_digest
 from models.crs_pointercad.brep_bridge import FrozenCandidateKey
 from models.crs_pointercad.fixed_eval_v05 import fixed_slot_ranking
 from scripts.pointer_v05_scaleup_common import INDEX, MODEL, ROOT, ShardedCorpus, load, sha, stage_records, validate_index
+from scripts import pointer_v05_train2k_data as train2k_data
 from scripts.train_pointer_v05_vlm import gradient_report, trainable_digest, verify_resume_state
 import scripts.train_provisional_v2_vlm as legacy
 from scripts import pointer_v05_continuation as continuation_state
@@ -255,7 +256,7 @@ def evaluate(model, corpus, collator, examples, *, save_slots=False, bn_batch_st
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--stage", choices=("microfit", "pilot128", "train512"), required=True)
+    parser.add_argument("--stage", choices=("microfit", "pilot128", "train512", "train2k"), required=True)
     parser.add_argument("--mode", choices=("train", "evaluate"), required=True)
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--epochs", type=int, required=True)
@@ -269,14 +270,18 @@ def main():
     parser.add_argument("--max-wall-seconds", type=float, default=21600)
     parser.add_argument("--resume", type=Path)
     parser.add_argument("--checkpoint", type=Path)
+    parser.add_argument("--train2k-selection", type=Path,
+                        help="Frozen AOSS sample-centric record selection for the Train2K stage")
     parser.add_argument("--continuation-config", type=Path,
                         help="Explicit, pinned Pilot128 step-622 to step-933 continuation")
     parser.add_argument("--owner-state-context", action="store_true",
-                        help="Fresh Pilot128 or Train512 EDGE owner Body context treatment")
+                        help="Fresh Pilot128, Train512 or Train2K EDGE owner Body context treatment")
     args = parser.parse_args()
     continuation = continuation_state.load_config(args.continuation_config) if args.continuation_config else None
-    if args.owner_state_context and (args.stage not in {"pilot128", "train512"} or continuation):
-        raise ValueError("owner-state context requires fresh Pilot128 or Train512 training")
+    if args.owner_state_context and (args.stage not in {"pilot128", "train512", "train2k"} or continuation):
+        raise ValueError("owner-state context requires fresh Pilot128, Train512 or Train2K training")
+    if args.stage == "train2k" and args.train2k_selection is None:
+        raise ValueError("Train2K requires its frozen sample-centric selection")
     if continuation:
         continuation_state.validate_arguments(args, continuation)
         if args.resume is None:
@@ -290,34 +295,53 @@ def main():
     if args.eval_every <= 0 or any(not 0 <= step <= args.max_steps for step in args.eval_steps):
         raise ValueError("invalid fixed E1 schedule")
     index = validate_index()
-    train_ids = stage_records(index, args.stage)
     validation_ids = {tuple(row["identity"]) for row in index["records"] if row["phase"] == "heldout"}
+    train2k_selection = None
+    if args.stage == "train2k":
+        train2k_selection = train2k_data.validate_selection(
+            load(args.train2k_selection), validation_ids=validation_ids)
+        train_ids = {tuple(row["identity"]) for row in train2k_selection["records"]}
+        fixed_train_ids = set(map(tuple, train2k_selection["fit_record_identities"]))
+    else:
+        train_ids = stage_records(index, args.stage)
+        fixed_train_ids = train_ids if args.stage != "train512" else {
+            tuple(row["identity"]) for row in index["records"] if row["phase"] == "pilot128"}
     if train_ids & validation_ids:
         raise ValueError("train/validation overlap")
     micro = load(ROOT / "config/pointer_v05_scaleup/microfit.json") if args.stage == "microfit" else None
-    required = train_ids if args.stage == "microfit" else train_ids | validation_ids
+    required = (train_ids if args.stage == "microfit" else
+                validation_ids if args.stage == "train2k" else train_ids | validation_ids)
     random.seed(SEED)
     torch.manual_seed(SEED)
     args.output.mkdir(parents=True, exist_ok=True)
     if args.owner_state_context and args.mode == "train" and args.resume is None and (
             (args.output / "metrics.jsonl").exists() or any(args.output.glob("step-*.pt"))):
         raise ValueError("owner-state context outputs already exist; use --resume")
-    corpus = ShardedCorpus(index, required, args.output, read_only=bool(continuation))
-    first = corpus.records[next(iter(sorted(required)))].supervision
+    if args.stage == "train2k":
+        corpus = train2k_data.Train2KCorpus(train2k_selection)
+        evaluation_corpus = ShardedCorpus(index, validation_ids, args.output, read_only=False)
+    else:
+        corpus = ShardedCorpus(index, required, args.output, read_only=bool(continuation))
+        evaluation_corpus = corpus
+
+    def close_corpora():
+        corpus.close()
+        if evaluation_corpus is not corpus:
+            evaluation_corpus.close()
+
+    first = corpus.records[next(iter(sorted(train_ids or required)))].supervision
     grammar = {token: i for i, token in enumerate(first["grammar_vocabulary"])}
     processor = AutoProcessor.from_pretrained(MODEL, local_files_only=True, use_fast=False)
     collator = Stage2QwenCollator(processor, grammar_vocabulary=grammar, stage2_conditioning="multiview_vlm")
     order_for = (lambda e: micro_order(micro, e)) if micro else (lambda e: action_order(corpus, train_ids, e))
-    val_examples = [] if micro else fixed_examples(corpus, validation_ids)
-    fixed_train_ids = train_ids if args.stage != "train512" else {
-        tuple(row["identity"]) for row in index["records"] if row["phase"] == "pilot128"}
+    val_examples = [] if micro else fixed_examples(evaluation_corpus, validation_ids)
     train_examples = micro_order(micro, 0) if micro else fixed_examples(corpus, fixed_train_ids)
     scale_budget = None
-    if args.stage == "train512" and args.owner_state_context:
+    if args.stage in {"train512", "train2k"} and args.owner_state_context:
         actions_per_epoch = len(order_for(0))
         updates_per_epoch = (actions_per_epoch + args.accumulation - 1) // args.accumulation
         if args.max_steps != args.epochs * updates_per_epoch:
-            raise ValueError("Train512 max-steps must cover the requested complete epochs")
+            raise ValueError(f"{args.stage} max-steps must cover the requested complete epochs")
         scale_budget = {"distinct_records": len(train_ids), "actions_per_epoch": actions_per_epoch,
                         "pointer_targets_per_epoch": sum(len(corpus.records[key].supervision["pointer_targets"])
                                                          for key in train_ids),
@@ -344,7 +368,8 @@ def main():
         raise ValueError("Qwen backbone differs from accepted baseline")
     metadata = {"checkpoint_format": CHECKPOINT, "representation": "pointer/0.2",
                 "supervision": "0.5-causal-targets", "pointer_objective": "single_positive_ce",
-                "index_sha256": sha(INDEX), "stage": args.stage, "seed": SEED, "lr": args.lr,
+                "index_sha256": sha(args.train2k_selection) if train2k_selection else sha(INDEX),
+                "stage": args.stage, "seed": SEED, "lr": args.lr,
                 "epochs": args.epochs, "max_steps": args.max_steps, "accumulation": args.accumulation,
                 "world_size": 1, "validation_actions_sha256": order_digest(val_examples),
                 "trainable_shapes": {name: list(p.shape) for name, p in model.named_parameters() if p.requires_grad},
@@ -356,6 +381,15 @@ def main():
                                    "scripts/train_provisional_v2_vlm.py", "scripts/train_pointer_v05_vlm.py",
                                    *(str(path.relative_to(ROOT)) for path in
                                      sorted((ROOT / "models/crs_pointercad").glob("*.py"))))}}
+    if train2k_selection:
+        metadata["source_sha256"]["scripts/pointer_v05_train2k_data.py"] = sha(
+            ROOT / "scripts/pointer_v05_train2k_data.py")
+        metadata["train2k_data"] = {
+            "selection_sha256": sha(args.train2k_selection),
+            "training_image_protocol": train2k_selection["training_image_protocol"],
+            "fixed_validation_image_protocol": "legacy Arrow image_0..image_7",
+            "fixed_validation_index_sha256": sha(INDEX),
+        }
     if args.owner_state_context:
         metadata["owner_state_context"] = {
             "feature": "pre-action owner BODY candidate embedding: pooled Native faces, active, relative age, predecessor count",
@@ -363,7 +397,7 @@ def main():
             "added_parameters": sum(p.numel() for p in model.edge_owner_context.parameters()),
         }
     if scale_budget:
-        metadata["train512_budget"] = scale_budget
+        metadata[f"{args.stage}_budget"] = scale_budget
     elif args.eval_steps:
         metadata["extra_eval_steps"] = sorted(set(args.eval_steps))
     runtime_metadata = metadata
@@ -404,18 +438,18 @@ def main():
                   "train": evaluate(model, corpus, collator, train_examples,
                                     save_slots=args.stage == "microfit",
                                     bn_batch_stats=primary_bn_batch_stats),
-                  "validation": evaluate(model, corpus, collator, val_examples,
+                  "validation": evaluate(model, evaluation_corpus, collator, val_examples,
                                          bn_batch_stats=primary_bn_batch_stats) if val_examples else None}
         destination = args.output / f"fixed-eval-step-{step:08d}.json"
         destination.write_text(json.dumps(report, indent=2, sort_keys=True) + "\n")
         print(json.dumps({"evaluation": str(destination), "step": step}))
-        corpus.close()
+        close_corpora()
         return
     log = args.output / "metrics.jsonl"
     emit(log, {"phase": "startup", "stage": args.stage, "train_records": len(train_ids),
                "validation_records": len(validation_ids) if val_examples else 0,
                "actions_per_epoch": len(order_for(0)), "fixed_validation_actions": len(val_examples),
-               "train512_budget": scale_budget,
+               f"{args.stage}_budget": scale_budget,
                "fresh_trainable_sha256": trainable_digest(model) if not path else None,
                "checkpoint_resume": str(path) if path else None,
                "continuation": continuation,
@@ -432,7 +466,7 @@ def main():
         if report is None:
             train = evaluate(model, corpus, collator, train_examples, save_slots=args.stage == "microfit",
                              bn_batch_stats=primary_bn_batch_stats)
-            validation = evaluate(model, corpus, collator, val_examples,
+            validation = evaluate(model, evaluation_corpus, collator, val_examples,
                                   bn_batch_stats=primary_bn_batch_stats) if val_examples else None
             if atomic_report:
                 report = continuation_state.publish_evaluation(
@@ -458,7 +492,7 @@ def main():
                 raise ValueError("completed owner-state context checkpoint has the wrong action cursor")
             fixed_evaluation(step)
             emit(log, {"phase": "complete", "global_step": step})
-            corpus.close()
+            close_corpora()
             return
         if path and step > 0 and (step % args.eval_every == 0 or step in args.eval_steps or
                                   cursor == len(order_for(epoch))):
@@ -482,7 +516,7 @@ def main():
         if step == args.max_steps:
             emit(log, {"phase": "complete", "global_step": step,
                        "additional_optimizer_steps": step - continuation["start_step"]})
-            corpus.close()
+            close_corpora()
             return
     cached_key, sequence, visual = None, None, None
     for e in range(epoch, args.epochs):
@@ -544,10 +578,10 @@ def main():
                                "additional_optimizer_steps": step - continuation["start_step"]})
                 elif args.owner_state_context and step == args.max_steps:
                     emit(log, {"phase": "complete", "global_step": step})
-                corpus.close()
+                close_corpora()
                 return
         cursor = 0
-    corpus.close()
+    close_corpora()
 
 
 if __name__ == "__main__":
