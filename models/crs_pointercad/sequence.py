@@ -263,9 +263,10 @@ class Stage2QwenCollator:
         return {"input_ids": ids, "attention_mask": mask, "position_ids": positions, "rows": tuple(rows)}
 
     def collate_one(self, record: Mapping[str, Any]) -> Stage2Sequence:
-        from .native_v05 import V05, supervision_dispatch
-        if supervision_dispatch(record) == V05:
-            return self._collate_v05(record)
+        from .native_v05 import V05, V06, supervision_dispatch
+        version = supervision_dispatch(record)
+        if version in (V05, V06):
+            return self._collate_certified(record, version)
         command = record.get("command")
         if not isinstance(command, Mapping):
             raise ValueError("frozen record requires command")
@@ -334,7 +335,7 @@ class Stage2QwenCollator:
         self._assert_one_to_one(result)
         return result
 
-    def _collate_v05(self, record: Mapping[str, Any]) -> Stage2Sequence:
+    def _collate_certified(self, record: Mapping[str, Any], version: str) -> Stage2Sequence:
         """Use emitted positions only; each prediction precedes its value.
 
         Pointer and record markers are legitimate typed conditioning. Their
@@ -343,13 +344,15 @@ class Stage2QwenCollator:
         their own prediction. The terminal grammar target is scored on the
         last action while command boundaries and source indices stay intact.
         """
-        from .native_v05 import V05, validate_v05_targets
-        counts = validate_v05_targets(record)
+        from .native_v05 import V05, V06, validate_v05_targets, validate_v06_targets
+        if version not in (V05, V06):
+            raise ValueError("unsupported certified supervision version")
+        counts = validate_v06_targets(record) if version == V06 else validate_v05_targets(record)
         command = record["command"]
         atoms, boundaries = command["tokens"], command["action_boundaries"]
         expected_grammar = {label: index for index, label in enumerate(record["grammar_vocabulary"])}
         if self.grammar_vocabulary != expected_grammar:
-            raise ValueError("v0.5 consumer vocabulary differs from frozen grammar inventory")
+            raise ValueError("certified consumer vocabulary differs from published grammar inventory")
         (text, source, values, pixels, grid, visual, context) = self._conditioning_prefix(record)
         prefix_end = len(values)
         spans = []
@@ -359,7 +362,7 @@ class Stage2QwenCollator:
             action_index = command["emission_descriptors"][position]["action_index"]
             spans.append(TokenSpan(position, start, len(values), atom, action_index))
         if self.max_length is not None and len(values) > self.max_length:
-            raise ValueError("v0.5 command exceeds collator max_length")
+            raise ValueError("certified command exceeds collator max_length")
         actions = tuple(ActionSpan(b["action_index"], spans[b["start"]].start, spans[b["end"] - 1].end)
                         for b in boundaries)
 
@@ -395,7 +398,7 @@ class Stage2QwenCollator:
             scalar_targets=tuple(t["value"] for t in scalar_sources), structured_record_targets=owned_records,
             decoder_substates=tuple({} for _ in pointers), stage2_conditioning=self.stage2_conditioning,
             pixel_values=pixels, image_grid_thw=grid, visual_token_positions=visual, context_position=context,
-            supervision_version=V05, scalar_sources=scalar_sources, text_positions=tuple(text_positions),
+            supervision_version=version, scalar_sources=scalar_sources, text_positions=tuple(text_positions),
             text_targets=tuple(text_labels), declarations=tuple(record["declaration_targets"]),
             deterministic_annotations=tuple(record["deterministic_targets"]), derived_annotations=tuple(record["derived_targets"]),
             record_associations=tuple(t for t in record["record_targets"] if t["numeric_owner"] != "record"),
@@ -424,18 +427,18 @@ def frozen_grammar_vocabulary(records: Sequence[Mapping[str, Any]]) -> dict[str,
     """Freeze the discrete grammar head labels before any training batches."""
     tokens = set()
     profile = None
-    v05_inventory = None
+    certified_inventory = None
     for record in records:
-        from .native_v05 import V05, supervision_dispatch
+        from .native_v05 import V05, V06, supervision_dispatch
         version = supervision_dispatch(record)
         if profile is not None and profile != version:
             raise ValueError("grammar vocabulary cannot mix supervision versions")
         profile = version
-        if version == V05:
+        if version in (V05, V06):
             inventory = tuple(record["grammar_vocabulary"])
-            if v05_inventory is not None and inventory != v05_inventory:
-                raise ValueError("inconsistent frozen v0.5 grammar inventory")
-            v05_inventory = inventory
+            if certified_inventory is not None and inventory != certified_inventory:
+                raise ValueError("inconsistent certified grammar inventory")
+            certified_inventory = inventory
             continue
         supervised = {int(target["position"])
                       for category in ("pointer_targets", "parameter_targets", "structured_record_targets")
@@ -443,7 +446,7 @@ def frozen_grammar_vocabulary(records: Sequence[Mapping[str, Any]]) -> dict[str,
         for position, token in enumerate(record["command"]["tokens"]):
             if position not in supervised and not _numeric_atom(token):
                 tokens.add(token)
-    return {token: index for index, token in enumerate(v05_inventory if v05_inventory is not None else sorted(tokens))}
+    return {token: index for index, token in enumerate(certified_inventory if certified_inventory is not None else sorted(tokens))}
 
 
 def _numeric_atom(token: str) -> bool:

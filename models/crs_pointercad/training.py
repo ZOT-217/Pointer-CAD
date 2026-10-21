@@ -168,11 +168,13 @@ def training_action_loss(model, sequence: Stage2Sequence, supervision: Mapping[s
                          action_index: int, state, prepared_brep, *, visual_features=None,
                          return_details=False):
     """Run one causal action and score only its explicitly mapped targets."""
-    from .native_v05 import V05, supervision_dispatch
-    if supervision_dispatch(supervision) == V05:
-        from .training_v05 import training_action_loss_v05
-        return training_action_loss_v05(model, sequence, supervision, action_index, state, prepared_brep,
-                                       visual_features=visual_features, return_details=return_details)
+    from .native_v05 import V05, V06, supervision_dispatch
+    version = supervision_dispatch(supervision)
+    if version in (V05, V06):
+        from .training_v05 import training_action_loss_v05, training_action_loss_v06
+        loss_fn = training_action_loss_v06 if version == V06 else training_action_loss_v05
+        return loss_fn(model, sequence, supervision, action_index, state, prepared_brep,
+                       visual_features=visual_features, return_details=return_details)
     action = next(item for item in sequence.action_boundaries if item.action_index == action_index)
     device = next(model.parameters()).device
     if sequence.conditioning_end <= 0 or action.start < sequence.conditioning_end:

@@ -7,6 +7,7 @@ import hashlib
 import json
 import math
 from pathlib import Path
+import re
 import subprocess
 from typing import Any, Mapping
 
@@ -16,6 +17,13 @@ from .images import Zero2CADArrowImageProvider
 from .contracts import PointerType
 
 V05 = "0.5-causal-targets"
+V06 = "0.6-causal-generative"
+V06_GRAMMAR_SHA256 = "d51ff734758b4a0d563ec30456d4c42d4efe82018b79cd59473b15b96ffc79ec"
+V06_POINTER_MARKERS = {
+    "BODY": "<body_ptr>", "FACE": "<face_ptr>", "EDGE": "<edge_ptr>",
+    "PROFILE": "<profile_ptr>", "SKETCH_REFERENCE": "<sketch_reference_ptr>",
+    "RESOLVED_GEOMETRY": "<resolved_geometry_ptr>",
+}
 CHANNELS = ("grammar_targets", "pointer_targets", "parameter_targets", "geometry_scalar_targets",
             "record_targets", "declaration_targets", "text_targets", "deterministic_targets", "derived_targets")
 UNITS = {"LENGTH": "metre", "ANGLE": "radian", "SCALAR": "dimensionless", "INTEGER": "integer"}
@@ -43,21 +51,21 @@ def supervision_dispatch(record):
     """Reject mixed versions; absent legacy tags retain the existing fixture API."""
     version = record.get("supervision_version", "0.4-causal-targets")
     profile = record.get("profile", {"name": "pointer", "version": "0.1"})
-    expected = {"0.4-causal-targets": "0.1", V05: "0.2"}
+    expected = {"0.4-causal-targets": "0.1", V05: "0.2", V06: "0.3"}
     require(version in expected and profile == {"name": "pointer", "version": expected.get(version)},
             "unsupported representation/supervision combination")
     return version
 
 
-def validate_v05_targets(record):
+def _validate_certified_targets(record, expected_version):
     """Check consumer ownership against B1 descriptors, never token searches.
 
     Full semantic/grammar validation remains B3's responsibility. This check
     makes dropping a consumer channel or introducing a second loss an error.
     """
-    require(supervision_dispatch(record) == V05 and record.get("ownership_version") == "numeric-ownership-v1",
-            "unsupported v0.5 ownership contract")
-    require(all(isinstance(record.get(k), list) for k in CHANNELS), "missing v0.5 target channel")
+    require(supervision_dispatch(record) == expected_version and record.get("ownership_version") == "numeric-ownership-v1",
+            "unsupported certified numeric ownership contract")
+    require(all(isinstance(record.get(k), list) for k in CHANNELS), "missing certified target channel")
     command = record["command"]
     atoms, descriptors = command["tokens"], command["emission_descriptors"]
     require([d["position"] for d in descriptors] == list(range(len(atoms))), "missing ordered emission descriptors")
@@ -87,7 +95,7 @@ def validate_v05_targets(record):
         pos, _ = located(target, "pointer")
         require(pos not in pointer and target["kind"] == target["target_candidate"]["kind"], "duplicate/wrong pointer kind")
         require("PTR_" + target["kind"] in {p.value for p in PointerType},
-                f"v0.5 consumer has no prediction head for {target['kind']}")
+                f"certified consumer has no prediction head for {target['kind']}")
         pointer[pos] = target
 
     def component(target, owner):
@@ -161,6 +169,55 @@ def validate_v05_targets(record):
     return {**{k: len(record[k]) for k in CHANNELS}, "record_owners": sum(t["numeric_owner"] == "record" for t in record["record_targets"]),
             "record_components": sum(len(t["components"]) for t in record["record_targets"]),
             "numeric_components": len(numeric)}
+
+
+def validate_v05_targets(record):
+    return _validate_certified_targets(record, V05)
+
+
+def validate_v06_targets(record):
+    counts = _validate_certified_targets(record, V06)
+    vocabulary = record["grammar_vocabulary"]
+    require(len(vocabulary) == 121 and len(set(vocabulary)) == 121
+            and record.get("grammar_vocabulary_sha256") == V06_GRAMMAR_SHA256
+            and canonical_digest(vocabulary) == V06_GRAMMAR_SHA256,
+            "pointer/0.3 grammar inventory differs from canonical B3")
+    require("<pe>" not in vocabulary and "VERTEX" not in vocabulary
+            and set(V06_POINTER_MARKERS.values()) <= set(vocabulary)
+            and {"<result_bodies>", "<results_end>", "<es>", "<em>"} <= set(vocabulary),
+            "pointer/0.3 vocabulary lacks causal markers")
+    command = record["command"]
+    atoms, boundaries = command["tokens"], command["action_boundaries"]
+    require(bool(boundaries) and atoms[-1] == "<em>" and atoms.count("<em>") == 1
+            and len(atoms) == boundaries[-1]["end"] + 1, "v0.6 program termination differs")
+    require(all(b["action_index"] == i and b["start"] < b["end"]
+                and atoms[b["end"] - 1] == "<es>"
+                and (i == 0 or b["start"] == boundaries[i - 1]["end"])
+                for i, b in enumerate(boundaries)), "v0.6 action boundaries differ")
+    require(all(atoms[t["position"]] == V06_POINTER_MARKERS[t["kind"]]
+                for t in record["pointer_targets"]), "pointer target kind differs from generated marker")
+    terminal = [t for t in record["grammar_targets"] if t["label"] == "<em>"]
+    require(len(terminal) == 1 and terminal[0]["position"] == len(atoms) - 1
+            and terminal[0]["action_index"] == len(boundaries), "program stop lacks final-action grammar target")
+    roots = record.get("result_bodies")
+    require(isinstance(roots, list) and bool(roots) and len(set(roots)) == len(roots)
+            and all(isinstance(body, str) and re.fullmatch(r"body_[0-9]{6}", body) for body in roots),
+            "v0.6 final Body roots are missing or malformed")
+    root_targets = [t for t in record["parameter_targets"] if t["role"] == "ResultBodyOrdinal"]
+    require(len(root_targets) == len(roots)
+            and [t["value"] for t in root_targets] == [int(body[5:]) for body in roots]
+            and all(t["kind"] == "INTEGER" and t["unit"] == "integer"
+                    and t["action_index"] == len(boundaries) - 1
+                    and atoms[t["marker_position"]] == "<iv>" for t in root_targets),
+            "final Body ordinals lack final-action integer targets")
+    final = boundaries[-1]
+    require(atoms[final["start"]:final["end"]].count("<result_bodies>") == 1
+            and atoms[final["start"]:final["end"]].count("<results_end>") == 1
+            and atoms[:final["start"]].count("<result_bodies>") == 0
+            and atoms[:final["start"]].count("<results_end>") == 0
+            and atoms[final["end"] - 2] == "<results_end>",
+            "v0.6 final-root trailer differs")
+    return counts
 
 
 def verify_pointer_state(target, association, state, pack):

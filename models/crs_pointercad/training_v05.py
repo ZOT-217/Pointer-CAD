@@ -1,4 +1,4 @@
-"""Descriptor-based losses for the certified v0.5 consumer."""
+"""Descriptor-based losses for certified v0.5 and canonical v0.6 records."""
 from __future__ import annotations
 
 from collections import Counter
@@ -8,7 +8,7 @@ import torch.nn.functional as F
 
 from .brep_bridge import FrozenCandidateKey
 from .contracts import PointerType
-from .native_v05 import V05, canonical_digest, require
+from .native_v05 import V05, V06, V06_POINTER_MARKERS, canonical_digest, require
 
 
 def action_inputs_v05(sequence, action_index, *, device=None):
@@ -122,9 +122,12 @@ def pointer_ranking_stats(logits_by_slot, sources):
     return result
 
 
-def training_action_loss_v05(model, sequence, supervision, action_index, state, prepared_brep, *,
-                             visual_features=None, return_details=False):
-    require(sequence.supervision_version == V05 and model.numeric_profile == "v05", "v0.5 loss requires version-specific numeric heads")
+def _training_action_loss_certified(model, sequence, supervision, action_index, state, prepared_brep, *,
+                                    expected_version, visual_features=None, return_details=False):
+    require(sequence.supervision_version == expected_version and supervision["supervision_version"] == expected_version
+            and model.numeric_profile == "v05", "certified loss requires matching supervision and numeric heads")
+    if expected_version == V06:
+        require(model.grammar_head.out_features == 121, "pointer/0.3 requires the 121-label Grammar Head")
     require(state.certified_snapshot is not None and state.certified_execution_id == supervision["execution"]["execution_id"]
             and state.action_index == action_index + supervision["execution"]["action_offset"], "loss has mixed execution or future/past geometry")
     device = next(model.parameters()).device
@@ -144,8 +147,14 @@ def training_action_loss_v05(model, sequence, supervision, action_index, state, 
         position = local(target.model_position)
         feedback = sequence.feedback_positions[i] - next(a.start for a in sequence.action_boundaries if a.action_index == action_index) + sequence.conditioning_end
         require(position < feedback <= ids.shape[1], "pointer target leaks through feedback boundary")
+        if expected_version == V06:
+            marker = sequence.token_spans[target.command_position].token
+            require(marker == V06_POINTER_MARKERS[source["kind"]], "pointer kind is not owned by its generated marker")
+            pointer_type = PointerType("PTR_" + next(kind for kind, token in V06_POINTER_MARKERS.items() if token == marker))
+        else:
+            pointer_type = PointerType("PTR_" + source["kind"])
         specs.append({"position": position, "feedback_position": feedback,
-                      "pointer_type": PointerType("PTR_" + source["kind"]), "target_index": index})
+                      "pointer_type": pointer_type, "target_index": index})
     output = model.forward_ragged(input_ids=ids, attention_mask=mask, states=[state], pointer_specs=[specs],
                                   breps=[prepared_brep] if prepared_brep is not None else None,
                                   pixel_values=sequence.pixel_values, image_grid_thw=sequence.image_grid_thw,
@@ -166,7 +175,19 @@ def training_action_loss_v05(model, sequence, supervision, action_index, state, 
     scalar_indices = [i for i, t in enumerate(sequence.scalar_positions) if t.action_index == action_index]
     scalar_predictions = torch.stack([output.scalar_predictions[0, local(sequence.scalar_positions[i].model_position)] for i in scalar_indices]) if scalar_indices else output.hidden_states.new_empty((0,))
     scalar_targets = torch.tensor([sequence.scalar_targets[i] for i in scalar_indices], device=device, dtype=torch.float32)
-    scalar_loss = F.mse_loss(scalar_predictions.float(), scalar_targets) if scalar_indices else output.hidden_states.sum() * 0.0
+    root_offsets = [j for j, i in enumerate(scalar_indices)
+                    if sequence.scalar_sources[i].get("role") == "ResultBodyOrdinal"]
+    if scalar_indices:
+        per_scalar = F.mse_loss(scalar_predictions.float(), scalar_targets, reduction="none")
+        if expected_version == V06 and root_offsets:
+            root_mask = torch.zeros(len(scalar_indices), device=device, dtype=torch.bool)
+            root_mask[root_offsets] = True
+            robust_root = F.smooth_l1_loss(scalar_predictions.float(), scalar_targets,
+                                           beta=1.0, reduction="none")
+            per_scalar = torch.where(root_mask, robust_root, per_scalar)
+        scalar_loss = per_scalar.mean()
+    else:
+        scalar_loss = output.hidden_states.sum() * 0.0
     record_predictions, record_targets, record_sources = {}, {}, {}
     for target, source in zip(sequence.structured_record_positions, sequence.structured_record_targets):
         if target.action_index != action_index:
@@ -198,6 +219,8 @@ def training_action_loss_v05(model, sequence, supervision, action_index, state, 
     metrics["pointer_stats"] = pointer_ranking_stats(output.pointer_logits_by_example[0], pointer_sources)
     metrics["grammar_stats"] = {"tokens": len(grammar_indices), "correct": int((grammar_logits.argmax(-1) == grammar_targets).sum())}
     metrics["scalar_stats"] = _regression_stats(scalar_predictions, scalar_targets, [sequence.scalar_sources[i] for i in scalar_indices])
+    metrics["final_root_stats"] = _regression_stats(scalar_predictions[root_offsets], scalar_targets[root_offsets],
+                                                     [sequence.scalar_sources[scalar_indices[j]] for j in root_offsets])
     metrics["scalar_channels"] = {}
     for channel in ("parameter_targets", "geometry_scalar_targets"):
         offsets = [j for j, i in enumerate(scalar_indices) if sequence.scalar_sources[i]["channel"] == channel]
@@ -236,3 +259,15 @@ def training_action_loss_v05(model, sequence, supervision, action_index, state, 
                    "pointer_specs": specs}
         return loss, metrics, details
     return loss, metrics
+
+
+def training_action_loss_v05(model, sequence, supervision, action_index, state, prepared_brep, *,
+                             visual_features=None, return_details=False):
+    return _training_action_loss_certified(model, sequence, supervision, action_index, state, prepared_brep,
+        expected_version=V05, visual_features=visual_features, return_details=return_details)
+
+
+def training_action_loss_v06(model, sequence, supervision, action_index, state, prepared_brep, *,
+                             visual_features=None, return_details=False):
+    return _training_action_loss_certified(model, sequence, supervision, action_index, state, prepared_brep,
+        expected_version=V06, visual_features=visual_features, return_details=return_details)
