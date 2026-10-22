@@ -19,7 +19,10 @@ from cadquery2crs.crs.contexts import ReconstructionContext
 from cadquery2crs.representation import ActionProgram, RefKind, get_profile
 from cadquery2crs.representation.codecs import CODECS
 from cadquery2crs.representation.codecs.base import CodecContext
-from cadquery2crs.representation.parser_v03 import PointerTokenStreamV03, parse_program_v03
+from cadquery2crs.representation.bindings_v02 import CausalBindingsV02
+from cadquery2crs.representation.parser_v03 import (
+    CausalGrammarV03, PendingPointerV03, PointerTokenStreamV03, parse_program_v03,
+)
 from cadquery2crs.representation.ir import ResolvedGeometryTarget
 from cadquery2crs.representation.decoder_v01 import CausalCadState
 from scripts import pointer_v06_cad_worker as worker
@@ -89,6 +92,50 @@ def test_selected_resolved_geometry_is_emitted_from_its_exact_candidate():
     atoms = _inline_geometry_atoms(value)
     assert atoms[:2] == ("<line>", "<pt>")
     assert any(atom == repr(float(value.start_point.x)) for atom in atoms)
+
+
+@pytest.mark.parametrize("name,role,inline", (
+    ("sketch-prefix-plane", "reference_plane", False),
+    ("sketch-source-ResolvedGeometry-selection_resolved-None", "references[0].source", False),
+    ("revolve-axis-ResolvedGeometry", "axis", True),
+))
+def test_bind_resolved_geometry_respects_b3_selection_use(name, role, inline):
+    case = next(case for case in fixtures.CASES if case.name == name)
+    old = get_profile("pointer/0.2").encode_program(ActionProgram((case.action,)), context=fixtures.STATE)
+    command = get_profile("pointer/0.3").encode_program(
+        ActionProgram((case.action,)), context=fixtures.STATE, result_bodies=("body_000001",))
+    bindings = fixtures.supplied_bindings(case.action, old.tokens)
+    session = CadSession()
+    try:
+        session.execution_id = bindings.execution_id
+        session.state = SimpleNamespace(step_index=1)
+        session.banks = {bank.kind: bank for bank in bindings.banks}
+        session.grammar = CausalGrammarV03(
+            CausalBindingsV02(bindings.execution_id, bindings.banks), action_offset=1,
+            profile_count=fixtures.STATE.profile_count, reference_count=fixtures.STATE.reference_count)
+        for atom in command.tokens:
+            session.advance(atom)
+            pending = session.grammar.next_decision()
+            if not isinstance(pending, PendingPointerV03):
+                continue
+            binding = next(row for row in bindings.pointers if row.position == pending.position)
+            bank = session.banks[pending.kind]
+            index = next(index for index, row in enumerate(bank.candidates) if row.key == binding.candidate)
+            before = len(session.grammar.tokens)
+            result = session.bind(pending.kind.value, index, _key_dict(binding.candidate))
+            if pending.kind is not RefKind.RESOLVED_GEOMETRY:
+                continue
+            assert pending.role == role
+            expected = list(_inline_geometry_atoms(bank.candidates[index].target.geometry)) if inline else []
+            assert result["forced_atoms"] == expected
+            assert session.grammar.tokens == list(command.tokens[:before + len(expected)])
+            assert command.tokens[before + len(expected)] in result["decision"]["choices"]
+            if role == "reference_plane":
+                assert result["decision"]["choices"] == ["<frame>"]
+            return
+        pytest.fail("fixture did not reach its resolved-geometry pointer")
+    finally:
+        session.close()
 
 
 def test_actual_vertex_entity_has_no_silent_bank_fallback():

@@ -14,6 +14,7 @@ import hashlib
 import json
 import os
 from pathlib import Path
+import re
 import sys
 import tempfile
 from types import SimpleNamespace
@@ -561,7 +562,11 @@ class CadSession:
                 raise WorkerFailure("pointer", "candidate_missing", repr(candidate.key))
             self.selected[candidate.target.selection_id] = actual
         forced = ()
-        if pending.kind is RefKind.RESOLVED_GEOMETRY:
+        # B3 selection-use productions bind a candidate without repeating its
+        # geometry; ordinary resolved references still carry the inline record.
+        selection_use = (pending.role == "reference_plane" or
+                         re.fullmatch(r"references\[\d+\]\.source", pending.role) is not None)
+        if pending.kind is RefKind.RESOLVED_GEOMETRY and not selection_use:
             forced = _inline_geometry_atoms(candidate.target.geometry)
             for atom in forced:
                 self.grammar.advance(atom)

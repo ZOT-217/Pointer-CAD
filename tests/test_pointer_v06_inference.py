@@ -5,17 +5,21 @@ import gzip
 import json
 import os
 from pathlib import Path
+import subprocess
 from types import SimpleNamespace
 
 import pytest
 import torch
 from torch import nn
 
+from models.crs_pointercad import CRSExpandedPointerCAD
 from models.crs_pointercad.brep_bridge import FrozenCandidateKey, load_prepared_state
 from models.crs_pointercad.contracts import PointerType
 from models.crs_pointercad.inference_v06 import (
-    CadWorkerClient, ModelPredictorV06, continue_from_state, image_to_cad,
+    CadWorkerClient, GenerationFailure, ModelPredictorV06, continue_from_state, image_to_cad,
 )
+from models.crs_pointercad.native_v06 import CertifiedPointerV06Corpus, load_v06_selection
+from scripts.train_pointer_v05_scaleup import uvnet_bn_batch_stats
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -28,6 +32,10 @@ CRS = Path(os.environ.get("POINTER_V06_ARCHIVED_CRS",
     "ADSKAILab-Zero-To-CAD-100k__acacc66f794b478f__arrow-row__train__03000__"
     "e86febc6-b98b-9354-b445-084b62c011b5/variants/000-v000/representations/crs.json"))
 FIXTURE = ROOT / "tests/fixtures/pointer_v06_b3_17_action.json.gz"
+SMOKE_SELECTION = Path(os.environ.get(
+    "POINTER_V06_SMOKE_SELECTION",
+    "/mnt/afs/L202500475/experiments/pointer-v06-b4-train2k-20261021/data-smoke/selection.json"))
+FRAME3 = [0.25, -0.5, 0.75, 1, 0, 0, 0, 1, 0, 0, 0, 1]
 
 
 class ScriptedPredictor:
@@ -200,7 +208,7 @@ class _TinyModel(nn.Module):
             self.numeric_heads.scalar.weight.zero_()
             self.numeric_heads.scalar.bias.fill_(42)
             self.numeric_heads.records["FRAME3"].weight.zero_()
-            self.numeric_heads.records["FRAME3"].bias.copy_(torch.arange(12))
+            self.numeric_heads.records["FRAME3"].bias.copy_(torch.tensor(FRAME3))
 
     def _vlm_position_ids(self, ids, _mask, _grid):
         return torch.arange(ids.shape[1]).unsqueeze(0)
@@ -261,16 +269,129 @@ def test_typed_pointer_uses_generated_marker_and_feedback_after_its_last_subtoke
 def test_record_values_feed_later_numeric_context_then_scalar_head():
     predictor, _ = _tiny_predictor()
     assert predictor.grammar_atom(("<frame>",)) == "<frame>"
-    assert [predictor.numeric_atom("LENGTH") for _ in range(12)] == [str(index) for index in range(12)]
+    assert [predictor.numeric_atom("LENGTH") for _ in range(12)] == [format(value, ".17g") for value in FRAME3]
     assert predictor.record_values == []
     assert predictor.numeric_atom("SCALAR") == "42"
 
 
+def _predicted_frame(values):
+    predictor, model = _tiny_predictor()
+    with torch.no_grad():
+        model.numeric_heads.records["FRAME3"].bias.copy_(torch.tensor(values))
+    raw = model.numeric_heads.records["FRAME3"].bias.detach().tolist()
+    predictor.grammar_atom(("<frame>",))
+    serialized = [predictor.numeric_atom("SCALAR") for _ in range(12)]
+    decoded = [float(atom) for atom in serialized]
+    assert decoded[:3] == raw[:3]
+    assert predictor.action_atoms == ["<frame>", *serialized]
+    return raw, decoded
+
+
+@pytest.mark.skipif(not CAD_PYTHON.is_file() or not B3.is_dir(), reason="actual CRS validator unavailable")
+def test_predicted_frame3_projection_passes_actual_crs_validator():
+    # The float32 45-degree axes fail CRS's 1e-8 unit-vector tolerance.
+    cosine = 2 ** -0.5
+    rotated = [0.123, -0.456, 0.789, cosine, cosine, 0, -cosine, cosine, 0, 0, 0, 1]
+    raw, projected = _predicted_frame(rotated)
+    _, aligned = _predicted_frame(FRAME3)
+    _, right_handed = _predicted_frame([*FRAME3[:9], 0, 0, -1])
+    result = subprocess.run(
+        [str(CAD_PYTHON), "-c", """
+import json, sys
+from pathlib import Path
+sys.path.insert(0, str(Path(sys.argv[1]) / "src"))
+from cadquery2crs.crs.errors import CRSValidationError
+from cadquery2crs.crs.geometry.frame import validate_frame
+raw, *projected = json.load(sys.stdin)
+def frame(values):
+    return {key: dict(zip("xyz", values[index:index + 3]))
+            for index, key in zip(range(0, 12, 3), ("origin", "x_axis", "y_axis", "z_axis"))}
+try:
+    validate_frame(frame(raw), "$.raw")
+except CRSValidationError:
+    pass
+else:
+    raise AssertionError("raw float32 fixture must expose the original rounding failure")
+for values in projected:
+    validate_frame(frame(values), "$.projected")
+""", str(B3)], input=json.dumps([raw, projected, aligned, right_handed]), text=True,
+        capture_output=True, env={**os.environ, "PYTHONDONTWRITEBYTECODE": "1"})
+    assert result.returncode == 0, result.stderr
+    assert aligned == FRAME3
+
+
+@pytest.mark.parametrize("axes,code", (
+    ([0, 0, 0, 0, 1, 0, 0, 0, 1], "degenerate_frame"),
+    ([1, 0, 0, 2, 0, 0, 0, 0, 1], "degenerate_frame"),
+    ([1, 0, 0, 0, 1, 0, 0, 0, 0], "degenerate_frame"),
+    ([1, 0, 0, 0, 1, 0, 1, 1, 0], "degenerate_frame"),
+    ([float("nan"), 0, 0, 0, 1, 0, 0, 0, 1], "nonfinite_record"),
+    ([1, 0, 0, 0, 1, 0, 0, 0, float("inf")], "nonfinite_record"),
+))
+def test_predicted_frame3_rejects_degenerate_or_nonfinite_axes(axes, code):
+    with pytest.raises(GenerationFailure) as failure:
+        _predicted_frame([*FRAME3[:3], *axes])
+    assert failure.value.stage == "model" and failure.value.code == code
+
+
+def _assert_native_inference_bn_policy(monkeypatch, state, brep):
+    torch.manual_seed(20261022)
+    labels = json.loads(gzip.decompress(FIXTURE.read_bytes()))["grammar_vocabulary"]
+    model = CRSExpandedPointerCAD(
+        hidden_dim=16, grammar_vocab_size=121, numeric_profile="v05", vocab_size=256,
+        use_native_brep=True, registry_context_mode="TYPE_POOLED", edge_owner_context=True)
+    processor = SimpleNamespace(tokenizer=_TinyTokenizer(), image_processor=object(),
+                                apply_chat_template=lambda *args, **kwargs: "unused")
+    predictor = ModelPredictorV06(model, processor, labels)
+    predictor.prefix_ids = [1, 2]
+    predictor.image_grid = None
+    predictor.visual_positions = ()
+    predictor.context_position = 0
+    predictor.visual_features = None
+    monkeypatch.setattr("models.crs_pointercad.inference_v06.load_prepared_state", lambda path: (state, brep))
+    before = {name: buffer.detach().clone() for name, buffer in model.brep.named_buffers()}
+    with torch.no_grad(), uvnet_bn_batch_stats(model, True):
+        expected = model._native_maps((state,), [brep])[0]
+    native_maps = model._native_maps
+    batch_norm = (nn.BatchNorm1d, nn.BatchNorm2d, nn.BatchNorm3d)
+    uvnet_bn = {id(module) for module in model.brep.modules() if isinstance(module, batch_norm)}
+
+    def checked_native_maps(*args, **kwargs):
+        assert not torch.is_grad_enabled()
+        assert all(module.training == (id(module) in uvnet_bn) for module in model.modules())
+        return native_maps(*args, **kwargs)
+
+    monkeypatch.setattr(model, "_native_maps", checked_native_maps)
+    for _ in range(2):
+        predictor.start_action("saved-native-state", {})
+        for actual_bank, expected_bank in zip(predictor.native_maps, expected):
+            assert actual_bank.keys() == expected_bank.keys()
+            for key, value in actual_bank.items():
+                torch.testing.assert_close(value, expected_bank[key], rtol=0, atol=0)
+        assert all(not module.training for module in model.modules())
+        assert all(torch.equal(buffer, before[name]) for name, buffer in model.brep.named_buffers())
+
+
+@pytest.mark.skipif(not SMOKE_SELECTION.is_file(), reason="small saved Native state unavailable")
+def test_start_action_native_features_match_fixed_e1_bn_policy(monkeypatch):
+    selection = load_v06_selection(SMOKE_SELECTION)
+    corpus = CertifiedPointerV06Corpus(selection, split="train")
+    try:
+        key = tuple(selection["records"][0]["identity"])
+        assert key[1] == "sample-20329"
+        state, brep = corpus.state_for(key, 2)
+        assert len(brep.face_keys) == 6
+        _assert_native_inference_bn_policy(monkeypatch, state, brep)
+    finally:
+        corpus.close()
+
+
 @pytest.mark.skipif(not CAD_PYTHON.is_file(), reason="Python 3.11 CAD environment unavailable")
-def test_empty_cad_snapshot_is_loadable_by_the_model_process():
+def test_empty_cad_snapshot_is_loadable_by_the_model_process(monkeypatch):
     with CadWorkerClient(cad_python=CAD_PYTHON, b3_source=B3) as worker:
         initial = worker.request("init")
         state, brep = load_prepared_state(initial["snapshot"])
         assert state.action_index == 0
         assert not brep.face_keys and not brep.edge_keys
         assert brep.graph.num_nodes() == 0
+        _assert_native_inference_bn_policy(monkeypatch, state, brep)

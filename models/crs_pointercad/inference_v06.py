@@ -23,6 +23,7 @@ from .contracts import PointerType
 from .native_v05 import V06_GRAMMAR_SHA256, canonical_digest
 from .sequence import LEGACY_ADAPTER_INSTRUCTION, Stage2QwenCollator
 from .training_v05 import text_logits
+from scripts.train_pointer_v05_scaleup import uvnet_bn_batch_stats
 
 
 MARKER_TO_KIND = {
@@ -149,6 +150,29 @@ def _external_key_dict(value: Any, kind: str) -> dict[str, Any]:
     return {"kind": actual_kind, "owner": owner, "local_index": index}
 
 
+def _project_frame3(values: Sequence[float]) -> list[float]:
+    """Keep the origin and project predicted axes to a right-handed frame."""
+    frame = torch.tensor(values, dtype=torch.float64)
+    if not bool(torch.isfinite(frame).all()):
+        raise GenerationFailure("model", "nonfinite_record", "FRAME3")
+    axes = frame[3:].reshape(3, 3)
+    norms = torch.linalg.vector_norm(axes, dim=1)
+    if bool((norms <= 1e-12).any()):
+        raise GenerationFailure("model", "degenerate_frame", "FRAME3 has a zero-length axis")
+    x, y, predicted_z = axes / norms[:, None]
+    y = y - torch.dot(x, y) * x
+    y_norm = torch.linalg.vector_norm(y)
+    if float(y_norm) <= 1e-12:
+        raise GenerationFailure("model", "degenerate_frame", "FRAME3 x/y axes are parallel")
+    y = y / y_norm
+    z = torch.linalg.cross(x, y)
+    z = z / torch.linalg.vector_norm(z)
+    if abs(float(torch.dot(z, predicted_z))) <= 1e-12:
+        raise GenerationFailure("model", "degenerate_frame", "FRAME3 axes are coplanar")
+    y = torch.linalg.cross(z, x)
+    return [*values[:3], *x.tolist(), *y.tolist(), *z.tolist()]
+
+
 class ModelPredictorV06:
     """Uncached Qwen decoding with request-local visual and action-local CAD state."""
 
@@ -209,7 +233,7 @@ class ModelPredictorV06:
         self.state.certified_snapshot = self.state.active_brep_state
         autocast = (torch.autocast(device_type="cuda", dtype=torch.bfloat16)
                     if self.device.type == "cuda" and self.model.native_bf16_autocast else nullcontext())
-        with autocast:
+        with uvnet_bn_batch_stats(self.model, True), autocast:
             self.native_maps = self.model._native_maps((self.state,), [self.brep])[0]
         ids = torch.tensor(self.prefix_ids, dtype=torch.long, device=self.device).unsqueeze(0)
         mask = torch.ones_like(ids)
@@ -294,6 +318,8 @@ class ModelPredictorV06:
             values = self.model.numeric_heads.records[record_type](hidden).float().tolist()
             if not all(math.isfinite(value) for value in values):
                 raise GenerationFailure("model", "nonfinite_record", record_type)
+            if record_type == "FRAME3":
+                values = _project_frame3(values)
             self.record_values = values
             self.record_type = record_type
         return chosen
