@@ -252,10 +252,12 @@ def _tiny_predictor():
     return predictor, model
 
 
-def test_action_local_cache_matches_qwen_mrope_heads_and_pointer_feedback():
+@pytest.mark.parametrize("decoder_numerics", ("checkpoint", "fp32-eager"))
+def test_action_local_cache_matches_qwen_mrope_heads_and_pointer_feedback(decoder_numerics):
     from transformers import Qwen2_5_VLConfig
     from transformers.models.qwen2_5_vl.modeling_qwen2_5_vl import Qwen2_5_VLModel
     from models.crs_pointercad.inference_v06 import InferenceTelemetry
+    from scripts.check_pointer_v06_cache import CacheInputAudit, configure_decoder_numerics
 
     torch.manual_seed(23)
     reference, model = _tiny_predictor()
@@ -264,6 +266,7 @@ def test_action_local_cache_matches_qwen_mrope_heads_and_pointer_feedback():
                             rope_scaling={"type": "default", "mrope_section": [2, 1, 1]},
                             attention_dropout=0.0)
     model.base_model = Qwen2_5_VLModel(config).eval()
+    configure_decoder_numerics(SimpleNamespace(base_model=SimpleNamespace(model=model.base_model)), decoder_numerics)
     model.grammar_head = nn.Linear(32, len(reference.grammar))
     model.numeric_heads.scalar = nn.Linear(32, 1)
     model.numeric_heads.records["FRAME3"] = nn.Linear(32, 12)
@@ -292,8 +295,16 @@ def test_action_local_cache_matches_qwen_mrope_heads_and_pointer_feedback():
     for predictor in (reference, cached):
         predictor.prefix_embeddings = model.base_model.get_input_embeddings()(torch.tensor([[1, 2]]))
         predictor.telemetry = InferenceTelemetry(torch.device("cpu"))
+    audit = CacheInputAudit()
     def compare():
-        actual, expected = cached._hidden(), reference._hidden()
+        actual = audit.hidden(cached, atol=2e-6, rtol=2e-5)
+        expected = audit.hidden(reference, atol=2e-6, rtol=2e-5)
+        contract = audit.compare(reference, cached)
+        assert all(contract.values()), contract
+        extension = audit.extensions.get("uncached")
+        if extension is not None:
+            assert extension["previous_inputs_unchanged"]
+            assert extension["previous_terminal_hidden"]["allclose"]
         torch.testing.assert_close(actual, expected, atol=2e-6, rtol=2e-5)
         torch.testing.assert_close(model.grammar_head(actual), model.grammar_head(expected), atol=2e-6, rtol=2e-5)
         torch.testing.assert_close(model.numeric_heads.scalar(actual), model.numeric_heads.scalar(expected),
@@ -329,6 +340,7 @@ def test_action_local_cache_matches_qwen_mrope_heads_and_pointer_feedback():
     # A second predicted pointer feedback accumulates only on later tokens.
     for predictor in (reference, cached):
         predictor._append_atom("<edge_ptr>")
+        audit.hidden(predictor, atol=2e-6, rtol=2e-5)  # Capture the marker forward before pointer reuse.
         predictor.pointer("EDGE", "input_entities.edges[1]")
         predictor._append_atom("0.5")
     compare()

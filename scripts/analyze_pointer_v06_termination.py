@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import statistics
 from pathlib import Path
 
 
@@ -29,6 +30,10 @@ def analyze(run_dirs, output_dir, cache_parity=None):
                    "first_commit_attempted": first.get("commit_attempted", False),
                    "first_action_committed": first.get("committed", False),
                    "new_commits": result["committed_new_actions"],
+                   "prefix_actions": result.get("prefix_actions", 0),
+                   "valid_partial": result.get("valid_partial", False),
+                   "partial_is_prefix_only": (bool(result.get("valid_partial")) and
+                                              result["committed_new_actions"] == 0),
                    "complete_success": result["complete_success"],
                    "failure": result.get("failure"), "termination": result["termination_reason"],
                    "qwen_forwards": timing.get("qwen_forward_count"),
@@ -79,22 +84,50 @@ def analyze(run_dirs, output_dir, cache_parity=None):
                                 "warm_speed_ratio": before["warm_seconds"] / after["warm_seconds"]
                                 if compatible and before["warm_seconds"] and after["warm_seconds"] else None})
     parity = json.loads(cache_parity.read_text()) if cache_parity else None
+    curve_summary = {}
+    for row in rows:
+        decisions = [item for item in diagnostics
+                     if item["run"] == row["run"] and item["site"] == "curve_list"]
+        if not decisions:
+            continue
+        margins = [item["continue_minus_best_exit_logit"] for item in decisions
+                   if item["continue_minus_best_exit_logit"] is not None]
+        es_ranks = [next((candidate["rank"] for candidate in item["legal_logits"]
+                          if candidate["atom"] == "<es>"), None) for item in decisions]
+        es_ranks = [rank for rank in es_ranks if rank is not None]
+        curve_summary[row["run"]] = {
+            "decision_count": len(decisions),
+            "continue_predictions": sum(item["prediction"] == "<sx>" for item in decisions),
+            "es_legal_count": len(es_ranks),
+            "es_rank_mean": statistics.fmean(es_ranks) if es_ranks else None,
+            "continue_minus_best_exit_logit_mean": statistics.fmean(margins) if margins else None,
+            "continue_minus_best_exit_logit_median": statistics.median(margins) if margins else None,
+            "continue_minus_best_exit_logit_min": min(margins) if margins else None,
+            "continue_minus_best_exit_logit_max": max(margins) if margins else None,
+        }
     summary = {"actual_runs": rows, "comparisons": comparisons, "cache_parity": parity,
-               "curve_decision_count": len(diagnostics),
-               "measurement_note": "Only supplied real results; missing GPU parity/optimized runs remain unmeasured."}
+               "curve_decision_count": len(diagnostics), "curve_list_statistics": curve_summary,
+               "measurement_note": "Only supplied run artifacts are used; unprovided measurements remain unavailable."}
     (output_dir / "summary.json").write_text(json.dumps(summary, indent=2, allow_nan=False) + "\n")
+    with (output_dir / "results.jsonl").open("w") as stream:
+        for row in rows:
+            stream.write(json.dumps(row, allow_nan=False) + "\n")
     with (output_dir / "curve-decisions.jsonl").open("w") as stream:
         for row in diagnostics:
             stream.write(json.dumps(row, allow_nan=False) + "\n")
     lines = ["# B+ v0.6 termination and runtime", "",
-             "All entries below are actual supplied runs. Missing optimized results or GPU parity are unmeasured.", "",
-             "| Run / mode | Atoms / Lines | First Action closed / committed | New commits | Termination |",
-             "|---|---:|---|---:|---|"]
+             "All measurements below come from the supplied run artifacts; unprovided measurements remain unavailable. "
+             "A continuation partial with zero new commits contains only the GT prefix and is not new generated geometry.", "",
+             "| Run / mode | Atoms / Lines | GT Prefix Actions | First Action closed / committed | New commits | Valid partial | Termination |",
+             "|---|---:|---:|---|---:|---|---|"]
     for row in rows:
         failure = row["failure"] or {}
         code = f"{failure.get('stage')}/{failure.get('code')}" if failure else row["termination"]
+        partial = ("prefix only" if row["partial_is_prefix_only"] else
+                   "yes" if row["valid_partial"] else "no")
         lines.append(f"| {row['run']} / {row['mode']} | {row['generated_atoms']} / {row['generated_lines']} | "
-                     f"{row['first_action_closed']} / {row['first_action_committed']} | {row['new_commits']} | {code} |")
+                     f"{row['prefix_actions']} | {row['first_action_closed']} / {row['first_action_committed']} | "
+                     f"{row['new_commits']} | {partial} | {code} |")
     lines += ["", "| Run / mode | Qwen forwards / computed positions | Qwen GPU s | Grammar worker s | Grammar parses / probes | Warm s | Peak allocated / reserved GiB |",
               "|---|---:|---:|---:|---:|---:|---:|"]
     def number(value):
@@ -108,6 +141,17 @@ def analyze(run_dirs, output_dir, cache_parity=None):
         lines.append(f"| {row['run']} / {row['mode']} | {row['qwen_forwards']} / {row['qwen_computed_positions']} | "
                      f"{number(row['qwen_gpu_seconds'])} | {number(row['grammar_worker_seconds'])} | {parse_counts} | "
                      f"{number(row['warm_seconds'])} | {' / '.join(memory)} |")
+    if curve_summary:
+        lines += ["", "## Curve-list Termination Decisions", "",
+                  "| Run | Decisions | `<sx>` predictions | `<es>` legal | Mean `<es>` rank | `<sx>` minus best exit logit, mean / median / min / max |",
+                  "|---|---:|---:|---:|---:|---:|"]
+        for run_name, stats in curve_summary.items():
+            lines.append(f"| {run_name} | {stats['decision_count']} | {stats['continue_predictions']} | "
+                         f"{stats['es_legal_count']} | {number(stats['es_rank_mean'])} | "
+                         f"{number(stats['continue_minus_best_exit_logit_mean'])} / "
+                         f"{number(stats['continue_minus_best_exit_logit_median'])} / "
+                         f"{number(stats['continue_minus_best_exit_logit_min'])} / "
+                         f"{number(stats['continue_minus_best_exit_logit_max'])} |")
     lines += ["", "GPU input positions count actual newly computed positions (uncached prefixes count repeatedly). "
               "Worker time is internal parsing/binding time. Parent, host and GPU timings overlap and must not be summed.", "",
               "Curve-list diagnostics are in `curve-decisions.jsonl`: each legal logit, rank, probability and "
@@ -120,9 +164,12 @@ def analyze(run_dirs, output_dir, cache_parity=None):
                   f"warm time ratio = {number(pair['warm_speed_ratio'])}. "
                   "Free-generation trajectory equality is separate from the fixed-prefix numerical cache parity check."]
     if parity:
-        lines += ["", f"Fixed-prefix GPU parity: within tolerance = {parity['all_outputs_within_tolerance']}; "
-                  f"Grammar top1 = {parity['grammar_top1_agreement']}; Pointer top1 = {parity['pointer_top1_agreement']}. "
-                  "See summary.json for explicit tolerances, errors and feedback checks. This prescribed-prefix test is not a generation success."]
+        lines += ["", f"Fixed-prefix GPU parity (atol={parity['atol']}, rtol={parity['rtol']}): "
+                  f"inputs and cache positions audited = {parity.get('all_input_contracts_equal', 'not captured')}; "
+                  f"all outputs within tolerance = {parity['all_outputs_within_tolerance']}; "
+                  f"Grammar top1 = {parity['grammar_top1_agreement']}; Pointer-score tolerance = "
+                  f"{parity['pointer_scores_within_tolerance']}; Pointer top1 = {parity['pointer_top1_agreement']}. "
+                  "See summary.json for per-boundary differences. This prescribed-prefix test is not a generation success."]
     (output_dir / "report.md").write_text("\n".join(lines) + "\n")
     return summary
 

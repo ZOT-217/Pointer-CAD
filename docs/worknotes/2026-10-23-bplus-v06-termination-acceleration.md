@@ -1,10 +1,10 @@
 # B+ v0.6 Termination Diagnosis and Action-Local Cache
 
-Base: inference P1 fixes `686b629`, current parent `c878793`. Checkpoint remains `step-00010966.pt`; B3 parser and training artifacts are read-only. No ACP job was started.
+Base: inference P1 fixes `686b629`; diagnostics/cache implementation is in commit `4dff5e7`. Checkpoint remains `step-00010966.pt`; B3 parser and training artifacts are read-only. ACP runs were started manually by the user.
 
 ## Diagnosis Evidence
 
-The prior real Checkpoint Smoke directories are `outputs/pointer-v06-smoke-20329-image-32k-20261023` and `outputs/pointer-v06-smoke-20329-continuation-32k-20261023`. They each ran to the 1800-second request timeout. Image-to-CAD emitted 2702 Atoms and 268 Lines; continuation emitted 2679 Atoms and 266 Lines. Neither predicted `<es>`, attempted a commit, or committed an Action. There is no evidence of an EOF parse failure: the live Grammar repeatedly offered `<es>` and other exits after a completed Line, while the model chose `<sx>` again. The old traces did not save Grammar Logits, so the exact exit-vs-continue rank remains to be measured by the bounded diagnostic below.
+The prior real Checkpoint Smoke directories are `outputs/pointer-v06-smoke-20329-image-32k-20261023` and `outputs/pointer-v06-smoke-20329-continuation-32k-20261023`. They each ran to the 1800-second request timeout. Image-to-CAD emitted 2702 Atoms and 268 Lines; continuation emitted 2679 Atoms and 266 Lines. Neither predicted `<es>`, attempted a commit, or committed an Action. There is no evidence of an EOF parse failure: the live Grammar repeatedly offered `<es>` and other exits after a completed Line, while the model chose `<sx>` again.
 
 For sample-20329, the exact v0.6 training overlay is `/mnt/afs/L202500475/experiments/pointer-v06-b4-train2k-20261021/data/overlays/train/3ef96832b7639c18bd39e2af.json`. It contains 136 Grammar targets, 4 Pointer targets, and 14 Record targets. Sketch 1 is 64 Atoms, has one loop and four `<line>` curves at positions 24, 34, 44, and 54; `<es>` is supervised at position 63. Sketch 2 is 109 Atoms, has two loops with four `<line>` curves each at positions 107, 117, 127, 137 and 150, 160, 170, 180; `<es>` is supervised at position 189. These are zero-based positions in the full v0.6 command; Sketch 2 begins at position 81. No other sample was inspected.
 
@@ -20,28 +20,38 @@ For sample-20329, the exact v0.6 training overlay is `/mnt/afs/L202500475/experi
 
 The historical Smoke numbers are recorded in `benchmarks/pointer_v06_termination_20261023/prior-smoke-analysis/report.md`; their underlying Trace links point to the shared output directories. An offline replay of the first 384 Atoms from both real smoke traces compared every Worker Decision and Parser Status: outputs matched exactly. CPU Grammar-only time was 10.77 s versus 0.380 s (28.3x) for image-to-CAD, and 11.57 s versus 0.433 s (26.7x) for continuation. Status parses fell from 29,091 to 2,228 and candidate probes from the full inventory to 2,071. The replay did not run Qwen or OCC and is not an end-to-end latency estimate.
 
-The CPU cached/uncached Qwen unit test passed with three-axis MRoPE positions and post-Pointer feedback: Hidden, Grammar, Scalar, Record, and Pointer-score outputs matched within `atol=2e-6`, `rtol=2e-5`; cache positions were processed once and reset between Actions. Actual GPU numeric parity, new Curve Logits, optimized generation trajectory, GPU runtime, and GPU memory remain unmeasured until the user launches the commands below.
+The CPU cached/uncached Qwen unit test passed with three-axis MRoPE positions and post-Pointer feedback: Hidden, Grammar, Scalar, Record, and Pointer-score outputs matched within `atol=2e-6`, `rtol=2e-5`; cache positions were processed once and reset between Actions.
+
+## Actual GPU Results Supplied by User
+
+The baseline, cache-parity and optimized commands were run manually by the user. Their outputs are combined in `outputs/pointer-v06-term-analysis-20261023-v3/{report.md,results.jsonl,summary.json,curve-decisions.jsonl}`. All four bounded generation runs used the same `sample-20329`, checkpoint `step-00010966.pt`, 384 Atom cap and 300-second timeout. Both entrances generated exactly 384 Atoms / 36 Lines, never predicted `<es>`, and made zero Action commits. The decoder raised the expected `max_atoms_per_action` external bound; this is a genuine termination failure and not an EOF parser error. The pre-action Image-to-CAD state has no STEP. Continuation exported a valid partial STEP whose raw-coordinate OCC IoU against GT was `0.8869`; its partial output contains only the two GT Prefix Actions, so the IoU does not measure newly generated geometry.
+
+Every measured Sketch Curve-list decision offered `<es>` legally and selected `<sx>`: 36/36 decisions in each run. The strongest exit was not competitive: the `<sx>` minus strongest-exit Logit margin had medians 7.25 / 7.12 (uncached image / continuation) and 7.25 / 7.62 (cached image / continuation). At every Curve-type decision the model selected `<line>` (36/36). This directly identifies a learned termination failure on the measured sample.
+
+The optimized paired run reduced warm time from 45.44 to 19.77 seconds for Image-to-CAD and 51.19 to 21.14 seconds for continuation (2.30x / 2.42x for this bounded case). Qwen calls remained about 220 per run but newly computed positions fell from 600k to about 4.5k; Qwen GPU time fell from 27.1 / 27.0 seconds to 10.4 / 11.8 seconds. Cached Grammar Worker time fell from 10.44 / 11.72 seconds to 0.40 / 0.58 seconds. The measured GPU was NVIDIA H100 80GB HBM3 MIG 3g.40GB, with 7.48 GiB peak allocated and 7.67 GiB peak reserved for optimized runs. This demonstrates meaningful acceleration but does not establish exact output equivalence.
+
+The first fixed-prefix GPU parity run failed the configured `atol=0.02, rtol=0.02` output tolerance. Grammar and Pointer top-1 selections agreed, but hidden/head tensors and Pointer scores did not all meet tolerance. Prefill outputs were exactly equal; differences first appeared after incrementally extending the cached sequence and remained after post-Pointer feedback. Rebuilding the full action cache produced zero error. That run did not capture the actual input/offset audit now added to `check_pointer_v06_cache.py`. The Flash Attention warning is emitted while Transformers constructs Qwen on CPU before the existing `.to(cuda)` call; CUDA, Vision, Qwen forward and GPU allocations all succeeded, so the warning did not prevent inference.
 
 ## Targeted Validation
 
-- PointerCAD Python: `tests/test_pointer_v06_inference.py` — 16 passed. The existing scripted CAD integration runs both entrypoints using the optimized Grammar worker.
-- cadquery2crs Python: `tests/test_pointer_v06_cad_worker.py` — 23 passed, including equivalent Line candidates and cache invalidation at Pointer binding.
-- PointerCAD Python: `tests/test_pointer_v06_freegen_benchmark.py` — 5 passed, 1 skipped because CadQuery is not installed in that Python environment; geometry evaluation itself is unchanged.
-- Final focused MRoPE/cache-offset/Pointer/diagnostic check — 2 passed. Python compilation, shell syntax, and `git diff --check` passed.
+- PointerCAD Python: `tests/test_pointer_v06_inference.py tests/test_pointer_v06_freegen_benchmark.py` — 22 passed, 1 skipped because CadQuery is unavailable in the PointerCAD environment. The action-local cache audit also passes on CPU for MRoPE positions, consumed embeddings, cache offsets, post-Pointer feedback and cache reset in both numeric modes.
+- cadquery2crs Python: `tests/test_pointer_v06_cad_worker.py` — 23 passed in the initial implementation validation, including equivalent Line candidates and cache invalidation at Pointer binding.
+- Python compilation, CLI help, shell syntax and `git diff --check` passed. GPU cache parity remains unresolved; the first GPU parity result did not record exact input and offset audits.
 
 ## User-Started GPU Runs
 
-Run these in order in the manually allocated ACP GPU job, from this worktree. Each Smoke requests only one Action with a hard 384-Atom cap and 300-second sample deadline. The baseline is expected to end as an incomplete external length limit; this is diagnostic output, never a successful CAD generation. Run baseline before optimized so the emitted Curve Logits are available for diagnosis.
+The generation and A/B runs are complete. To isolate the cache parity discrepancy, run one additional diagnostic in a manually allocated ACP GPU job. It uses the same checkpoint and prefix; FP32 eager attention is restricted to this fixed-prefix comparison and does not change normal inference defaults.
 
 ```bash
-bash scripts/run_pointer_v06_termination_smoke.sh baseline /mnt/afs/L202500475/outputs/pointer-v06-term-20329-baseline-20261023
-bash scripts/run_pointer_v06_termination_smoke.sh parity /mnt/afs/L202500475/outputs/pointer-v06-term-20329-cache-parity-20261023
-bash scripts/run_pointer_v06_termination_smoke.sh optimized /mnt/afs/L202500475/outputs/pointer-v06-term-20329-optimized-20261023
+/root/miniconda/envs/PointerCAD/bin/python -u scripts/check_pointer_v06_cache.py \
+  --checkpoint /mnt/afs/L202500475/experiments/pointer-v06-b4-train2k-20261021/training/train2k-ddp2-owner-state-context/step-00010966.pt \
+  --device cuda:0 --decoder-numerics fp32-eager --max-suffix-atoms 9 \
+  --output-dir /mnt/afs/L202500475/outputs/pointer-v06-term-20329-cache-parity-fp32-eager-20261023
 ```
 
-The two Smoke phases use the same Checkpoint, eight images, mode, prefix CRS/prefix length, `--max-actions 1`, `--max-atoms-per-action 384`, `--max-qwen-tokens 8192`, and `--sample-timeout-seconds 300`. The cached and uncached fixed-prefix comparison is capped at 300 seconds and records explicit tensor errors and top-1 agreement.
+Inspect `cache-parity.json`: the 9-Atom prescribed prefix includes a Typed Pointer and generated atoms after its feedback boundary. It records actual Qwen ID/embedding/MRoPE equality, cache offsets, and whether a previous causal hidden changes when the uncached prefix extends. If those inputs match and FP32 eager reaches tolerance, BF16/FlashAttention numerics explain the observed GPU drift. If it still fails, inspect the previous-hidden comparison before changing the cache implementation.
 
-After all three commands finish, create the combined result report:
+The combined report was created with:
 
 ```bash
 /root/miniconda/envs/PointerCAD/bin/python scripts/analyze_pointer_v06_termination.py \
@@ -51,7 +61,7 @@ After all three commands finish, create the combined result report:
   /mnt/afs/L202500475/outputs/pointer-v06-term-20329-optimized-20261023-image_to_cad \
   /mnt/afs/L202500475/outputs/pointer-v06-term-20329-optimized-20261023-continue_from_state \
   --cache-parity /mnt/afs/L202500475/outputs/pointer-v06-term-20329-cache-parity-20261023/cache-parity.json \
-  --output-dir /mnt/afs/L202500475/outputs/pointer-v06-term-analysis-20261023
+  --output-dir /mnt/afs/L202500475/outputs/pointer-v06-term-analysis-20261023-v3
 ```
 
-Expected output files are `summary.json`, `curve-decisions.jsonl`, and `report.md`. The baseline and optimized free-generation Atom streams are compared separately from the numerical cache parity check. If the optimized run still repeatedly chooses `<sx>`, the result is a generation/termination learning failure; do not raise the Atom cap or treat the partial trace as a completed model.
+The completed report retains all four generation traces and the fixed-prefix parity object. The 384-Atom cap remains a diagnostic bound; do not raise it or treat partial export as a completed model.
