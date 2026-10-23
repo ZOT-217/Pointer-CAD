@@ -1,6 +1,7 @@
 # B+ v0.6 GT-Prefix Termination and BF16 Cache Parity
 
-Status: **CPU preparation complete; new GPU measurements pending user-started ACP jobs.**
+Status: **CPU preparation and user-started GPU diagnostics complete.**
+Measured results and interpretation: [termination learning results](2026-10-23-bplus-v06-termination-learning-results.md).
 No training, B3 changes, checkpoint edits, or long free-generation Smoke occurred in this preparation.
 
 ## Scope and Causal Contract
@@ -33,8 +34,8 @@ and the GT exit after the last Curve. All selected Curve-lists have >=3 Curves.
 | Fixed E1 | sample-06009 | 3 | `<es>` |
 | Fixed E1 | sample-01618 | 4 | `<es>` |
 | Fixed E1 | sample-02064 | 6 | `<es>` |
-| Fixed E1 | sample-01530 | 4, 7 | `<es>`, `<sref>` |
-| Fixed E1 | sample-03068 | 4, 4, 12 | `<es>`, `<sref>` |
+| Fixed E1 | sample-01530 | 7, 4 | `<es>`, `<sref>` |
+| Fixed E1 | sample-03068 | 12, 4, 4 | `<es>`, `<sref>` |
 | Fixed E1 | sample-06894 | 4, 4 | `<es>`, `<sl>` |
 
 Each probe stores sample/action/loop, Curve count and position, GT prefix
@@ -63,8 +64,8 @@ fixed E1 and sample-20329 separately, including grouping by Curve count.
 | Configuration | Prefix | Hidden max abs | Pointer score max abs | Grammar/Pointer top-1 | Parity |
 |---|---:|---:|---:|---|---|
 | FP32 + Eager | 9 Atoms | 7.8e-5 | 2.4e-6 | Yes / Yes | **Pass**, previously measured |
-| BF16 + Eager | 9 Atoms | pending | pending | pending | pending GPU |
-| BF16 + FlashAttention 2 | 9 Atoms | pending | pending | pending | pending GPU |
+| BF16 + Eager | 9 Atoms | 1.0000 | 0.057864 | Yes / Yes | **Fail**, measured |
+| BF16 + FlashAttention 2 | 9 Atoms | 0.5000 | 0.046288 | Yes / Yes | **Fail**, measured |
 
 FP32 source: `/mnt/afs/L202500475/outputs/pointer-v06-term-20329-cache-parity-fp32-eager-20261023/cache-parity.json`.
 The older default BF16/FlashAttention **35-Atom** comparison did not meet
@@ -77,9 +78,10 @@ positions, MRoPE/input-contract equality, and Pointer feedback boundary.
 ## User-Started ACP Commands
 
 Run from the inference worktree inside a **manually allocated** single-GPU ACP
-job. Each output directory must be new; all three names below are currently
-unused. The termination probe has a 300-second per-sample alarm and a 30-minute
-outer wall limit. Parity jobs have 8-minute outer limits.
+job. These historical commands have completed and their output directories
+exist. Scripts require a new output directory for a future invocation. The
+termination probe used a 300-second per-sample alarm and a 30-minute outer
+wall limit. Parity jobs used 8-minute outer limits.
 
 ```bash
 cd /mnt/afs/L202500475/Pointer-CAD-bplus-inference-p1-fixes-20261022
@@ -105,13 +107,11 @@ timeout --kill-after=15s 8m /root/miniconda/envs/PointerCAD/bin/python -u script
   --output-dir /mnt/afs/L202500475/outputs/pointer-v06-cache-parity-bf16-flash-9atom-20261023
 ```
 
-## Interpretation Pending GPU Results
+## Interpretation After GPU Results
 
-If GT exits are also disfavored under correct prefixes, the evidence supports
-a Termination Learning problem. If GT exits are predicted correctly here but
-not in the prior free run, Prefix Drift/Exposure Bias is more plausible.
-Check early/penultimate continuation against GT exit and keep sample-20329
-separate from E1 before choosing a training or generation intervention.
-The CPU Head/Label shift test passed, but actual GPU logits are needed to
-assess learned behavior. BF16 Cache suitability for later quality evaluation
-depends on the two still-pending parity outputs, including decision top-1.
+E1 exact GT exits are 8/10, any legal Curve-list exit 10/10, and continuation
+20/20. sample-20329 has 1/3 exact exits, 2/3 any exits, and 5/6 correct
+continues. Both BF16 cache configurations fail tensor tolerance while matching
+sampled Grammar/Pointer top-1; neither is certified equivalent. The linked
+results note separates exit-branch errors, local learning errors, generated
+prefix drift and cache numerics, with actual evidence and next decisions.
