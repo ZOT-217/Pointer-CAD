@@ -73,11 +73,16 @@ def main() -> None:
         sub.add_argument("--max-actions", type=int, default=64)
         sub.add_argument("--max-atoms-per-action", type=int, default=4096)
         sub.add_argument("--max-qwen-tokens", type=int, default=8192)
+        sub.add_argument("--qwen-cache", choices=("off", "action"), default="off")
+        sub.add_argument("--grammar-runtime", choices=("reference", "cached"), default="reference")
+        sub.add_argument("--diagnose-sketch", action="store_true")
         sub.add_argument("--timing", action="store_true", help="measure synchronized phase boundaries and Qwen CUDA events")
         if name == "continue_from_state":
             sub.add_argument("--prefix-crs", type=Path, required=True)
             sub.add_argument("--prefix-actions", type=int)
     args = parser.parse_args()
+    if args.diagnose_sketch and args.max_atoms_per_action > 512:
+        parser.error("sketch diagnostics require --max-atoms-per-action <=512")
     device = torch.device(args.device)
     if device.type == "cuda":
         torch.cuda.set_device(device)
@@ -92,17 +97,20 @@ def main() -> None:
         telemetry.synchronize()
     load_seconds = time.perf_counter() - load_started
     predictor = ModelPredictorV06(model, processor, labels, max_qwen_tokens=args.max_qwen_tokens,
-                                 telemetry=telemetry)
+                                 telemetry=telemetry, use_cache=args.qwen_cache == "action",
+                                 diagnose_sketch=args.diagnose_sketch)
     arguments = dict(predictor=predictor, cad_python=args.cad_python,
                      b3_source=args.b3_source, max_actions=args.max_actions,
-                     max_atoms_per_action=args.max_atoms_per_action, telemetry=telemetry)
+                     max_atoms_per_action=args.max_atoms_per_action, telemetry=telemetry,
+                     grammar_runtime=args.grammar_runtime)
     warm_started = time.perf_counter()
     if args.mode == "image_to_cad":
         result = image_to_cad(args.images, args.output_dir, **arguments)
     else:
         result = continue_from_state(args.images, args.prefix_crs, args.output_dir,
                                      prefix_actions=args.prefix_actions, **arguments)
-    report = {**asdict(result), "checkpoint": str(args.checkpoint.resolve()), "global_step": step}
+    report = {**asdict(result), "checkpoint": str(args.checkpoint.resolve()), "global_step": step,
+              "qwen_cache": args.qwen_cache, "grammar_runtime": args.grammar_runtime}
     if telemetry is not None:
         telemetry.synchronize()
         report["runtime"] = {"checkpoint_model_processor_load_seconds": load_seconds,

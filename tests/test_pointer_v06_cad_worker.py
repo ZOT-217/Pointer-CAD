@@ -27,7 +27,7 @@ from cadquery2crs.representation.ir import ResolvedGeometryTarget
 from cadquery2crs.representation.decoder_v01 import CausalCadState
 from scripts import pointer_v06_cad_worker as worker
 from scripts.pointer_v06_cad_worker import (
-    CadSession, KINDS, _inline_geometry_atoms, _key_dict, execute_action_v03, lower_action_v03,
+    CachedCausalGrammarV03, CadSession, KINDS, _inline_geometry_atoms, _key_dict, execute_action_v03, lower_action_v03,
 )
 
 
@@ -51,6 +51,37 @@ CRS = Path(os.environ.get("POINTER_V06_ARCHIVED_CRS",
     "/mnt/aoss/cad-e2e-sample-smoke-20261017/dataset/train/"
     "ADSKAILab-Zero-To-CAD-100k__acacc66f794b478f__arrow-row__train__03000__"
     "e86febc6-b98b-9354-b445-084b62c011b5/variants/000-v000/representations/crs.json"))
+
+
+def test_worker_fast_grammar_matches_reference_sketch_curve_candidates_and_transitions():
+    case = next(case for case in fixtures.CASES if case.name == "sketch-self-frame")
+    old = get_profile("pointer/0.2").encode_program(ActionProgram((case.action,)), context=fixtures.STATE)
+    command = get_profile("pointer/0.3").encode_program(
+        ActionProgram((case.action,)), context=fixtures.STATE, result_bodies=("body_000001",))
+    bindings = fixtures.supplied_bindings(case.action, old.tokens)
+    grammars = [cls(CausalBindingsV02(bindings.execution_id, bindings.banks), action_offset=1,
+                    profile_count=fixtures.STATE.profile_count, reference_count=fixtures.STATE.reference_count)
+                for cls in (CausalGrammarV03, CachedCausalGrammarV03)]
+    candidate_prefixes = {index for index, atom in enumerate(command.tokens)
+                          if atom == "<sx>" or
+                          (atom == "<es>" and index > 0 and command.tokens[index - 1] not in {
+                              "<es>", "<em>"})}
+    checked = set()
+    for index, atom in enumerate(command.tokens):
+        if (index in candidate_prefixes and index not in checked) or grammars[1]._line_candidates() is not None:
+            assert grammars[0].legal_next() == grammars[1].legal_next()
+            checked.add(index)
+        status = [grammar.advance(atom) for grammar in grammars]
+        assert status[0] == status[1]
+        if atom == "<sx>":
+            assert grammars[0].legal_next() == grammars[1].legal_next()
+        pending = status[0].pending_pointer
+        if pending is not None:
+            binding = next(row for row in bindings.pointers if row.position == pending.position)
+            assert grammars[0].bind(binding) == grammars[1].bind(binding)
+    assert grammars[0].next_decision() == grammars[1].next_decision() is None
+    assert grammars[1].fast_legal_calls >= 5
+    assert grammars[1].candidate_probe_count < len(grammars[0].tokens) * 121
 
 
 def _state():
@@ -105,12 +136,12 @@ def test_bind_resolved_geometry_respects_b3_selection_use(name, role, inline):
     command = get_profile("pointer/0.3").encode_program(
         ActionProgram((case.action,)), context=fixtures.STATE, result_bodies=("body_000001",))
     bindings = fixtures.supplied_bindings(case.action, old.tokens)
-    session = CadSession()
+    session = CadSession(grammar_runtime="cached")
     try:
         session.execution_id = bindings.execution_id
         session.state = SimpleNamespace(step_index=1)
         session.banks = {bank.kind: bank for bank in bindings.banks}
-        session.grammar = CausalGrammarV03(
+        session.grammar = CachedCausalGrammarV03(
             CausalBindingsV02(bindings.execution_id, bindings.banks), action_offset=1,
             profile_count=fixtures.STATE.profile_count, reference_count=fixtures.STATE.reference_count)
         for atom in command.tokens:

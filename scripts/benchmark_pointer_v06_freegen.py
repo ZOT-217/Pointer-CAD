@@ -233,12 +233,13 @@ def _run_request(*, mode, row, images, output, model, processor, labels,
     try:
         predictor = ModelPredictorV06(model, processor, labels,
                                       max_qwen_tokens=args.max_qwen_tokens,
-                                      telemetry=telemetry)
+                                      telemetry=telemetry, use_cache=args.qwen_cache == "action",
+                                      diagnose_sketch=args.diagnose_sketch)
         with _sample_alarm(args.sample_timeout_seconds):
             common = {"predictor": predictor, "cad_python": args.cad_python,
                       "b3_source": args.b3_source, "max_actions": args.max_actions,
                       "max_atoms_per_action": args.max_atoms_per_action,
-                      "telemetry": telemetry}
+                      "telemetry": telemetry, "grammar_runtime": args.grammar_runtime}
             if mode == "image_to_cad":
                 result = image_to_cad(images, output, **common)
             else:
@@ -307,6 +308,9 @@ def _run_request(*, mode, row, images, output, model, processor, labels,
         "checkpoint": str(args.checkpoint.resolve()), "global_step": checkpoint_step,
         "max_actions": args.max_actions, "max_atoms_per_action": args.max_atoms_per_action,
         "max_qwen_tokens": args.max_qwen_tokens, "decoding": "greedy_argmax",
+        "sample_timeout_seconds": args.sample_timeout_seconds,
+        "qwen_cache": args.qwen_cache, "grammar_runtime": args.grammar_runtime,
+        "diagnose_sketch": args.diagnose_sketch,
         "gt_feedback_used": False, "supervision_sidecar_used": False,
         "gt_action_count": row["gt_action_count"],
         "gt_crs": row["gt_crs"], "gt_step": row["gt_step"],
@@ -314,6 +318,10 @@ def _run_request(*, mode, row, images, output, model, processor, labels,
         "generated_action_count": len(actions), "committed_new_actions": committed,
         "completed_actions_including_prefix": completed_actions,
         "generated_atom_count": atoms,
+        "generated_line_count": sum(action.get("atoms", []).count("<line>") for action in actions),
+        "first_action_closed": bool(actions and "<es>" in actions[0].get("atoms", [])),
+        "first_action_commit_attempted": bool(actions and actions[0].get("commit_attempted")),
+        "first_action_committed": bool(actions and actions[0].get("committed")),
         "model_predicted_em": predicted_em,
         "failed_before_first_new_action_commit": bool(not complete_valid and committed == 0),
         "complete_success": complete_valid, "valid_partial": partial_valid,
@@ -394,6 +402,10 @@ def _result_summary(records, geometry_records, runtime):
                 for row in rows) if rows else None,
             "generated_action_count_mean": statistics.fmean(generated_actions) if rows else None,
             "generated_atom_count_mean": statistics.fmean(atoms) if rows else None,
+            "generated_line_count_mean": statistics.fmean(
+                row.get("generated_line_count", 0) for row in rows) if rows else None,
+            "first_action_closed_count": sum(bool(row.get("first_action_closed")) for row in rows),
+            "first_action_committed_count": sum(bool(row.get("first_action_committed")) for row in rows),
             "termination_reasons": dict(sorted(termination_counts.items())),
             "failure_stage_code_counts": dict(sorted(failure_counts.items())),
             "warm_latency_seconds": _distribution(latency),
@@ -434,6 +446,8 @@ def _result_summary(records, geometry_records, runtime):
                 default=None),
             "qwen_forward_count_total": sum(row["timings"].get("qwen_forward_count", 0) for row in rows),
             "qwen_forward_input_tokens_total": sum(row["timings"].get("qwen_forward_input_tokens", 0) for row in rows),
+            "qwen_forward_context_tokens_total": sum(
+                row["timings"].get("qwen_forward_context_tokens", 0) for row in rows),
             "qwen_forward_gpu_seconds_total": (
                 sum(row["timings"]["qwen_forward_gpu_seconds"] for row in rows
                     if row["timings"].get("qwen_forward_gpu_seconds") is not None)
@@ -609,11 +623,17 @@ def main():
         target.add_argument("--max-actions", type=int, default=8 if target is smoke else 64)
         target.add_argument("--max-atoms-per-action", type=int, default=4096)
         target.add_argument("--max-qwen-tokens", type=int, default=8192)
+        target.add_argument("--qwen-cache", choices=("off", "action"), default="off")
+        target.add_argument("--grammar-runtime", choices=("reference", "cached"), default="reference")
+        target.add_argument("--diagnose-sketch", action="store_true",
+                            help="record legal sketch Curve-list/type logits (requires <=512 atoms/action)")
         target.add_argument("--sample-timeout-seconds", type=float, default=1800.0)
     args = parser.parse_args()
     if (min(args.max_actions, args.max_atoms_per_action, args.max_qwen_tokens) < 1 or
             not math.isfinite(args.sample_timeout_seconds) or args.sample_timeout_seconds <= 0):
         parser.error("generation limits and sample timeout must be positive and finite")
+    if args.diagnose_sketch and args.max_atoms_per_action > 512:
+        parser.error("sketch diagnostics require --max-atoms-per-action <=512")
     args.checkpoint = args.checkpoint.resolve()
     args.output_dir = args.output_dir.resolve()
     if args.output_dir.exists():
@@ -625,6 +645,7 @@ def main():
         torch.cuda.set_device(device)
     runtime = {**_gpu_metadata(device), "python_version": sys.version,
                "checkpoint": str(args.checkpoint), "qwen_model": str(MODEL),
+               "qwen_cache": args.qwen_cache, "grammar_runtime": args.grammar_runtime,
                "checkpoint_load_mode": "single load for this process"}
     results_path = args.output_dir / "results.jsonl"
     records = []

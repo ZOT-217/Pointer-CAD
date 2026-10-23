@@ -447,6 +447,81 @@ def _inline_geometry_atoms(value: Any) -> tuple[str, ...]:
     return tuple(atom.token for atom in context.atoms)
 
 
+class CachedCausalGrammarV03(CausalGrammarV03):
+    """B+ local acceleration; canonical B3 still validates every transition.
+
+    Reuse parsed current/proposed prefixes until the next accepted atom or bind.
+    Narrow the candidate probes only inside the authored Sketch local-Line
+    production. Other paths retain the full 121-label reference oracle.
+    """
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self._statuses = {}
+        self._status_bindings = self.bindings
+        self.status_parse_count = 0
+        self.candidate_probe_count = 0
+        self.fast_legal_calls = 0
+
+    def _status(self, tokens):
+        if self.bindings is not self._status_bindings:
+            self._statuses.clear()
+            self._status_bindings = self.bindings
+        key = tuple(tokens)
+        if key not in self._statuses:
+            self.status_parse_count += 1
+            self._statuses[key] = super()._status(key)
+        return self._statuses[key]
+
+    def advance(self, token):
+        status = super().advance(token)
+        self._statuses = {tuple(self.tokens): status}
+        return status
+
+    def _line_candidates(self):
+        tokens = self.tokens
+        if not tokens or tokens[0] != "<ss>" or "<sref>" in tokens or "<sx>" not in tokens:
+            return None
+        # <sx> is local Sketch geometry; declaration/world geometry has no
+        # such marker. A validated current prefix rules out malformed suffixes.
+        index = len(tokens) - 1 - tokens[::-1].index("<sx>")
+        tail = tokens[index:]
+        if tail == ["<sx>"]:
+            return ("<arc>", "<circle>", "<earc>", "<ellipse>", "<line>", "<nurbs>", "<polyline>")
+        if len(tail) < 2 or tail[1] != "<line>" or len(tail) > 10:
+            return None
+        if any(tail[i] != "<lv>" for i in range(2, len(tail), 2)):
+            return None
+        if len(tail) in (2, 4, 6, 8):
+            return ("<lv>",)
+        if len(tail) == 10:
+            return ("<es>", "<result_bodies>", "<sl>", "<sp>", "<sref>", "<sx>")
+        return None
+
+    def legal_next(self):
+        status = self._status(tuple(self.tokens))
+        if (status.pending_pointer is not None or status.program_complete or
+                (status.pending_decision is not None and
+                 status.pending_decision.category in {"numeric", "text"})):
+            return ()
+        candidates = self._line_candidates()
+        if candidates is None:
+            candidates = GRAMMAR_INVENTORY
+        else:
+            self.fast_legal_calls += 1
+            # Preserve reference ordering, including argmax tie-breaking.
+            candidates = tuple(atom for atom in GRAMMAR_INVENTORY if atom in candidates)
+        labels = []
+        for atom in candidates:
+            self.candidate_probe_count += 1
+            try:
+                self._status((*self.tokens, atom))
+            except PointerParseError:
+                continue
+            labels.append(atom)
+        return tuple(labels)
+
+
 def _grammar_decision(grammar: CausalGrammarV03) -> dict[str, Any] | None:
     decision = grammar.next_decision()
     if decision is None:
@@ -459,7 +534,8 @@ def _grammar_decision(grammar: CausalGrammarV03) -> dict[str, Any] | None:
 
 
 class CadSession:
-    def __init__(self):
+    def __init__(self, grammar_runtime="reference"):
+        self.grammar_class = CachedCausalGrammarV03 if grammar_runtime == "cached" else CausalGrammarV03
         self.temporary = tempfile.TemporaryDirectory(prefix="pointer-v06-live-")
         self.state = empty_state()
         self.execution_id = "live-pointer-v06"
@@ -527,7 +603,7 @@ class CadSession:
         bindings = CausalBindingsV02(self.execution_id, tuple(self.banks.values()))
         feature_counts = {operation: sum(feature["type"] == operation for feature in self.state.features.values())
                           for operation in REGISTRY}
-        self.grammar = CausalGrammarV03(bindings, action_offset=step,
+        self.grammar = self.grammar_class(bindings, action_offset=step,
                                         profile_count=len(self.state.context.profiles),
                                         reference_count=len(self.state.context.references),
                                         feature_counts=feature_counts)
@@ -539,8 +615,15 @@ class CadSession:
         if self.grammar is None:
             raise WorkerFailure("grammar", "no_action", "begin an action first")
         self.grammar.advance(atom)
-        return {"decision": _grammar_decision(self.grammar), "atoms": len(self.grammar.tokens),
-                "closed": atom == "<es>", "complete": atom == "<em>"}
+        decision = _grammar_decision(self.grammar)
+        runtime = None
+        if isinstance(self.grammar, CachedCausalGrammarV03):
+            runtime = {"status_parse_count": self.grammar.status_parse_count,
+                       "candidate_probe_count": self.grammar.candidate_probe_count,
+                       "fast_legal_calls": self.grammar.fast_legal_calls}
+        return {"decision": decision, "atoms": len(self.grammar.tokens),
+                "closed": atom == "<es>", "complete": atom == "<em>",
+                "grammar_runtime": runtime}
 
     def bind(self, kind: str, index: int, key: Mapping[str, Any]) -> dict[str, Any]:
         if self.grammar is None:
@@ -636,8 +719,8 @@ class CadSession:
                 "result_bodies": list(roots), "summary": self.summary()}
 
 
-def serve() -> None:
-    session = CadSession()
+def serve(grammar_runtime="reference") -> None:
+    session = CadSession(grammar_runtime)
     try:
         labels = list(GRAMMAR_INVENTORY)
         digest = hashlib.sha256(json.dumps(labels, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
@@ -694,11 +777,12 @@ def serve() -> None:
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--b3-source", type=Path, required=True)
+    parser.add_argument("--grammar-runtime", choices=("reference", "cached"), default="reference")
     args = parser.parse_args()
     expected = (args.b3_source / "src" / "cadquery2crs" / "representation" / "parser_v03.py").is_file()
     if not expected or Path(_b3_source or "").resolve() != args.b3_source.resolve():
         raise SystemExit("POINTER_V06_B3_SOURCE and --b3-source must identify canonical B3 source")
-    serve()
+    serve(args.grammar_runtime)
 
 
 if __name__ == "__main__":

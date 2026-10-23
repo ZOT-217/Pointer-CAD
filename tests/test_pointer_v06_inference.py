@@ -117,7 +117,7 @@ def test_image_to_cad_and_continuation_share_scripted_decoder_and_execute_real_c
     streams, pointers = _fixture()
     images = ["mock-image"] * 8
     full = image_to_cad(images, tmp_path / "from-images", predictor=ScriptedPredictor(streams, pointers),
-                        cad_python=CAD_PYTHON, b3_source=B3, max_actions=3)
+                        cad_python=CAD_PYTHON, b3_source=B3, max_actions=3, grammar_runtime="cached")
     assert full.success, full.failure
     assert full.last_committed_state["action_index"] == 2
     assert full.result_bodies == ("body_000001",)
@@ -130,7 +130,7 @@ def test_image_to_cad_and_continuation_share_scripted_decoder_and_execute_real_c
 
     continuation = continue_from_state(images, CRS, tmp_path / "continue", prefix_actions=1,
                                        predictor=ScriptedPredictor({1: streams[1]}, {1: pointers[1]}),
-                                       cad_python=CAD_PYTHON, b3_source=B3, max_actions=2)
+                                       cad_python=CAD_PYTHON, b3_source=B3, max_actions=2, grammar_runtime="cached")
     assert continuation.success, continuation.failure
     assert continuation.last_committed_state["action_index"] == 2
     assert continuation.result_bodies == full.result_bodies
@@ -250,6 +250,103 @@ def _tiny_predictor():
     predictor.native_maps = None
     predictor.banks = {}
     return predictor, model
+
+
+def test_action_local_cache_matches_qwen_mrope_heads_and_pointer_feedback():
+    from transformers import Qwen2_5_VLConfig
+    from transformers.models.qwen2_5_vl.modeling_qwen2_5_vl import Qwen2_5_VLModel
+    from models.crs_pointercad.inference_v06 import InferenceTelemetry
+
+    torch.manual_seed(23)
+    reference, model = _tiny_predictor()
+    config = Qwen2_5_VLConfig(vocab_size=128, hidden_size=32, intermediate_size=64,
+                            num_hidden_layers=2, num_attention_heads=4, num_key_value_heads=2,
+                            rope_scaling={"type": "default", "mrope_section": [2, 1, 1]},
+                            attention_dropout=0.0)
+    model.base_model = Qwen2_5_VLModel(config).eval()
+    model.grammar_head = nn.Linear(32, len(reference.grammar))
+    model.numeric_heads.scalar = nn.Linear(32, 1)
+    model.numeric_heads.records["FRAME3"] = nn.Linear(32, 12)
+    model.feedback_for = lambda *_args: torch.arange(32).float() / 32
+    model.query_heads.score = lambda hidden, _bank, _kind: torch.stack((hidden[0] - 100, hidden[0] + 100))
+    def positions(ids, _mask, _grid):
+        # Nontrivial three-axis visual prefix, followed by ordinary text MRoPE.
+        result = torch.arange(ids.shape[1]).view(1, 1, -1).expand(3, 1, -1).clone()
+        result[:, :, :2] = torch.tensor([[[0, 1]], [[0, 3]], [[0, 2]]])
+        result[:, :, 2:] += 2
+        return result
+
+    def forward(embeddings, mask, pos, **kwargs):
+        if "cache_position" in kwargs:
+            offsets = kwargs["cache_position"]
+            assert offsets.tolist() == list(range(mask.shape[1] - embeddings.shape[1], mask.shape[1]))
+            full_positions = positions(torch.zeros_like(mask), mask, None)
+            assert torch.equal(pos, full_positions[..., offsets])
+        return model.base_model(inputs_embeds=embeddings, attention_mask=mask, position_ids=pos, **kwargs)
+
+    model._vlm_position_ids = positions
+    model._backbone_forward = forward
+    cached, _ = _tiny_predictor()
+    cached.model = model
+    cached.use_cache = True
+    for predictor in (reference, cached):
+        predictor.prefix_embeddings = model.base_model.get_input_embeddings()(torch.tensor([[1, 2]]))
+        predictor.telemetry = InferenceTelemetry(torch.device("cpu"))
+    def compare():
+        actual, expected = cached._hidden(), reference._hidden()
+        torch.testing.assert_close(actual, expected, atol=2e-6, rtol=2e-5)
+        torch.testing.assert_close(model.grammar_head(actual), model.grammar_head(expected), atol=2e-6, rtol=2e-5)
+        torch.testing.assert_close(model.numeric_heads.scalar(actual), model.numeric_heads.scalar(expected),
+                                   atol=2e-6, rtol=2e-5)
+        torch.testing.assert_close(model.numeric_heads.records["FRAME3"](actual),
+                                   model.numeric_heads.records["FRAME3"](expected), atol=2e-6, rtol=2e-5)
+
+    compare()  # Native/visual prefix prefill.
+    for predictor in (reference, cached):
+        predictor._append_atom("<edge_ptr>")  # Three subtokens, all without its feedback.
+    compare()
+    before = cached._hidden().clone()
+    for predictor in (reference, cached):
+        assert predictor.pointer("EDGE", "input_entities.edges[0]")["index"] == 1
+    compare()  # Feedback scheduled, but it must not alter the marker's hidden state.
+    torch.testing.assert_close(cached._hidden(), before)
+    left = model.query_heads.score(cached._hidden(), cached, PointerType.EDGE)
+    right = model.query_heads.score(reference._hidden(), reference, PointerType.EDGE)
+    torch.testing.assert_close(left, right, atol=2e-6, rtol=2e-5)
+    for predictor in (reference, cached):
+        predictor._append_atom("0.125")  # Numeric autoregressive text is retained.
+    compare()
+    for predictor in (reference, cached):
+        predictor._append_ids([60, 61])  # TEXT subtoken context is retained.
+    compare()
+    assert cached.telemetry.qwen_forward_input_tokens == 8
+    assert reference.telemetry.qwen_forward_input_tokens > 8
+    assert cached.telemetry.qwen_hidden_reuse_count > 0
+    cached._reset_cache()  # The next action must prefill Native conditioning again.
+    assert cached._past_key_values is None and cached._cache_length == 0
+    compare()
+    assert cached.telemetry.qwen_forward_input_tokens == 16
+    # A second predicted pointer feedback accumulates only on later tokens.
+    for predictor in (reference, cached):
+        predictor._append_atom("<edge_ptr>")
+        predictor.pointer("EDGE", "input_entities.edges[1]")
+        predictor._append_atom("0.5")
+    compare()
+
+
+def test_sketch_diagnostics_capture_legal_exit_rank_without_extra_forward():
+    predictor, model = _tiny_predictor()
+    predictor.diagnose_sketch = True
+    predictor.action_atoms = ["<ss>", "<sx>", "<line>"]
+    choices = ("<es>", "<sl>", "<sx>")
+    with torch.no_grad():
+        model.grammar_head.bias[predictor.grammar["<sx>"]] = 5
+        model.grammar_head.bias[predictor.grammar["<es>"]] = 3
+    assert predictor.grammar_atom(choices) == "<sx>"
+    diagnostic = predictor.decisions[-1]["sketch_diagnostic"]
+    assert [row["atom"] for row in diagnostic["legal_logits"]] == ["<sx>", "<es>", "<sl>"]
+    assert diagnostic["continue_minus_best_exit_logit"] == 2
+    assert diagnostic["lines_so_far"] == 1
 
 
 def test_typed_pointer_uses_generated_marker_and_feedback_after_its_last_subtoken():
