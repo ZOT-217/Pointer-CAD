@@ -14,6 +14,7 @@ import os
 from pathlib import Path
 import subprocess
 import sys
+import time
 from typing import Any, Mapping, Sequence
 
 import torch
@@ -30,6 +31,12 @@ MARKER_TO_KIND = {
     "<body_ptr>": "BODY", "<face_ptr>": "FACE", "<edge_ptr>": "EDGE",
     "<profile_ptr>": "PROFILE", "<sketch_reference_ptr>": "SKETCH_REFERENCE",
     "<resolved_geometry_ptr>": "RESOLVED_GEOMETRY",
+}
+ACTION_TOKEN_TYPES = {
+    "<ss>": "Sketch", "<se>": "ExtrudeFeature", "<sr>": "RevolveFeature",
+    "<sw>": "SweepFeature", "<sloft>": "LoftFeature", "<sm>": "MirrorFeature",
+    "<sh>": "ShellFeature", "<sf>": "FilletFeature", "<sc>": "ChamferFeature",
+    "<sbool>": "BooleanFeature", "<st>": "TransformFeature", "<ssplit>": "SplitFeature",
 }
 PROTOCOL = "pointer-v06-cad-worker-v1"
 
@@ -48,6 +55,23 @@ class GenerationFailure(Exception):
         return {"stage": self.stage, "code": self.code, "message": self.detail}
 
 
+class GenerationTimeout(BaseException):
+    """A request deadline that bypasses libraries' broad Exception handlers."""
+
+    stage = "timeout"
+
+    def __init__(self, seconds: float):
+        self.seconds = seconds
+        self.failure = {"stage": self.stage, "code": "sample_wall_time",
+                        "message": f"sample exceeded {seconds:g}s wall-time limit"}
+
+    def __str__(self) -> str:
+        return self.failure["message"]
+
+    def as_dict(self) -> dict[str, Any]:
+        return dict(self.failure)
+
+
 @dataclass(frozen=True)
 class GenerationResult:
     success: bool
@@ -58,13 +82,108 @@ class GenerationResult:
     last_committed_state: Mapping[str, Any]
     failure: Mapping[str, Any] | None = None
     actions: tuple[Mapping[str, Any], ...] = ()
+    timings: Mapping[str, Any] = field(default_factory=dict)
+
+
+class _PhaseTimer:
+    def __init__(self, telemetry, name: str, synchronize_cuda: bool):
+        self.telemetry, self.name, self.synchronize_cuda = telemetry, name, synchronize_cuda
+
+    def __enter__(self):
+        if self.synchronize_cuda:
+            self.telemetry.synchronize()
+        self.started = time.perf_counter()
+        return self
+
+    def __exit__(self, *_exc):
+        if self.synchronize_cuda:
+            self.telemetry.synchronize()
+        self.telemetry.add_wall(self.name, time.perf_counter() - self.started)
+
+
+class InferenceTelemetry:
+    """Request-local wall and CUDA-event timings for one free-generation run."""
+
+    def __init__(self, device: torch.device):
+        self.device = device
+        self.wall_seconds: dict[str, float] = {}
+        self.worker_calls: list[dict[str, Any]] = []
+        self.forward_events: list[tuple[Any, Any]] = []
+        self.qwen_forward_count = 0
+        self.qwen_forward_input_tokens = 0
+        self.qwen_forward_host_seconds = 0.0
+        self.vision_forward_count = 0
+        self.native_action_count = 0
+
+    def synchronize(self) -> None:
+        if self.device.type == "cuda":
+            torch.cuda.synchronize(self.device)
+
+    def measure(self, name: str, *, synchronize_cuda: bool = False):
+        return _PhaseTimer(self, name, synchronize_cuda)
+
+    def add_wall(self, name: str, seconds: float) -> None:
+        self.wall_seconds[name] = self.wall_seconds.get(name, 0.0) + seconds
+
+    def record_worker_call(self, operation: str, parent_seconds: float,
+                           worker_seconds: float | None) -> None:
+        self.worker_calls.append({"operation": operation, "parent_seconds": parent_seconds,
+                                  "worker_seconds": worker_seconds})
+
+    def record_qwen_forward(self, tokens: int, started: float,
+                            event_start: Any | None, event_end: Any | None) -> None:
+        self.qwen_forward_count += 1
+        self.qwen_forward_input_tokens += tokens
+        self.qwen_forward_host_seconds += time.perf_counter() - started
+        if event_start is not None and event_end is not None:
+            self.forward_events.append((event_start, event_end))
+
+    def as_dict(self, *, synchronize_cuda: bool = True) -> dict[str, Any]:
+        if synchronize_cuda:
+            self.synchronize()
+        completed_events = [(start, end) for start, end in self.forward_events
+                            if synchronize_cuda or end.query()]
+        qwen_gpu_seconds = sum(start.elapsed_time(end) for start, end in completed_events) / 1000.0
+        worker_parent: dict[str, float] = {}
+        worker_internal: dict[str, float] = {}
+        for call in self.worker_calls:
+            operation = call["operation"]
+            worker_parent[operation] = worker_parent.get(operation, 0.0) + call["parent_seconds"]
+            if call["worker_seconds"] is not None:
+                worker_internal[operation] = worker_internal.get(operation, 0.0) + call["worker_seconds"]
+        grammar_ops = ("begin_action", "advance", "bind")
+        return {
+            "phase_wall_seconds": dict(sorted(self.wall_seconds.items())),
+            "worker_parent_seconds_by_operation": dict(sorted(worker_parent.items())),
+            "worker_internal_seconds_by_operation": dict(sorted(worker_internal.items())),
+            "cad_worker_startup_seconds": self.wall_seconds.get("cad_worker_startup_seconds", 0.0),
+            "cad_worker_init_prefix_parent_seconds": worker_parent.get("init", 0.0),
+            "cad_worker_init_prefix_internal_seconds": worker_internal.get("init", 0.0),
+            "grammar_binding_worker_parent_seconds": sum(worker_parent.get(op, 0.0) for op in grammar_ops),
+            "grammar_binding_worker_internal_seconds": sum(worker_internal.get(op, 0.0) for op in grammar_ops),
+            "occ_commit_state_update_parent_seconds": worker_parent.get("commit", 0.0),
+            "occ_commit_state_update_internal_seconds": worker_internal.get("commit", 0.0),
+            "crs_step_export_parent_seconds": worker_parent.get("export", 0.0),
+            "crs_step_export_internal_seconds": worker_internal.get("export", 0.0),
+            "qwen_forward_count": self.qwen_forward_count,
+            "qwen_forward_input_tokens": self.qwen_forward_input_tokens,
+            "qwen_forward_host_seconds": self.qwen_forward_host_seconds,
+            "qwen_forward_gpu_seconds": qwen_gpu_seconds if self.device.type == "cuda" else None,
+            "qwen_forward_gpu_timing_complete": len(completed_events) == len(self.forward_events),
+            "qwen_forward_input_positions_per_gpu_second": (
+                self.qwen_forward_input_tokens / qwen_gpu_seconds if qwen_gpu_seconds > 0 else None),
+            "vision_forward_count": self.vision_forward_count,
+            "native_action_count": self.native_action_count,
+        }
 
 
 class CadWorkerClient:
     """One persistent local Python 3.11 worker, reused across every action."""
 
     def __init__(self, *, cad_python: str | Path, b3_source: str | Path,
-                 script: str | Path | None = None):
+                 script: str | Path | None = None, telemetry: InferenceTelemetry | None = None):
+        started = time.perf_counter()
+        self.telemetry = telemetry
         self.b3_source = Path(b3_source).resolve()
         self.script = Path(script or Path(__file__).resolve().parents[2] /
                            "scripts/pointer_v06_cad_worker.py").resolve()
@@ -77,15 +196,21 @@ class CadWorkerClient:
             text=True, bufsize=1, env=environment,
         )
         self.last_summary: dict[str, Any] = {}
-        hello = self._read()
-        if (hello.get("ok") is not True or hello.get("protocol") != PROTOCOL or
-                hello.get("representation") != "pointer/0.3" or
-                len(hello.get("grammar_labels", ())) != 121 or
-                canonical_digest(hello["grammar_labels"]) != V06_GRAMMAR_SHA256 or
-                hello.get("grammar_sha256") != V06_GRAMMAR_SHA256):
+        try:
+            hello = self._read()
+            if (hello.get("ok") is not True or hello.get("protocol") != PROTOCOL or
+                    hello.get("representation") != "pointer/0.3" or
+                    len(hello.get("grammar_labels", ())) != 121 or
+                    canonical_digest(hello["grammar_labels"]) != V06_GRAMMAR_SHA256 or
+                    hello.get("grammar_sha256") != V06_GRAMMAR_SHA256):
+                raise GenerationFailure("cad_worker", "grammar_contract", "worker does not expose canonical pointer/0.3")
+        except BaseException:
+            # __enter__ has not run yet, so it cannot clean up an interrupted startup.
             self.close()
-            raise GenerationFailure("cad_worker", "grammar_contract", "worker does not expose canonical pointer/0.3")
+            raise
         self.grammar_labels = tuple(hello["grammar_labels"])
+        if self.telemetry is not None:
+            self.telemetry.add_wall("cad_worker_startup_seconds", time.perf_counter() - started)
 
     def _read(self) -> dict[str, Any]:
         assert self.process.stdout is not None
@@ -99,14 +224,23 @@ class CadWorkerClient:
             raise GenerationFailure("cad_worker", "protocol_json", line[:300]) from exc
 
     def request(self, operation: str, **payload: Any) -> dict[str, Any]:
-        if self.process.poll() is not None or self.process.stdin is None:
-            raise GenerationFailure("cad_worker", "worker_exited", "CAD worker is no longer running")
+        started = time.perf_counter()
+        response = {}
         try:
-            self.process.stdin.write(json.dumps({"op": operation, **payload}, allow_nan=False) + "\n")
-            self.process.stdin.flush()
-        except OSError as exc:
-            raise GenerationFailure("cad_worker", "worker_exited", str(exc)) from exc
-        response = self._read()
+            if self.process.poll() is not None or self.process.stdin is None:
+                raise GenerationFailure("cad_worker", "worker_exited", "CAD worker is no longer running")
+            try:
+                self.process.stdin.write(json.dumps({"op": operation, **payload}, allow_nan=False) + "\n")
+                self.process.stdin.flush()
+            except OSError as exc:
+                raise GenerationFailure("cad_worker", "worker_exited", str(exc)) from exc
+            response = self._read()
+        finally:
+            worker_seconds = response.get("worker_internal_seconds")
+            if self.telemetry is not None:
+                self.telemetry.record_worker_call(
+                    operation, time.perf_counter() - started,
+                    float(worker_seconds) if isinstance(worker_seconds, (int, float)) else None)
         if not response.get("ok"):
             self.last_summary = dict(response.get("summary", self.last_summary))
             failure = response.get("error", {})
@@ -115,6 +249,7 @@ class CadWorkerClient:
                                     failure.get("message", "unknown CAD worker failure"),
                                     self.last_summary)
         result = response.get("result", {})
+        result.pop("worker_internal_seconds", None)
         if "summary" in result:
             self.last_summary = dict(result["summary"])
         return result
@@ -122,9 +257,11 @@ class CadWorkerClient:
     def close(self) -> None:
         if self.process.poll() is None:
             try:
-                self.request("close")
+                if self.process.stdin is not None:
+                    self.process.stdin.write(json.dumps({"op": "close"}) + "\n")
+                    self.process.stdin.flush()
                 self.process.wait(timeout=5)
-            except (OSError, GenerationFailure, subprocess.TimeoutExpired):
+            except (OSError, subprocess.TimeoutExpired):
                 self.process.terminate()
                 try:
                     self.process.wait(timeout=5)
@@ -177,7 +314,8 @@ class ModelPredictorV06:
     """Uncached Qwen decoding with request-local visual and action-local CAD state."""
 
     def __init__(self, model, processor, grammar_labels: Sequence[str], *,
-                 max_qwen_tokens: int = 8192, max_text_subtokens: int = 96):
+                 max_qwen_tokens: int = 8192, max_text_subtokens: int = 96,
+                 telemetry: InferenceTelemetry | None = None):
         self.model = model.eval()
         self.grammar = {atom: index for index, atom in enumerate(grammar_labels)}
         if len(self.grammar) != 121 or canonical_digest(list(grammar_labels)) != V06_GRAMMAR_SHA256:
@@ -190,6 +328,11 @@ class ModelPredictorV06:
         self.device = next(model.parameters()).device
         self.max_qwen_tokens = max_qwen_tokens
         self.max_text_subtokens = max_text_subtokens
+        self.telemetry = telemetry
+        self.decisions: list[dict[str, Any]] = []
+        self.generated_subtokens = 0
+        self.text_generated_subtokens = 0
+        self.numeric_source = None
         self.visual_forward_count = 0
         self.prefix_ids: list[int] = []
         self.prefix_embeddings = None
@@ -202,6 +345,7 @@ class ModelPredictorV06:
 
     @torch.no_grad()
     def prepare(self, images: Sequence[str | Path]) -> None:
+        started = time.perf_counter()
         if len(images) != 8:
             raise GenerationFailure("conditioning", "image_count", "exactly eight ordered target images are required")
         record = {"conditioning": {"text": LEGACY_ADAPTER_INSTRUCTION,
@@ -213,40 +357,54 @@ class ModelPredictorV06:
             raise GenerationFailure("conditioning", "images", str(exc)) from exc
         if len(values) >= self.max_qwen_tokens:
             raise GenerationFailure("conditioning", "max_qwen_tokens", "eight-view prefix reached the Qwen token bound")
+        if self.telemetry is not None:
+            self.telemetry.add_wall("image_preprocess_seconds", time.perf_counter() - started)
         self.prefix_ids = values
         self.image_grid = grid.to(self.device)
         self.visual_positions = visual
         self.context_position = context
         before = self.model.vision_forward_count
-        self.visual_features = self.model.encode_visual(pixels, self.image_grid)
+        context = (self.telemetry.measure("vision_encode_seconds", synchronize_cuda=True)
+                   if self.telemetry is not None else nullcontext())
+        with context:
+            self.visual_features = self.model.encode_visual(pixels, self.image_grid)
         self.visual_forward_count = self.model.vision_forward_count - before
         if self.visual_forward_count != 1:
             raise GenerationFailure("conditioning", "visual_reuse", "eight views must be encoded once per request")
 
     @torch.no_grad()
     def start_action(self, snapshot_path: str, _summary: Mapping[str, Any]) -> None:
+        started = time.perf_counter()
         if not self.prefix_ids:
             raise GenerationFailure("conditioning", "missing_images", "prepare eight target images first")
         self.state, self.brep = load_prepared_state(snapshot_path)
+        if self.telemetry is not None:
+            self.telemetry.add_wall("live_snapshot_load_seconds", time.perf_counter() - started)
         # A freshly exported live snapshot is ordered by the CAD worker's
         # CandidateKeys. Reuse the exact-bank path without any teacher target.
         self.state.certified_snapshot = self.state.active_brep_state
         autocast = (torch.autocast(device_type="cuda", dtype=torch.bfloat16)
                     if self.device.type == "cuda" and self.model.native_bf16_autocast else nullcontext())
-        with uvnet_bn_batch_stats(self.model, True), autocast:
+        timing = (self.telemetry.measure("native_uvnet_encode_seconds", synchronize_cuda=True)
+                  if self.telemetry is not None else nullcontext())
+        with timing, uvnet_bn_batch_stats(self.model, True), autocast:
             self.native_maps = self.model._native_maps((self.state,), [self.brep])[0]
         ids = torch.tensor(self.prefix_ids, dtype=torch.long, device=self.device).unsqueeze(0)
         mask = torch.ones_like(ids)
-        self.prefix_embeddings, _ = self.model._prepare_embeddings(
-            ids, self.state, attention_mask=mask, breps=[self.brep], native_maps=self.native_maps,
-            image_grid_thw=self.image_grid, visual_token_positions=self.visual_positions,
-            context_position=self.context_position, visual_features=self.visual_features)
+        timing = (self.telemetry.measure("state_embeddings_prepare_seconds", synchronize_cuda=True)
+                  if self.telemetry is not None else nullcontext())
+        with timing:
+            self.prefix_embeddings, _ = self.model._prepare_embeddings(
+                ids, self.state, attention_mask=mask, breps=[self.brep], native_maps=self.native_maps,
+                image_grid_thw=self.image_grid, visual_token_positions=self.visual_positions,
+                context_position=self.context_position, visual_features=self.visual_features)
         self.action_ids = []
         self.action_embeddings = []
         self.feedback_events = []
         self.record_values = []
         self.record_type = None
         self.action_atoms = []
+        self.decisions = []
         self.banks: dict[str, Any] = {}
 
     def _all_ids(self) -> list[int]:
@@ -258,6 +416,7 @@ class ModelPredictorV06:
             raise GenerationFailure("decoder", "max_qwen_tokens", "Qwen context reached its external token bound")
         ids = torch.tensor(list(values), dtype=torch.long, device=self.device).unsqueeze(0)
         self.action_ids.extend(int(item) for item in values)
+        self.generated_subtokens += len(values)
         self.action_embeddings.append(self.model.base_model.get_input_embeddings()(ids))
 
     def _append_atom(self, atom: str) -> None:
@@ -275,7 +434,17 @@ class ModelPredictorV06:
                 if boundary < embeddings.shape[1]:
                     embeddings[:, boundary:, :] += vector.to(embeddings.dtype)
         positions = self.model._vlm_position_ids(ids, mask, self.image_grid)
+        event_start = event_end = None
+        if self.telemetry is not None and self.device.type == "cuda":
+            event_start = torch.cuda.Event(enable_timing=True)
+            event_end = torch.cuda.Event(enable_timing=True)
+            event_start.record()
+        started = time.perf_counter()
         result = self.model._backbone_forward(embeddings, mask, positions).last_hidden_state
+        if event_end is not None:
+            event_end.record()
+        if self.telemetry is not None:
+            self.telemetry.record_qwen_forward(len(self._all_ids()), started, event_start, event_end)
         return result[0, -1]
 
     @staticmethod
@@ -312,6 +481,7 @@ class ModelPredictorV06:
             chosen = choices[int(selected.argmax())]
         prior = tuple(self.action_atoms)
         self._append_atom(chosen)
+        self.decisions.append({"category": "grammar", "choices": list(choices), "prediction": chosen})
         record_type = None if self.record_values else self._record_for(chosen, choices, prior)
         if record_type is not None:
             hidden = self._hidden().to(self.model.numeric_heads.records[record_type].weight.dtype)
@@ -322,17 +492,20 @@ class ModelPredictorV06:
                 values = _project_frame3(values)
             self.record_values = values
             self.record_type = record_type
+            self.decisions.append({"category": "record", "record_type": record_type, "values": values[:]})
         return chosen
 
     def deterministic_atom(self, atom: str) -> None:
         self._append_atom(atom)
+        self.decisions.append({"category": "deterministic_id", "prediction": atom})
 
     def forced_atoms(self, atoms: Sequence[str]) -> None:
         for atom in atoms:
             self._append_atom(atom)
+            self.decisions.append({"category": "candidate_binding_geometry", "prediction": atom})
 
     @torch.no_grad()
-    def pointer(self, kind: str, _role: str) -> dict[str, Any]:
+    def pointer(self, kind: str, role: str) -> dict[str, Any]:
         pointer_type = PointerType("PTR_" + kind)
         bank = self.banks.get(kind)
         if bank is None:
@@ -346,6 +519,8 @@ class ModelPredictorV06:
             raise GenerationFailure("model", "nonfinite_pointer", kind)
         index = int(scores.argmax().item())
         key = _external_key_dict(bank.index_to_external(index), kind)
+        self.decisions.append({"category": "typed_pointer", "kind": kind, "role": role,
+                               "candidate_index": index, "candidate_count": len(bank), "key": key})
         if self.model.feedback is not None:
             boundary = len(self._all_ids())  # after the marker's final Qwen subtoken
             self.feedback_events.append((boundary, self.model.feedback_for(pointer_type, bank, index)))
@@ -353,6 +528,7 @@ class ModelPredictorV06:
 
     @torch.no_grad()
     def numeric_atom(self, kind: str) -> str:
+        record_type = self.record_type
         if self.record_values:
             value = self.record_values.pop(0)
             if not self.record_values:
@@ -368,6 +544,9 @@ class ModelPredictorV06:
         else:
             atom = format(value, ".17g")
         self._append_atom(atom)
+        self.numeric_source = record_type or "scalar"
+        self.decisions.append({"category": "numeric", "numeric_kind": kind,
+                               "record_type": self.numeric_source, "value": atom})
         return atom
 
     @torch.no_grad()
@@ -379,6 +558,7 @@ class ModelPredictorV06:
                 raise GenerationFailure("model", "nonfinite_text", "TEXT logits are not finite")
             token = int(logits.argmax().item())
             text_ids.append(token)
+            self.text_generated_subtokens += 1
             self._append_ids((token,))
             raw = self.tokenizer.decode(text_ids, skip_special_tokens=False,
                                         clean_up_tokenization_spaces=False)
@@ -388,6 +568,8 @@ class ModelPredictorV06:
                 continue
             if isinstance(value, str) and value:
                 self.action_atoms.append(raw)
+                self.decisions.append({"category": "text", "prediction": value,
+                                       "qwen_subtokens": len(text_ids)})
                 return raw
         raise GenerationFailure("model", "text_termination", "TEXT did not form a JSON string within its bound")
 
@@ -396,11 +578,12 @@ class CausalDecoderV06:
     """One action loop shared by both public inference entrypoints."""
 
     def __init__(self, worker: CadWorkerClient, predictor, *, max_actions: int = 64,
-                 max_atoms_per_action: int = 4096):
+                 max_atoms_per_action: int = 4096, telemetry: InferenceTelemetry | None = None):
         self.worker = worker
         self.predictor = predictor
         self.max_actions = max_actions
         self.max_atoms_per_action = max_atoms_per_action
+        self.telemetry = telemetry
 
     def run(self, images: Sequence[str | Path], output_dir: str | Path, *,
             prefix_crs: str | Path | None = None, prefix_actions: int | None = None) -> GenerationResult:
@@ -411,21 +594,76 @@ class CausalDecoderV06:
         actions: list[dict[str, Any]] = []
         failure = None
         exported = None
+        initialized = None
+        prefix_action_count = 0
+        action = None
+        action_started = None
+        trace_path = destination / "generation-trace.json"
+
+        def finish_action_timing(*, synchronize_cuda: bool = True):
+            if action is None or action_started is None or self.telemetry is None:
+                return
+            if synchronize_cuda:
+                self.telemetry.synchronize()
+            action["timings"] = {
+                "action_wall_seconds": time.perf_counter() - action_started,
+                "gpu_completion_synchronized": synchronize_cuda,
+                "phase_wall_seconds": {key: value - phase_before.get(key, 0.0)
+                                       for key, value in self.telemetry.wall_seconds.items()},
+                "qwen_forward_count": self.telemetry.qwen_forward_count - qwen_before}
+
+        def write_trace(*, partial: bool = False, timings=None):
+            termination = ("in_progress" if failure is None and partial else
+                           "predicted_em" if failure is None else
+                           "timeout" if failure.get("stage") == "timeout" else
+                           "external_length_limit" if failure.get("code") in {
+                               "max_actions", "max_atoms_per_action", "max_qwen_tokens", "text_termination"} else
+                           "execution_failure" if failure.get("stage") in {
+                               "execution", "semantic_validation", "selection_resolution"} else
+                           "worker_failure" if failure.get("stage") in {"cad_worker", "cad_worker_init"} else
+                           "prediction_or_grammar_failure")
+            trace = {"representation": "pointer/0.3", "supervision": "0.6-causal-generative",
+                     "mode": "continue_from_state" if prefix_crs else "image_to_cad",
+                     "images": [str(Path(image).resolve()) for image in images],
+                     "prefix_crs": str(Path(prefix_crs).resolve()) if prefix_crs else None,
+                     "prefix_actions": prefix_actions, "prefix_action_count": prefix_action_count,
+                     "actions": actions, "last_committed_state": self.worker.last_summary,
+                     "failure": failure, "termination_reason": termination,
+                     "export": exported, "in_progress": partial,
+                     "timings": timings or {}}
+            temporary = trace_path.with_suffix(".json.tmp")
+            temporary.write_text(json.dumps(trace, indent=2, sort_keys=True, allow_nan=False) + "\n",
+                                 encoding="utf-8")
+            temporary.replace(trace_path)
+
         try:
             initialized = self.worker.request("init", prefix_crs=str(Path(prefix_crs).resolve()) if prefix_crs else None,
                                               prefix_actions=prefix_actions)
+            prefix_action_count = initialized["summary"]["action_index"]
+            write_trace(partial=True)
             self.predictor.prepare(images)
+            if self.telemetry is not None:
+                self.telemetry.vision_forward_count = getattr(self.predictor, "visual_forward_count", 0)
             for _ in range(self.max_actions):
+                action = None
+                action_started = time.perf_counter()
+                phase_before = dict(self.telemetry.wall_seconds) if self.telemetry is not None else {}
+                qwen_before = self.telemetry.qwen_forward_count if self.telemetry is not None else 0
                 opened = self.worker.request("begin_action")
-                self.predictor.start_action(opened["snapshot"], opened["summary"])
-                response = opened
-                action = {"index": opened["summary"]["action_index"], "atoms": [], "pointers": []}
+                action = {"index": opened["summary"]["action_index"], "atoms": [], "pointers": [],
+                          "committed": False, "commit_attempted": False, "decisions": []}
                 actions.append(action)
+                self.predictor.start_action(opened["snapshot"], opened["summary"])
+                if self.telemetry is not None:
+                    self.telemetry.native_action_count += 1
+                response = opened
+                write_trace(partial=True)
                 for _atom_count in range(self.max_atoms_per_action):
                     decision = response.get("decision")
                     if decision is None:
                         raise GenerationFailure("grammar", "missing_decision", "action ended without <es> or <em>")
                     category = decision["category"]
+                    decision_started = time.perf_counter()
                     if category == "grammar":
                         choices = tuple(atom for atom in decision["choices"]
                                         if atom not in MARKER_TO_KIND or
@@ -446,72 +684,106 @@ class CausalDecoderV06:
                         atom = self.predictor.text_atom()
                     else:
                         raise GenerationFailure("grammar", "decision_type", f"unexpected {category}")
-                    response = self.worker.request("advance", atom=atom)
+                    if self.telemetry is not None:
+                        self.telemetry.add_wall("prediction_host_seconds", time.perf_counter() - decision_started)
+                    action["decisions"].append({"category": category, "atom": atom,
+                                                "numeric_kind": decision.get("numeric_kind"),
+                                                "record_type": getattr(self.predictor, "numeric_source", None)
+                                                if category == "numeric" else None})
                     action["atoms"].append(atom)
+                    if len(action["atoms"]) == 1:
+                        action["predicted_feature_token"] = atom
+                        action["predicted_feature_type"] = ACTION_TOKEN_TYPES.get(atom)
+                    response = self.worker.request("advance", atom=atom)
                     pending = response.get("decision")
                     if pending is not None and pending["category"] == "pointer":
+                        decision_started = time.perf_counter()
                         selection = self.predictor.pointer(pending["kind"], pending["role"])
+                        if self.telemetry is not None:
+                            self.telemetry.add_wall("prediction_host_seconds", time.perf_counter() - decision_started)
+                        pointer_trace = {"position": pending["position"], "kind": pending["kind"],
+                                         "role": pending["role"], "index": selection["index"],
+                                         "key": selection["key"], "bound": False}
+                        action["pointers"].append(pointer_trace)
                         bound = self.worker.request("bind", kind=pending["kind"],
                                                     index=selection["index"], key=selection["key"])
                         forced = bound["forced_atoms"]
                         self.predictor.forced_atoms(forced)
                         action["atoms"].extend(forced)
-                        action["pointers"].append({"position": pending["position"],
-                                                   "kind": pending["kind"], "role": pending["role"],
-                                                   "index": selection["index"], "key": bound["external_key"]})
+                        pointer_trace.update(key=bound["external_key"], bound=True)
                         response = bound
+                    if _atom_count % 16 == 0:
+                        action["predictor_trace"] = getattr(self.predictor, "decisions", [])
+                        write_trace(partial=True)
                     if atom == "<es>" and "<result_bodies>" not in action["atoms"]:
+                        action["commit_attempted"] = True
                         committed = self.worker.request("commit", final=False)
+                        action["committed"] = True
+                        action["feature_type"] = committed["feature"]["type"]
                         action["feature_id"] = committed["feature_id"]
                         action["body_outputs"] = committed["feature"].get("body_outputs", [])
                         break
                     if atom == "<em>":
+                        action["commit_attempted"] = True
                         committed = self.worker.request("commit", final=True)
+                        action["committed"] = True
+                        action["feature_type"] = committed["feature"]["type"]
                         action["feature_id"] = committed["feature_id"]
                         action["body_outputs"] = committed["feature"].get("body_outputs", [])
                         exported = self.worker.request("export", output_dir=str(destination), partial=False)
                         break
                 else:
                     raise GenerationFailure("decoder", "max_atoms_per_action", "action reached its external atom bound")
+                finish_action_timing()
+                action["predictor_trace"] = getattr(self.predictor, "decisions", [])
+                write_trace(partial=True)
                 if exported is not None:
                     break
             else:
                 raise GenerationFailure("decoder", "max_actions", "program did not predict <em> within its action bound")
-        except GenerationFailure as exc:
+        except (GenerationFailure, GenerationTimeout) as exc:
             failure = exc.as_dict()
-            try:
-                exported = self.worker.request("export", output_dir=str(destination), partial=True)
-            except GenerationFailure:
-                exported = None
-        trace_path = destination / "generation-trace.json"
-        trace = {"representation": "pointer/0.3", "supervision": "0.6-causal-generative",
-                 "mode": "continue_from_state" if prefix_crs else "image_to_cad",
-                 "images": [str(Path(image).resolve()) for image in images],
-                 "prefix_crs": str(Path(prefix_crs).resolve()) if prefix_crs else None,
-                 "prefix_actions": prefix_actions, "actions": actions,
-                 "last_committed_state": self.worker.last_summary,
-                 "failure": failure, "export": exported}
-        trace_path.write_text(json.dumps(trace, indent=2, sort_keys=True, allow_nan=False) + "\n",
-                              encoding="utf-8")
+            if action is not None:
+                action["failure"] = failure
+                action["predictor_trace"] = getattr(self.predictor, "decisions", [])
+                finish_action_timing(synchronize_cuda=not isinstance(exc, GenerationTimeout))
+            write_trace(partial=True)
+            # A timed-out worker may still be inside OCC; do not issue another
+            # blocking RPC after its request deadline has expired.
+            if exc.stage != "timeout":
+                try:
+                    exported = self.worker.request("export", output_dir=str(destination), partial=True)
+                except GenerationFailure:
+                    exported = None
+        timed_out = bool(failure and failure.get("stage") == "timeout")
+        timings = (self.telemetry.as_dict(synchronize_cuda=not timed_out)
+                   if self.telemetry is not None else {})
+        timings["generated_qwen_subtokens"] = getattr(self.predictor, "generated_subtokens", None)
+        timings["text_generated_qwen_subtokens"] = getattr(self.predictor, "text_generated_subtokens", None)
+        write_trace(timings=timings)
         return GenerationResult(failure is None, exported.get("crs") if exported else None,
                                 exported.get("step") if exported else None, str(trace_path),
                                 tuple(exported.get("result_bodies", ())) if exported else (),
-                                self.worker.last_summary, failure, tuple(actions))
+                                self.worker.last_summary, failure, tuple(actions), timings)
 
 
 def image_to_cad(images: Sequence[str | Path], output_dir: str | Path, *, predictor,
                  cad_python: str | Path, b3_source: str | Path,
-                 max_actions: int = 64, max_atoms_per_action: int = 4096) -> GenerationResult:
-    with CadWorkerClient(cad_python=cad_python, b3_source=b3_source) as worker:
+                 max_actions: int = 64, max_atoms_per_action: int = 4096,
+                 telemetry: InferenceTelemetry | None = None) -> GenerationResult:
+    with CadWorkerClient(cad_python=cad_python, b3_source=b3_source, telemetry=telemetry) as worker:
         return CausalDecoderV06(worker, predictor, max_actions=max_actions,
-                                max_atoms_per_action=max_atoms_per_action).run(images, output_dir)
+                                max_atoms_per_action=max_atoms_per_action,
+                                telemetry=telemetry).run(images, output_dir)
 
 
 def continue_from_state(images: Sequence[str | Path], prefix_crs: str | Path,
                         output_dir: str | Path, *, predictor, cad_python: str | Path,
                         b3_source: str | Path, prefix_actions: int | None = None,
-                        max_actions: int = 64, max_atoms_per_action: int = 4096) -> GenerationResult:
-    with CadWorkerClient(cad_python=cad_python, b3_source=b3_source) as worker:
+                        max_actions: int = 64, max_atoms_per_action: int = 4096,
+                        telemetry: InferenceTelemetry | None = None) -> GenerationResult:
+    with CadWorkerClient(cad_python=cad_python, b3_source=b3_source, telemetry=telemetry) as worker:
         return CausalDecoderV06(worker, predictor, max_actions=max_actions,
-                                max_atoms_per_action=max_atoms_per_action).run(
+                                max_atoms_per_action=max_atoms_per_action,
+                                telemetry=telemetry).run(
                                     images, output_dir, prefix_crs=prefix_crs, prefix_actions=prefix_actions)

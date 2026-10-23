@@ -7,6 +7,9 @@ from dataclasses import asdict
 import json
 from pathlib import Path
 import sys
+import time
+
+PROCESS_STARTED = time.perf_counter()
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
@@ -14,7 +17,7 @@ import torch
 from transformers import AutoProcessor
 
 from models.crs_pointercad.inference_v06 import (
-    GenerationFailure, ModelPredictorV06, continue_from_state, image_to_cad,
+    GenerationFailure, InferenceTelemetry, ModelPredictorV06, continue_from_state, image_to_cad,
 )
 from models.crs_pointercad.native_v05 import V06_GRAMMAR_SHA256, canonical_digest
 from scripts.pointer_v05_scaleup_common import MODEL
@@ -70,6 +73,7 @@ def main() -> None:
         sub.add_argument("--max-actions", type=int, default=64)
         sub.add_argument("--max-atoms-per-action", type=int, default=4096)
         sub.add_argument("--max-qwen-tokens", type=int, default=8192)
+        sub.add_argument("--timing", action="store_true", help="measure synchronized phase boundaries and Qwen CUDA events")
         if name == "continue_from_state":
             sub.add_argument("--prefix-crs", type=Path, required=True)
             sub.add_argument("--prefix-actions", type=int)
@@ -77,18 +81,39 @@ def main() -> None:
     device = torch.device(args.device)
     if device.type == "cuda":
         torch.cuda.set_device(device)
+    telemetry = InferenceTelemetry(device) if args.timing else None
+    if telemetry is not None:
+        telemetry.synchronize()
+        torch.cuda.reset_peak_memory_stats(device) if device.type == "cuda" else None
+    load_started = time.perf_counter()
     model, labels, step = load_model(args.checkpoint, device)
     processor = AutoProcessor.from_pretrained(MODEL, local_files_only=True, use_fast=False)
-    predictor = ModelPredictorV06(model, processor, labels, max_qwen_tokens=args.max_qwen_tokens)
+    if telemetry is not None:
+        telemetry.synchronize()
+    load_seconds = time.perf_counter() - load_started
+    predictor = ModelPredictorV06(model, processor, labels, max_qwen_tokens=args.max_qwen_tokens,
+                                 telemetry=telemetry)
     arguments = dict(predictor=predictor, cad_python=args.cad_python,
                      b3_source=args.b3_source, max_actions=args.max_actions,
-                     max_atoms_per_action=args.max_atoms_per_action)
+                     max_atoms_per_action=args.max_atoms_per_action, telemetry=telemetry)
+    warm_started = time.perf_counter()
     if args.mode == "image_to_cad":
         result = image_to_cad(args.images, args.output_dir, **arguments)
     else:
         result = continue_from_state(args.images, args.prefix_crs, args.output_dir,
                                      prefix_actions=args.prefix_actions, **arguments)
     report = {**asdict(result), "checkpoint": str(args.checkpoint.resolve()), "global_step": step}
+    if telemetry is not None:
+        telemetry.synchronize()
+        report["runtime"] = {"checkpoint_model_processor_load_seconds": load_seconds,
+                             "warm_generation_seconds": time.perf_counter() - warm_started,
+                             "cold_end_to_end_seconds": time.perf_counter() - PROCESS_STARTED,
+                             "gpu_peak_allocated_bytes": torch.cuda.max_memory_allocated(device)
+                             if device.type == "cuda" else None,
+                             "gpu_peak_reserved_bytes": torch.cuda.max_memory_reserved(device)
+                             if device.type == "cuda" else None}
+        (args.output_dir / "inference-result.json").write_text(
+            json.dumps(report, indent=2, sort_keys=True, allow_nan=False) + "\n")
     print(json.dumps(report, sort_keys=True, allow_nan=False), flush=True)
     if not result.success:
         raise SystemExit(2)

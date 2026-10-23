@@ -17,6 +17,7 @@ from pathlib import Path
 import re
 import sys
 import tempfile
+import time
 from types import SimpleNamespace
 from typing import Any, Mapping
 
@@ -643,6 +644,7 @@ def serve() -> None:
         print(json.dumps({"ok": True, "protocol": PROTOCOL, "representation": "pointer/0.3",
                           "grammar_labels": labels, "grammar_sha256": digest}), flush=True)
         for line in sys.stdin:
+            started = time.perf_counter()
             try:
                 request = json.loads(line)
                 operation = request["op"]
@@ -665,7 +667,9 @@ def serve() -> None:
                     break
                 else:
                     raise WorkerFailure("protocol", "operation", str(operation))
-                print(json.dumps({"ok": True, "result": result}, allow_nan=False), flush=True)
+                print(json.dumps({"ok": True, "result": result,
+                                  "worker_internal_seconds": time.perf_counter() - started},
+                                 allow_nan=False), flush=True)
             except Exception as exc:
                 if isinstance(exc, WorkerFailure):
                     stage, code = exc.stage, exc.code
@@ -680,7 +684,9 @@ def serve() -> None:
                 else:
                     stage, code = "cad_worker", type(exc).__name__
                 print(json.dumps({"ok": False, "error": {"stage": stage, "code": code,
-                              "message": str(exc)}, "summary": session.summary()}, allow_nan=False), flush=True)
+                              "message": str(exc)}, "summary": session.summary(),
+                              "worker_internal_seconds": time.perf_counter() - started},
+                             allow_nan=False), flush=True)
     finally:
         session.close()
 
