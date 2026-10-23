@@ -53,14 +53,21 @@ def configure_decoder_numerics(model, mode):
     FP32 plus the installed Qwen eager attention isolates low precision/kernel
     effects without replacing the decoder, MRoPE or cache implementation.
     """
-    if mode == "fp32-eager":
+    if mode in {"fp32-eager", "bf16-eager"}:
         from transformers.models.qwen2_5_vl.modeling_qwen2_5_vl import Qwen2_5_VLAttention
-        torch.backends.cuda.matmul.allow_tf32 = False
         decoder = model.base_model.model
-        decoder.float()
+        if mode == "fp32-eager":
+            torch.backends.cuda.matmul.allow_tf32 = False
+            decoder.float()
+        elif next(decoder.parameters()).dtype != torch.bfloat16:
+            raise ValueError("bf16-eager requires the checkpoint BF16 decoder")
         decoder.config._attn_implementation = decoder._attn_implementation = "eager"
         for layer in decoder.layers:
             layer.self_attn.forward = MethodType(Qwen2_5_VLAttention.forward, layer.self_attn)
+    elif mode == "bf16-flash_attention_2":
+        decoder = model.base_model.model
+        if next(decoder.parameters()).dtype != torch.bfloat16 or decoder.config._attn_implementation != "flash_attention_2":
+            raise ValueError("bf16-flash_attention_2 requires the checkpoint BF16 FlashAttention decoder")
     elif mode != "checkpoint":
         raise ValueError(mode)
 
@@ -93,6 +100,7 @@ class CacheInputAudit:
                 valid_offsets = valid_offsets and previous["embeddings"].shape[1] == start
             current = {"embeddings": full_embeddings, "positions": full_positions,
                        "mask": mask, "offsets_valid": bool(valid_offsets),
+                       "cache_start": start, "new_positions": embeddings.shape[1],
                        "last_hidden": output.last_hidden_state[0, -1].detach()}
             self.extensions[name] = None
             if not predictor.use_cache and previous is not None:
@@ -125,6 +133,12 @@ class CacheInputAudit:
                 "attention_masks_equal": torch.equal(left["mask"], right["mask"]),
                 "cache_offsets_valid": right["offsets_valid"]}
 
+    def cache_boundary(self):
+        current = self.inputs["cached"]
+        return {"cache_start": current["cache_start"],
+                "new_positions": current["new_positions"],
+                "total_positions": current["embeddings"].shape[1]}
+
 
 @torch.no_grad()
 def check(model, processor, labels, args, device):
@@ -152,6 +166,7 @@ def check(model, processor, labels, args, device):
                        "feedback_has_reached_input": bool(cached.feedback_events and
                                                           cached.feedback_events[-1][0] < len(cached._all_ids())),
                        "input_contract": audit.compare(reference, cached),
+                       "cache_boundary": audit.cache_boundary(),
                        "uncached_prefix_extension": audit.extensions.get("uncached"),
                        "outputs": {kind: compare_tensor(rows[1], rows[0], atol=args.atol, rtol=args.rtol)
                                    for kind, rows in projections.items()}})
@@ -196,6 +211,19 @@ def check(model, processor, labels, args, device):
         # Exercise a cache rebuild with the identical full causal suffix.
         cached._reset_cache()
         compare("action_cache_rebuild")
+    bad_sites = {row["site"] for row in checks if not all(row["input_contract"].values())
+                 or not all(value["allclose"] for value in row["outputs"].values())}
+    bad_sites.update(row["site"] for row in pointer_checks if not row["allclose"])
+    first_bad = next((row for row in checks if row["site"] in bad_sites), None)
+    first_mismatch = ({"site": first_bad["site"], "atoms": first_bad["atoms"],
+                       "cache_boundary": first_bad["cache_boundary"],
+                       "feedback_count": first_bad["feedback_count"],
+                       "feedback_has_reached_input": first_bad["feedback_has_reached_input"],
+                       "input_contract": first_bad["input_contract"],
+                       "output_failures": [kind for kind, value in first_bad["outputs"].items()
+                                           if not value["allclose"]],
+                       "pointer_score_failure": any(row["site"] == first_bad["site"] and not row["allclose"]
+                                                    for row in pointer_checks)} if first_bad else None)
     return {"kind": "prescribed_prefix_equivalence_not_free_generation", "checkpoint": str(args.checkpoint),
             "sample_id": "sample-20329", "prefix_actions": 2, "prescribed_atom_count": len(suffix),
             "gt_future_actions_used": False, "gt_pointer_used": False, "sidecar_used": False,
@@ -210,6 +238,7 @@ def check(model, processor, labels, args, device):
             "grammar_top1_agreement": all(row["outputs"]["grammar"]["argmax_equal"] for row in checks),
             "pointer_scores_within_tolerance": bool(pointer_checks) and all(row["allclose"] for row in pointer_checks),
             "pointer_top1_agreement": bool(pointer_checks) and all(row["argmax_equal"] for row in pointer_checks),
+            "first_mismatch": first_mismatch,
             "checks": checks, "pointer_checks": pointer_checks,
             "timings": {name: predictor.telemetry.as_dict()
                         for name, predictor in zip(("uncached", "cached"), predictors)}}
@@ -223,7 +252,7 @@ def main():
     parser.add_argument("--cad-python", type=Path, default=DEFAULT_CAD_PYTHON)
     parser.add_argument("--b3-source", type=Path, default=DEFAULT_B3)
     parser.add_argument("--device", default="cuda:0")
-    parser.add_argument("--decoder-numerics", choices=("checkpoint", "fp32-eager"), default="checkpoint",
+    parser.add_argument("--decoder-numerics", choices=("checkpoint", "fp32-eager", "bf16-eager", "bf16-flash_attention_2"), default="checkpoint",
                         help="fixed-prefix diagnostic control only; does not change generation defaults")
     parser.add_argument("--max-suffix-atoms", type=int,
                         help="optional prefix of the prescribed test suffix; choose >=5 to include post-Pointer feedback")
