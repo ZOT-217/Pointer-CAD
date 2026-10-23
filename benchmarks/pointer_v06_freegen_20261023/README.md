@@ -14,11 +14,15 @@ CHECKPOINT=/mnt/afs/L202500475/experiments/pointer-v06-b4-train2k-20261021/train
 CUDA_VISIBLE_DEVICES=0 PYTHONDONTWRITEBYTECODE=1 timeout --kill-after=30s 40m /root/miniconda/envs/PointerCAD/bin/python -u scripts/benchmark_pointer_v06_freegen.py smoke \
   --mode image_to_cad --checkpoint "$CHECKPOINT" \
   --output-dir /mnt/afs/L202500475/outputs/pointer-v06-smoke-20329-image-20261023 \
+  --device cuda:0 --cad-python /root/miniconda/envs/cadquery2crs/bin/python \
+  --b3-source /mnt/afs/L202500475/cadquery2crs-b3-v06-crs-byte-identity-20261021 \
   --max-actions 8 --sample-timeout-seconds 1800
 
 CUDA_VISIBLE_DEVICES=0 PYTHONDONTWRITEBYTECODE=1 timeout --kill-after=30s 40m /root/miniconda/envs/PointerCAD/bin/python -u scripts/benchmark_pointer_v06_freegen.py smoke \
   --mode continue_from_state --checkpoint "$CHECKPOINT" \
   --output-dir /mnt/afs/L202500475/outputs/pointer-v06-smoke-20329-continuation-20261023 \
+  --device cuda:0 --cad-python /root/miniconda/envs/cadquery2crs/bin/python \
+  --b3-source /mnt/afs/L202500475/cadquery2crs-b3-v06-crs-byte-identity-20261021 \
   --max-actions 8 --prefix-actions 2 --sample-timeout-seconds 1800
 ```
 
@@ -33,12 +37,14 @@ CUDA_VISIBLE_DEVICES=0 PYTHONDONTWRITEBYTECODE=1 timeout --kill-after=30s 9h /ro
   --manifest benchmarks/pointer_v06_freegen_20261023/manifest.json \
   --checkpoint "$CHECKPOINT" \
   --output-dir /mnt/afs/L202500475/outputs/pointer-v06-freegen-8x2-step10966-20261023 \
-  --max-actions 8 --sample-timeout-seconds 1800
+  --device cuda:0 --cad-python /root/miniconda/envs/cadquery2crs/bin/python \
+  --b3-source /mnt/afs/L202500475/cadquery2crs-b3-v06-crs-byte-identity-20261021 \
+  --max-actions 64 --sample-timeout-seconds 1800
 ```
 
 The benchmark runs both `image_to_cad` and `continue_from_state` for every manifest row. It materializes the certified Arrow bytes into request-local `view_00.png` through `view_07.png`, then passes only those images and the legal Prefix CRS to the existing inference entrypoints. No GT action, pointer, or supervision sidecar is read by the predictor.
 
-Both entrypoints share the explicit 8-action cap for this lightweight run; the manifest still spans targets from 2 to 47 ground-truth actions. The cap is part of the experiment protocol, so a long target reaching it is classified as `external_length_limit`. The 1,800-second request deadline applies after the single model load. GNU `timeout` adds a process-group guard for blocked native calls or model loading; if this outer guard fires, the durable trace and console exit status are the timeout evidence, and the process may not reach summary export. ACP start/stop remains manual.
+The benchmark uses the same 64-action cap for both entrypoints so the longest 47-action target can finish. Smoke uses the requested 8-action cap. The 1,800-second request deadline applies after the single model load. GNU `timeout` adds a process-group guard for blocked native calls or model loading; if this outer guard fires, the durable trace and console exit status are the timeout evidence, and the process may not reach summary export. ACP start/stop remains manual.
 
 If a selected input is unavailable, the runner tries only the four predeclared held-out E1 fallback IDs in the manifest. It writes the actual sample IDs and replacements to `resolved-manifest.json` and `asset-replacements.jsonl`; it does not scan additional data. Result artifacts are `results.jsonl`, `geometry-results.jsonl`, `summary.json`, and `report.md`.
 
@@ -59,3 +65,5 @@ Each result records per-request peak allocated/reserved CUDA memory including th
 ## Console logs
 
 Retain the ACP command's stdout/stderr next to its output. If using `tee`, run `set -o pipefail` first and use a fresh log path in the existing output parent (for example `/mnt/afs/L202500475/outputs/pointer-v06-smoke-20329-image-20261023.console.log`). Do not create the result directory yourself: the runner refuses existing directories to prevent overwriting.
+
+Smoke returns exit code 2 when it cannot demonstrate a real forward, a new committed Action, and a valid CRS/STEP export. The trace and result JSON files distinguish the cause. A load/setup exception retains its typed error, traceback, and cold time until failure in `run-error.json`. Model failures in the batch remain result rows; they are included in completion and geometry denominators.

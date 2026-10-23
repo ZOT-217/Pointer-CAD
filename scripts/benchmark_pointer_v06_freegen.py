@@ -606,7 +606,7 @@ def main():
         target.add_argument("--device", default="cuda:0")
         target.add_argument("--cad-python", type=Path, default=DEFAULT_CAD_PYTHON)
         target.add_argument("--b3-source", type=Path, default=DEFAULT_B3)
-        target.add_argument("--max-actions", type=int, default=8)
+        target.add_argument("--max-actions", type=int, default=8 if target is smoke else 64)
         target.add_argument("--max-atoms-per-action", type=int, default=4096)
         target.add_argument("--max-qwen-tokens", type=int, default=8192)
         target.add_argument("--sample-timeout-seconds", type=float, default=1800.0)
@@ -770,8 +770,11 @@ def main():
         if args.command == "smoke" and not runtime["smoke_generation_success"]:
             raise SystemExit(2)
     except Exception as exc:
-        error = {"stage": "runner", "code": type(exc).__name__, "message": str(exc),
-                 "traceback": traceback.format_exc(limit=20)}
+        error = (exc.as_dict() if isinstance(exc, GenerationFailure) else
+                 {"stage": "runner", "code": type(exc).__name__, "message": str(exc)})
+        error.update({"traceback": traceback.format_exc(limit=20),
+                      "cold_end_to_end_until_failure_seconds": time.perf_counter() - SCRIPT_STARTED,
+                      "runtime_environment": runtime})
         (args.output_dir / "run-error.json").write_text(json.dumps(error, indent=2, sort_keys=True) + "\n",
                                                         encoding="utf-8")
         raise

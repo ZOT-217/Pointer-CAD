@@ -31,4 +31,4 @@ No generation failures have been observed because neither real-checkpoint infere
 - [Eight-sample E1 manifest](manifest.json)
 - [Smoke and benchmark commands](README.md)
 - Result artifacts after a run: `results.jsonl`, `geometry-results.jsonl`, `summary.json`, `report.md`, and one `generation-trace.json` per sample and mode.
-- CPU verification: inference tests 14/14; CAD worker tests 22/22; geometry evaluator same-shape IoU check passed.
+- CPU verification: inference tests 14/14; benchmark tests 5 passed and 1 CadQuery check skipped in the PointerCAD environment; CAD worker tests 22/22 in the CAD environment. The same-shape geometry evaluator was run separately under the CAD environment and returned IoU 1.0. Timeout history retention, missing-GT handling, and synthetic load-failure timing were checked without opening a real model/checkpoint.
