@@ -38,7 +38,7 @@ The baseline numeric text is re-encoded using the same loaded tokenizer for
 subtoken-length comparison; that tokenization was not captured in the earlier
 baseline run.
 
-## Validation
+## Preparation Validation
 
 CPU tests cover structural alignment, stopping after a Grammar divergence,
 first-scalar-only behavior despite later numeric value differences, different
@@ -50,6 +50,31 @@ with GPUs hidden is environmental; tests passed.
 
 ## GPU Status
 
-Only A has actual measurements. B/C remain pending the user's manual ACP launch.
-No termination rescue or causal result is claimed before those output files
-exist. No training, representation, grammar, parser, or loss was changed.
+A and B have actual measurements. A reuses the earlier baseline: it diverged
+numerically at Atom 56, preferred `<sx>` over legal `<es>` by `+9.481`, then
+hit the 48-Atom bound without closing. The user launched the original B/C
+command manually. B completed in 4.726 seconds, wrote 11 Atoms, closed the
+Sketch and committed it. The raw scalar at Atom 56 first differed from GT;
+the intervention replaced all four aligned numeric values (Atoms 56, 58, 60,
+62), and the fourth-Curve exit margin became `-9.102`, selecting `<es>`. The
+context remained aligned with GT through the exit. This supports a numeric
+prefix rescue for this sample, but does not show whether the first scalar alone
+is sufficient or separate numeric magnitude from changed Subtoken sequences.
+It is a committed Sketch, not a complete CAD or geometry-quality result.
+
+The process crashed after writing B because `flush=True` was accidentally
+passed to `json.dumps`. C had not started. The runner fix puts flushing on
+`print()` and adds `--resume`: it validates the saved B Trace and reruns only
+missing branches without overwriting existing outputs. The summary records the
+resume state and reused branches.
+
+## Recovery Validation
+
+After the resume fix, the focused numeric-rescue and prefix-divergence CPU
+suite passed (`9 passed`). The saved B Trace was loaded and checked against the
+expected seed, cache/numerics/backend, intervention mode, and filename; the
+CLI help and Python compilation passed. `git diff --check` is part of the
+pre-commit check. C still requires the user's manual ACP launch using the
+updated command in the [report](../../benchmarks/pointer_v06_numeric_rescue_20261024/report.md).
+
+No training, representation, grammar, parser, or loss was changed.
