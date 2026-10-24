@@ -50,7 +50,7 @@ with GPUs hidden is environmental; tests passed.
 
 ## GPU Status
 
-A and B have actual measurements. A reuses the earlier baseline: it diverged
+A, B, and C have actual measurements. A reuses the earlier baseline: it diverged
 numerically at Atom 56, preferred `<sx>` over legal `<es>` by `+9.481`, then
 hit the 48-Atom bound without closing. The user launched the original B/C
 command manually. B completed in 4.726 seconds, wrote 11 Atoms, closed the
@@ -63,10 +63,20 @@ is sufficient or separate numeric magnitude from changed Subtoken sequences.
 It is a committed Sketch, not a complete CAD or geometry-quality result.
 
 The process crashed after writing B because `flush=True` was accidentally
-passed to `json.dumps`. C had not started. The runner fix puts flushing on
-`print()` and adds `--resume`: it validates the saved B Trace and reruns only
-missing branches without overwriting existing outputs. The summary records the
-resume state and reused branches.
+passed to `json.dumps`. The runner fix puts flushing on `print()` and adds
+`--resume`; the resumed job validated B and ran C. C replaced only Atom 56,
+then diverged numerically at Atom 58. At the structurally corresponding
+fourth-Curve exit, `<es>` was legal but rank 3, `<sx>` won with margin
+`+12.473`, and the branch hit the 48-Atom bound in 6.473 seconds without
+closing or committing. Alignment was disabled at Atom 63 when the branch
+wrote `<sx>` instead of GT `<es>`.
+
+The paired intervention supports an accumulated numeric-prefix effect for
+this sample: all four aligned scalar replacements restored termination, while
+the first replacement alone did not. It does not show that any one of the
+remaining three values is individually necessary, and it cannot separate
+numeric magnitude from the changed serialized Subtoken sequence. C's exit is
+structurally comparable to GT but does not have the exact GT numeric prefix.
 
 ## Recovery Validation
 
@@ -74,7 +84,7 @@ After the resume fix, the focused numeric-rescue and prefix-divergence CPU
 suite passed (`9 passed`). The saved B Trace was loaded and checked against the
 expected seed, cache/numerics/backend, intervention mode, and filename; the
 CLI help and Python compilation passed. `git diff --check` is part of the
-pre-commit check. C still requires the user's manual ACP launch using the
-updated command in the [report](../../benchmarks/pointer_v06_numeric_rescue_20261024/report.md).
+pre-commit check. The completed GPU output is under
+`/mnt/afs/L202500475/outputs/pointer-v06-numeric-rescue-20329-20261024/`.
 
 No training, representation, grammar, parser, or loss was changed.
