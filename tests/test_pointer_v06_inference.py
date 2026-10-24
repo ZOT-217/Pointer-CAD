@@ -383,6 +383,45 @@ def test_record_values_feed_later_numeric_context_then_scalar_head():
     assert predictor.numeric_atom("SCALAR") == "42"
 
 
+def test_numeric_override_writes_replacement_subtokens_into_context():
+    predictor, model = _tiny_predictor()
+    predictor.action_atoms = ["<ss>", "<sx>", "<line>", "<lv>"]
+    replacement = "-0.04"
+    original_encode = predictor.collator._encode_atom
+
+    def encode(atom):
+        if atom == "42":
+            return [60, 61]
+        if atom == replacement:
+            return [62]
+        return original_encode(atom)
+
+    predictor.collator._encode_atom = encode
+    with torch.no_grad():
+        model.base_model.embedding.weight[60:62].fill_(5)
+        model.base_model.embedding.weight[62].fill_(17)
+    result = predictor.numeric_atom(
+        "LENGTH",
+        numeric_override=lambda position, kind, predicted: {
+            "replacement": replacement,
+            "slot_position": position,
+            "slot_role": "start_point.x",
+            "json_path": "$.profile_curves[0].start_point.x",
+            "gt_value": replacement,
+        },
+    )
+    assert result == replacement
+    record = predictor.last_numeric_intervention
+    assert record["model_value"] == "42"
+    assert record["written_value"] == replacement
+    assert record["model_subtoken_count"] == 2
+    assert record["written_subtoken_count"] == 1
+    assert predictor.action_ids[-record["written_subtoken_count"]:] == record["written_context_subtoken_ids"]
+    assert predictor.action_atoms[-1] == replacement
+    predictor._hidden()
+    torch.testing.assert_close(model.seen_embeddings[0, -1], torch.full((4,), 17.0))
+
+
 def _predicted_frame(values):
     predictor, model = _tiny_predictor()
     with torch.no_grad():

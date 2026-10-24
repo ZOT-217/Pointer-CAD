@@ -1,0 +1,23 @@
+{
+  "schema": "pointer-v06-numeric-rescue-v1",
+  "sample_id": "sample-20329",
+  "atom_indexing": "zero_based",
+  "action_index": 0,
+  "gt_prefix_atoms": 53,
+  "gt_terminal_atom_position": 63,
+  "checkpoint": "/mnt/afs/L202500475/experiments/pointer-v06-b4-train2k-20261021/training/train2k-ddp2-owner-state-context/step-00010966.pt",
+  "decoder_numerics": "bf16-flash_attention_2",
+  "qwen_cache": "off",
+  "grammar_runtime": "reference",
+  "decoding": "greedy",
+  "max_new_atoms": 48,
+  "branch_timeout_seconds": 90,
+  "baseline_trace": "/mnt/afs/L202500475/outputs/pointer-v06-prefix-divergence-20329-20261024/trace-after-curve-3.json",
+  "baseline_summary": "/mnt/afs/L202500475/outputs/pointer-v06-prefix-divergence-20329-20261024/summary.json",
+  "experiments": {
+    "A": "saved_baseline",
+    "B": "all_aligned_scalars",
+    "C": "first_scalar_only"
+  },
+  "alignment_contract": "A numeric slot is eligible when all preceding discrete atoms match GT and the live Worker numeric kind matches the GT descriptor. Numeric value differences alone preserve structural alignment. After a discrete or slot-role mismatch, no future GT values are used."
+}

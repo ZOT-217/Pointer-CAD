@@ -125,7 +125,8 @@ def diagnostic_at(predictor, category, choice):
     return None
 
 
-def run_branch(model, processor, labels, plan, seed, args, *, score_only=False):
+def run_branch(model, processor, labels, plan, seed, args, *, score_only=False,
+               numeric_intervention=None):
     from models.crs_pointercad.inference_v06 import (
         CadWorkerClient, GenerationFailure, InferenceTelemetry, MARKER_TO_KIND, ModelPredictorV06,
         GenerationTimeout,
@@ -139,10 +140,15 @@ def run_branch(model, processor, labels, plan, seed, args, *, score_only=False):
     trace = {"seed": seed, "gt_prefix_atoms": prefix, "score_only": score_only,
              "qwen_cache": "off", "decoder_numerics": "bf16-flash_attention_2",
              "grammar_runtime": "reference",
-             "generated_atoms": [], "decisions": [], "curve_list_decisions": [],
+             "generated_atoms": [], "model_predicted_atoms": [],
+             "decisions": [], "curve_list_decisions": [],
              "first_generated_vs_gt_divergence": None, "closed_sketch": False,
              "commit_attempted": False, "committed": False, "failure": None,
              "termination": None}
+    if numeric_intervention is not None:
+        trace["numeric_intervention_mode"] = numeric_intervention.mode
+        trace["first_model_prediction_divergence_gt"] = None
+        trace["first_context_divergence_gt"] = None
     started = time.perf_counter()
     curves_so_far = seed["after_curve"]
     same_gt_loop = True
@@ -171,6 +177,9 @@ def run_branch(model, processor, labels, plan, seed, args, *, score_only=False):
                     if decision is None:
                         raise GenerationFailure("grammar", "missing_decision", "no decision before Sketch closure")
                     category = decision["category"]
+                    atom_position = len(predictor.action_atoms)
+                    alignment_active_before = (numeric_intervention.alignment_active
+                                               if numeric_intervention is not None else None)
                     before = len(predictor.decisions)
                     if category == "grammar":
                         choices = tuple(atom for atom in decision["choices"]
@@ -183,18 +192,39 @@ def run_branch(model, processor, labels, plan, seed, args, *, score_only=False):
                         atom = decision["choices"][0]
                         predictor.deterministic_atom(atom)
                     elif category == "numeric":
-                        atom = predictor.numeric_atom(decision["numeric_kind"])
+                        atom = predictor.numeric_atom(
+                            decision["numeric_kind"],
+                            numeric_override=(numeric_intervention.numeric_slot
+                                              if numeric_intervention is not None else None))
+                        if numeric_intervention is not None:
+                            numeric_intervention.record_numeric_write(predictor.last_numeric_intervention)
                     elif category == "text":
                         atom = predictor.text_atom()
                     else:
                         raise GenerationFailure("grammar", "decision_type", f"unexpected {category}")
                     diagnostic = diagnostic_at(predictor, category, atom)
+                    model_atom = atom
+                    if category == "numeric":
+                        model_atom = predictor.decisions[-1]["model_value"]
+                    if numeric_intervention is not None:
+                        numeric_intervention.observe_generated_atom(
+                            atom_position, category, atom, decision.get("numeric_kind"))
                     record = {"category": category, "atom": atom,
+                              "model_value": model_atom,
                               "numeric_kind": decision.get("numeric_kind"),
                               "model_trace": predictor.decisions[before:],
                               "sketch_diagnostic": diagnostic}
                     trace["decisions"].append(record)
                     trace["generated_atoms"].append(atom)
+                    trace["model_predicted_atoms"].append(model_atom)
+                    if numeric_intervention is not None:
+                        position = seed["prefix_atoms"] + len(trace["generated_atoms"]) - 1
+                        if trace["first_model_prediction_divergence_gt"] is None:
+                            trace["first_model_prediction_divergence_gt"] = first_difference(
+                                plan["gt_action_atoms"], [model_atom], plan["gt_descriptors"], start=position)
+                        if trace["first_context_divergence_gt"] is None:
+                            trace["first_context_divergence_gt"] = first_difference(
+                                plan["gt_action_atoms"], [atom], plan["gt_descriptors"], start=position)
                     if diagnostic and diagnostic["site"] == "curve_list":
                         trace["curve_list_decisions"].append({
                             "generated_atom_index": len(trace["generated_atoms"]) - 1,
@@ -202,7 +232,11 @@ def run_branch(model, processor, labels, plan, seed, args, *, score_only=False):
                             "same_gt_loop": same_gt_loop,
                             "action_atom_position": diagnostic["action_atom_position"],
                             "prediction": atom, "margin": diagnostic["continue_minus_best_exit_logit"],
-                            "legal_logits": diagnostic["legal_logits"]})
+                            "legal_logits": diagnostic["legal_logits"],
+                            **({"numeric_alignment_active_before": alignment_active_before,
+                                "gt_atom_at_decision": plan["gt_action_atoms"][diagnostic["action_atom_position"]]
+                                if diagnostic["action_atom_position"] < len(plan["gt_action_atoms"]) else None}
+                               if numeric_intervention is not None else {})})
                         if atom == "<sx>":
                             curves_so_far += 1
                         else:
@@ -219,12 +253,18 @@ def run_branch(model, processor, labels, plan, seed, args, *, score_only=False):
                     if pending is not None and pending["category"] == "pointer":
                         selected = predictor.pointer(pending["kind"], pending["role"])
                         bound = worker.request("bind", kind=pending["kind"], **selected)
+                        forced_start = len(predictor.action_atoms)
                         predictor.forced_atoms(bound["forced_atoms"])
+                        if numeric_intervention is not None:
+                            for offset, forced_atom in enumerate(bound["forced_atoms"]):
+                                numeric_intervention.observe_generated_atom(
+                                    forced_start + offset, "candidate_binding_geometry", forced_atom, None)
                         trace["decisions"].append({"category": "typed_pointer", "kind": pending["kind"],
                                                    "role": pending["role"], "candidate_index": selected["index"],
                                                    "candidate_key": selected["key"],
                                                    "forced_atoms": bound["forced_atoms"]})
                         trace["generated_atoms"].extend(bound["forced_atoms"])
+                        trace["model_predicted_atoms"].extend(bound["forced_atoms"])
                         response = bound
                     if (atom == "<es>" and "<result_bodies>" not in predictor.action_atoms) or atom == "<em>":
                         trace["closed_sketch"] = True
@@ -241,6 +281,8 @@ def run_branch(model, processor, labels, plan, seed, args, *, score_only=False):
         trace["termination"] = "timeout" if isinstance(exc, GenerationTimeout) else "typed_failure"
     trace["qwen_telemetry"] = telemetry.as_dict(synchronize_cuda=trace["termination"] != "timeout")
     trace["wall_seconds"] = time.perf_counter() - started
+    if numeric_intervention is not None:
+        trace["numeric_alignment"] = numeric_intervention.as_dict()
     return trace
 
 

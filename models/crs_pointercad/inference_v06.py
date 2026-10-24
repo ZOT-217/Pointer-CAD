@@ -15,7 +15,7 @@ from pathlib import Path
 import subprocess
 import sys
 import time
-from typing import Any, Mapping, Sequence
+from typing import Any, Callable, Mapping, Sequence
 
 import torch
 
@@ -354,6 +354,7 @@ class ModelPredictorV06:
         self.record_values: list[float] = []
         self.record_type: str | None = None
         self.action_atoms: list[str] = []
+        self.last_numeric_intervention: dict[str, Any] | None = None
 
     @torch.no_grad()
     def prepare(self, images: Sequence[str | Path]) -> None:
@@ -417,6 +418,7 @@ class ModelPredictorV06:
         self.record_values = []
         self.record_type = None
         self.action_atoms = []
+        self.last_numeric_intervention = None
         self.decisions = []
         self.banks: dict[str, Any] = {}
 
@@ -438,8 +440,8 @@ class ModelPredictorV06:
         self.generated_subtokens += len(values)
         self.action_embeddings.append(self.model.base_model.get_input_embeddings()(ids))
 
-    def _append_atom(self, atom: str) -> None:
-        self._append_ids(self.collator._encode_atom(atom))
+    def _append_atom(self, atom: str, *, encoded_ids: Sequence[int] | None = None) -> None:
+        self._append_ids(self.collator._encode_atom(atom) if encoded_ids is None else encoded_ids)
         self.action_atoms.append(atom)
 
     @torch.no_grad()
@@ -590,7 +592,8 @@ class ModelPredictorV06:
         return {"index": index, "key": key}
 
     @torch.no_grad()
-    def numeric_atom(self, kind: str) -> str:
+    def numeric_atom(self, kind: str, *,
+                     numeric_override: Callable[[int, str, str], Mapping[str, Any] | None] | None = None) -> str:
         record_type = self.record_type
         if self.record_values:
             value = self.record_values.pop(0)
@@ -603,13 +606,57 @@ class ModelPredictorV06:
             raise GenerationFailure("model", "nonfinite_scalar", kind)
         if kind == "INTEGER":
             minimum = 1 if "<result_bodies>" in self.action_atoms else 0
-            atom = str(max(minimum, round(value)))
+            predicted_atom = str(max(minimum, round(value)))
         else:
-            atom = format(value, ".17g")
-        self._append_atom(atom)
+            predicted_atom = format(value, ".17g")
+        atom_position = len(self.action_atoms)
+        override = numeric_override(atom_position, kind, predicted_atom) if numeric_override else None
+        atom = predicted_atom
+        intervention_trace = None
+        self.last_numeric_intervention = None
+        if override is not None:
+            atom = str(override.get("replacement", predicted_atom))
+            model_ids = self.collator._encode_atom(predicted_atom)
+            context_ids = self.collator._encode_atom(atom)
+            context_start = len(self._all_ids())
+            self._append_atom(atom, encoded_ids=context_ids)
+            actual_context_ids = self._all_ids()[context_start:context_start + len(context_ids)]
+            if actual_context_ids != context_ids:
+                raise GenerationFailure("decoder", "numeric_override_writeback",
+                                        "written numeric Subtokens differ from the requested replacement")
+
+            def token_pieces(ids: Sequence[int]) -> list[str] | None:
+                convert = getattr(self.tokenizer, "convert_ids_to_tokens", None)
+                if convert is None:
+                    return None
+                pieces = convert(list(ids))
+                return [pieces] if isinstance(pieces, str) else list(pieces)
+
+            intervention_trace = {
+                **dict(override),
+                "numeric_kind": kind,
+                "model_value": predicted_atom,
+                "written_value": atom,
+                "replacement_applied": atom != predicted_atom or bool(override.get("replace_even_if_equal")),
+                "value_changed": atom != predicted_atom,
+                "model_subtoken_count": len(model_ids),
+                "model_subtoken_ids": model_ids,
+                "model_subtokens": token_pieces(model_ids),
+                "written_subtoken_count": len(context_ids),
+                "written_context_subtoken_ids": context_ids,
+                "written_context_subtokens": token_pieces(context_ids),
+                "written_context_start": context_start,
+                "written_context_end": context_start + len(context_ids),
+            }
+            self.last_numeric_intervention = intervention_trace
+        else:
+            self._append_atom(atom)
         self.numeric_source = record_type or "scalar"
         self.decisions.append({"category": "numeric", "numeric_kind": kind,
-                               "record_type": self.numeric_source, "value": atom})
+                               "record_type": self.numeric_source, "model_value": predicted_atom,
+                               "value": atom,
+                               **({"numeric_intervention": intervention_trace}
+                                  if intervention_trace is not None else {})})
         return atom
 
     @torch.no_grad()
