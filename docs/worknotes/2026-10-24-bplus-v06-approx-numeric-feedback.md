@@ -10,6 +10,7 @@ The inference predictor adds optional `raw`, `sig6` (`.6g`) and `fixed3` (`.3f`)
 
 - `tests/test_pointer_v06_inference.py`: checks `.6g` and `.3f` output, unchanged `raw` default, restricted scope, zero-rounding diagnostics, and that a following Qwen Forward consumes the formatted Token embeddings.
 - `tests/test_pointer_v06_freegen_benchmark.py`: exercises the zero Atom limit through 4097 continued atoms before model-selected `<es>`, beyond the previous default bound of 4096.
+- Curve-4 margin summaries are comparable to the GT exit only if all preceding discrete Atoms match; numeric drift is allowed. The dedicated CPU test rejects changed Grammar/curve branches and nonnumeric content in a GT numeric slot.
 - The raw comparison row is reconstructed from the saved Numeric Rescue summary/trace; its total generated Qwen Subtokens are re-encoded with the exact loaded checkpoint tokenizer because the original prefix trace did not record that total. The historical raw GPU run is not repeated.
 - GPU quality and latency results are pending; no result is inferred from preparation tests.
 

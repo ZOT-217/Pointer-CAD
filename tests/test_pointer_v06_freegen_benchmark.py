@@ -12,6 +12,7 @@ from models.crs_pointercad.inference_v06 import (
 )
 from scripts.benchmark_pointer_v06_freegen import SampleTimeout, _result_summary, _sample_alarm, _write_report
 from scripts.evaluate_pointer_v06_freegen import evaluate
+from scripts.probe_pointer_v06_numeric_feedback import _gt_prefix_structure_matches
 
 
 def test_cpu_telemetry_counts_forwards_and_worker_stages():
@@ -37,6 +38,21 @@ def test_sample_alarm_raises_a_typed_timeout():
             time.sleep(0.05)
     assert raised.value.failure["stage"] == "timeout"
     assert raised.value.failure["code"] == "sample_wall_time"
+
+
+def test_curve_exit_comparison_allows_numeric_drift_but_rejects_grammar_drift():
+    gt = ["<ss>", "<line>", "0.04", "<lv>", "0.04", "<es>"]
+    descriptors = [
+        {"category": "grammar"}, {"category": "grammar"}, {"category": "numeric"},
+        {"category": "grammar"}, {"category": "numeric"}, {"category": "grammar"},
+    ]
+
+    assert _gt_prefix_structure_matches(
+        ["<ss>", "<line>", "0.039", "<lv>", "0.038"], gt, descriptors, 0, 5)
+    assert not _gt_prefix_structure_matches(
+        ["<ss>", "<circle>", "0.039", "<lv>", "0.038"], gt, descriptors, 0, 5)
+    assert not _gt_prefix_structure_matches(
+        ["<ss>", "<line>", "<sx>", "<lv>", "0.038"], gt, descriptors, 0, 5)
 
 
 def test_decoder_timeout_trace_retains_previous_commits_and_current_failure(tmp_path):

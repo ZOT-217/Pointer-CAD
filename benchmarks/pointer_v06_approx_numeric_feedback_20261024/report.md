@@ -23,6 +23,8 @@ timeout --kill-after=15s 50m /root/miniconda/envs/PointerCAD/bin/python -u scrip
 
 The raw A row is reconstructed from the saved Numeric Rescue summary and prefix trace; its generated Qwen Subtoken total is re-encoded with the loaded checkpoint tokenizer because the old trace did not store that total. No raw GPU run is repeated. The runner also reuses the saved image paths. It stores each new prefix trace separately, plus the optional `image_to_cad` generation trace, `summary.json`, `results.jsonl`, and a generated report. A timeout is recorded as time-censored. No ACP job has been started by Codex.
 
+Curve-4 margins are marked `matched` only when all prior discrete Atoms match the GT prefix; scalar value differences are allowed. A different curve/Grammar branch is marked `unmatched` and is not interpreted as a same-position margin comparison.
+
 ## Result Status
 
 GPU execution is pending. Preparation checks are recorded in `docs/worknotes/2026-10-24-bplus-v06-approx-numeric-feedback.md`.

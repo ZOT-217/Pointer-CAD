@@ -58,6 +58,22 @@ def _scalar_token_counts(rows):
     }
 
 
+def _gt_prefix_structure_matches(generated, gt_atoms, descriptors, gt_offset, decision_position):
+    for offset, atom in enumerate(generated):
+        position = gt_offset + offset
+        if position >= decision_position or position >= len(gt_atoms):
+            break
+        if descriptors[position].get("category") == "numeric":
+            try:
+                float(atom)
+            except (TypeError, ValueError):
+                return False
+            continue
+        if atom != gt_atoms[position]:
+            return False
+    return decision_position <= len(gt_atoms)
+
+
 def _saved_raw_result(reference, seed, collator):
     baseline = next((row for row in reference.get("results", []) if row.get("mode") == "baseline"), None)
     if baseline is None:
@@ -109,6 +125,8 @@ def _saved_raw_result(reference, seed, collator):
             "prediction": terminal.get("prediction"),
             "continue_minus_best_exit_logit": terminal.get("margin"),
             "es_legal": terminal.get("es_legal"), "es_rank": terminal.get("es_rank"),
+            "gt_atom_at_decision": terminal.get("gt_atom_at_decision"),
+            "semantically_comparable_to_gt_exit": terminal.get("semantically_comparable_to_gt_exit"),
         } if terminal else None),
         "warm_seconds": baseline.get("wall_seconds"),
         "trace": str(trace_path), "qwen_telemetry": baseline.get("qwen_telemetry"),
@@ -122,6 +140,16 @@ def _prefix_summary(trace, mode, seed):
     ])
     exit_row = next((row for row in trace.get("curve_list_decisions", [])
                      if row.get("after_curve") == 4), None)
+    if exit_row is not None:
+        position = exit_row["action_atom_position"]
+        gt_atom = plan["gt_action_atoms"][position] if position < len(plan["gt_action_atoms"]) else None
+        structure_matches = _gt_prefix_structure_matches(
+            trace.get("generated_atoms", [])[:exit_row["generated_atom_index"]],
+            plan["gt_action_atoms"], plan["gt_descriptors"], seed["prefix_atoms"], position)
+        exit_row["gt_atom_at_decision"] = gt_atom
+        exit_row["structurally_aligned_gt_prefix"] = structure_matches
+        exit_row["semantically_comparable_to_gt_exit"] = bool(
+            structure_matches and gt_atom is not None and gt_atom != "<sx>")
     curves = sum(atom in CURVE_ATOMS for atom in trace.get("generated_atoms", []))
     failure = trace.get("failure")
     termination = trace.get("termination")
@@ -157,6 +185,9 @@ def _prefix_summary(trace, mode, seed):
             "es_legal": any(item["atom"] == "<es>" for item in exit_row["legal_logits"]),
             "es_rank": next((item["rank"] for item in exit_row["legal_logits"]
                              if item["atom"] == "<es>"), None),
+            "gt_atom_at_decision": exit_row["gt_atom_at_decision"],
+            "structurally_aligned_gt_prefix": exit_row["structurally_aligned_gt_prefix"],
+            "semantically_comparable_to_gt_exit": exit_row["semantically_comparable_to_gt_exit"],
         } if exit_row else None),
         "warm_seconds": trace.get("wall_seconds"),
         "trace": trace.get("trace_file"),
@@ -164,7 +195,7 @@ def _prefix_summary(trace, mode, seed):
     }
 
 
-def _image_summary(trace_path, mode, wall_seconds, fallback_failure=None):
+def _image_summary(trace_path, mode, wall_seconds, plan, fallback_failure=None):
     trace = json.loads(trace_path.read_text(encoding="utf-8")) if trace_path.is_file() else {}
     action = (trace.get("actions") or [{}])[0]
     atoms = action.get("atoms", [])
@@ -186,6 +217,13 @@ def _image_summary(trace_path, mode, wall_seconds, fallback_failure=None):
                    if (row.get("sketch_diagnostic") or {}).get("site") == "curve_list"
                    and row["sketch_diagnostic"].get("lines_so_far") == 4), None)
     diagnostic = curve4.get("sketch_diagnostic") if curve4 else None
+    structurally_aligned = None
+    gt_atom = None
+    if curve4 is not None:
+        position = diagnostic["action_atom_position"]
+        gt_atom = plan["gt_action_atoms"][position] if position < len(plan["gt_action_atoms"]) else None
+        structurally_aligned = _gt_prefix_structure_matches(
+            atoms[:position], plan["gt_action_atoms"], plan["gt_descriptors"], 0, position)
     timings = trace.get("timings", {})
     counts = _scalar_token_counts(feedback)
     return {
@@ -210,6 +248,10 @@ def _image_summary(trace_path, mode, wall_seconds, fallback_failure=None):
             "es_legal": any(item["atom"] == "<es>" for item in diagnostic["legal_logits"]),
             "es_rank": next((item["rank"] for item in diagnostic["legal_logits"]
                              if item["atom"] == "<es>"), None),
+            "gt_atom_at_decision": gt_atom,
+            "structurally_aligned_gt_prefix": structurally_aligned,
+            "semantically_comparable_to_gt_exit": bool(
+                structurally_aligned and gt_atom is not None and gt_atom != "<sx>"),
         } if diagnostic else None),
         "warm_seconds": wall_seconds,
         "trace": str(trace_path) if trace_path.is_file() else None,
@@ -231,7 +273,12 @@ def _report(summary):
     for row in summary["results"]:
         site = row.get("curve_4_decision") or {}
         margin = site.get("continue_minus_best_exit_logit")
-        decision = f"{margin:+.3f}/{site.get('prediction')}" if margin is not None else "unobserved"
+        if margin is None:
+            decision = "unobserved"
+        elif site.get("semantically_comparable_to_gt_exit"):
+            decision = f"matched {margin:+.3f}/{site.get('prediction')}"
+        else:
+            decision = f"unmatched {margin:+.3f}/{site.get('prediction')}"
         warm = row.get("warm_seconds")
         lines.append(
             f"| {row['request']} | {row['feedback_mode']} | {row['autonomous_es']} | "
@@ -324,6 +371,7 @@ def main():
     max_qwen_tokens = args.max_qwen_tokens or model_context_capacity
     if max_qwen_tokens > model_context_capacity:
         raise ValueError("max-qwen-tokens exceeds the model's configured context capacity")
+    args.max_qwen_tokens = max_qwen_tokens
     model.eval()
 
     results = [_saved_raw_result(reference, seed, collator)]
@@ -370,7 +418,7 @@ def main():
         except GenerationTimeout as exc:
             failure = exc.as_dict()
         result = _image_summary(image_dir / "generation-trace.json", selected_mode,
-                                time.perf_counter() - started, failure)
+                                time.perf_counter() - started, plan, failure)
         results.append(result)
         print(json.dumps({"request": result["request"], "mode": selected_mode,
                           "termination": result["termination"], "autonomous_es": result["autonomous_es"],
