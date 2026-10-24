@@ -126,7 +126,7 @@ def diagnostic_at(predictor, category, choice):
 
 
 def run_branch(model, processor, labels, plan, seed, args, *, score_only=False,
-               numeric_intervention=None):
+               numeric_intervention=None, capture_prefix_numeric_positions=()):
     from models.crs_pointercad.inference_v06 import (
         CadWorkerClient, GenerationFailure, InferenceTelemetry, MARKER_TO_KIND, ModelPredictorV06,
         GenerationTimeout,
@@ -149,6 +149,9 @@ def run_branch(model, processor, labels, plan, seed, args, *, score_only=False,
              "first_generated_vs_gt_divergence": None, "closed_sketch": False,
              "commit_attempted": False, "committed": False, "failure": None,
              "termination": None}
+    captured_positions = set(capture_prefix_numeric_positions)
+    if captured_positions:
+        trace["prefix_numeric_subtokens"] = []
     if numeric_intervention is not None:
         trace["numeric_intervention_mode"] = numeric_intervention.mode
         trace["first_model_prediction_divergence_gt"] = None
@@ -173,7 +176,13 @@ def run_branch(model, processor, labels, plan, seed, args, *, score_only=False,
                         raise ValueError(f"GT prefix has an unexpected Worker decision at {position}: {decision}")
                     if decision["category"] in {"grammar", "deterministic_id"} and atom not in decision["choices"]:
                         raise ValueError(f"GT prefix Atom {position} is not Worker-legal: {atom}")
+                    prior_token_count = len(predictor.action_ids)
                     predictor._append_atom(atom)
+                    if position in captured_positions:
+                        trace["prefix_numeric_subtokens"].append({
+                            "atom_position": position, "atom": atom,
+                            "token_ids": predictor.action_ids[prior_token_count:],
+                        })
                     response = worker.request("advance", atom=atom)
                 first_decision = response.get("decision")
                 if first_decision is None or first_decision["category"] != "grammar" or "<sx>" not in first_decision["choices"]:
@@ -240,6 +249,7 @@ def run_branch(model, processor, labels, plan, seed, args, *, score_only=False,
                             "after_curve": curves_so_far,
                             "same_gt_loop": same_gt_loop,
                             "action_atom_position": diagnostic["action_atom_position"],
+                            "qwen_context_tokens": diagnostic.get("qwen_context_tokens"),
                             "prediction": atom, "margin": diagnostic["continue_minus_best_exit_logit"],
                             "legal_logits": diagnostic["legal_logits"],
                             **({"numeric_alignment_active_before": alignment_active_before,
