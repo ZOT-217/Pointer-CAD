@@ -41,4 +41,29 @@ timeout --kill-after=15s 8m /root/miniconda/envs/PointerCAD/bin/python -u script
   --output-dir /mnt/afs/L202500475/outputs/pointer-v06-numeric-serialization-20329-20261024
 ```
 
-The runner loads the model once and performs four score-only prefixes with BF16 + FlashAttention and Qwen Cache OFF. It refuses a nonempty output directory. Expected result files are `summary.json`, `results.jsonl`, `report.md`, and four `trace-*.json` files under the output directory. The report will calculate the A/B and C/D serialization effects and the A/C and B/D content effects only after the GPU scores exist.
+The runner loaded the model once and performed four score-only prefixes with BF16 + FlashAttention and Qwen Cache OFF. The GPU output is in `/mnt/afs/L202500475/outputs/pointer-v06-numeric-serialization-20329-20261024/`.
+
+## Measured GPU Results
+
+All four conditions scored the same action position (Atom 63), had the same six legal Grammar candidates, and used a 63-Atom prefix without the future GT `<es>`. Each did one Qwen Forward; `<es>` was legal in all conditions.
+
+| Condition | Source / format | Qwen context tokens | `<sx>-<es>` margin | `<es>` rank | Top-1 | Warm seconds |
+|---|---|---:|---:|---:|---|---:|
+| A | GT / `repr` | 923 | -9.101707 | 1 | `<es>` | 4.409 |
+| B | GT / `.17g` | 987 | +1.614498 | 2 | `<sx>` | 2.665 |
+| C | baseline prediction / `repr` | 985 | +10.207841 | 3 | `<sx>` | 2.595 |
+| D | baseline prediction / `.17g` | 988 | +9.480874 | 2 | `<sx>` | 2.509 |
+
+The measured continue-minus-exit contrasts are A-to-B `+10.716205` for serialization at fixed GT values, C-to-D `-0.726967` for serialization at fixed predicted values, A-to-C `+19.309548` for content under short formatting, and B-to-D `+7.866376` for content under long formatting. Thus serialization alone flips the GT-prefix Top-1, but does not rescue the baseline-prediction prefix. Predicted numeric content increases continue preference under both formats. The different effect sizes show a content-by-serialization interaction; neither factor has one format-independent effect size.
+
+This isolates the whole serialization change, including token IDs, token count, and shifted positions; it does not isolate token length by itself. The short/long pairs parse to identical floats. There was no free-running continuation, CAD commit, or full geometry generation in this experiment.
+
+Total four-condition scoring wall time was `12.253 s`; model load was `31.600 s`, processor load `0.670 s`, and load/setup was `34.354 s`. Per-condition warm time includes worker startup, image preprocessing/vision encoding, one Qwen forward, and Grammar worker scoring. GPU: NVIDIA H100 80GB HBM3 MIG 3g.40gb; PyTorch `2.4.1+cu124`, CUDA `12.4`. Qwen forward GPU times were `0.1484`, `0.0581`, `0.0586`, and `0.0538 s` for A-D respectively.
+
+The CPU B3 geometry check found A/B to be the same closed four-Line square. C/D use the same baseline-predicted fourth Line, have Curve 3-to-4 and last-to-first gaps of `0.0384029192` and `0.0163364551`, and fail B3's `1e-9` `ordered_curves` connection test. This does not establish that geometry caused the model's decision.
+
+## Interpretation
+
+Both numeric content and serialization representation influence the measured termination logits. The effect is conditional: changing GT serialization reverses the decision, while changing serialization of the predicted values only shifts the margin by about `0.727` and leaves `<sx>` on top. On this single sample, the evidence supports a combined numeric feedback distribution shift, not a token-length-only explanation. Do not run more precision variants on this same Sketch; the next useful step is the larger-data B+ training and multi-sample real-generation evaluation with the numeric feedback contract recorded consistently.
+
+Detailed measured tables and legal logits are in `outputs/pointer-v06-numeric-serialization-20329-20261024/report.md`, `summary.json`, `results.jsonl`, and the four `trace-*.json` files. The run was executed with code commit `2a622dfd2f2f9ea5a8f64b9939775119f781b392`.
