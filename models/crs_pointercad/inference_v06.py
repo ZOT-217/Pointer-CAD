@@ -39,6 +39,7 @@ ACTION_TOKEN_TYPES = {
     "<sbool>": "BooleanFeature", "<st>": "TransformFeature", "<ssplit>": "SplitFeature",
 }
 PROTOCOL = "pointer-v06-cad-worker-v1"
+NUMERIC_FEEDBACK_FORMATS = ("raw", "sig6", "fixed3")
 
 
 @dataclass(frozen=True)
@@ -324,7 +325,7 @@ class ModelPredictorV06:
     def __init__(self, model, processor, grammar_labels: Sequence[str], *,
                  max_qwen_tokens: int = 8192, max_text_subtokens: int = 96,
                  telemetry: InferenceTelemetry | None = None, use_cache: bool = False,
-                 diagnose_sketch: bool = False):
+                 diagnose_sketch: bool = False, numeric_feedback_format: str = "raw"):
         self.model = model.eval()
         self.grammar = {atom: index for index, atom in enumerate(grammar_labels)}
         if len(self.grammar) != 121 or canonical_digest(list(grammar_labels)) != V06_GRAMMAR_SHA256:
@@ -340,6 +341,9 @@ class ModelPredictorV06:
         self.telemetry = telemetry
         self.use_cache = use_cache
         self.diagnose_sketch = diagnose_sketch
+        if numeric_feedback_format not in NUMERIC_FEEDBACK_FORMATS:
+            raise ValueError(f"unsupported numeric feedback format: {numeric_feedback_format}")
+        self.numeric_feedback_format = numeric_feedback_format
         self._reset_cache()
         self.decisions: list[dict[str, Any]] = []
         self.generated_subtokens = 0
@@ -443,6 +447,42 @@ class ModelPredictorV06:
     def _append_atom(self, atom: str, *, encoded_ids: Sequence[int] | None = None) -> None:
         self._append_ids(self.collator._encode_atom(atom) if encoded_ids is None else encoded_ids)
         self.action_atoms.append(atom)
+
+    def _sketch_coordinate_role(self, kind: str, record_type: str | None) -> str | None:
+        # The diagnostic formatting is deliberately limited to scalar LENGTH
+        # values inside local Sketch geometry. Structured Record values and
+        # non-Sketch dimensions retain the historical serialization.
+        if (record_type is not None or kind != "LENGTH" or not self.action_atoms
+                or self.action_atoms[0] != "<ss>" or "<sx>" not in self.action_atoms):
+            return None
+        curve_start = len(self.action_atoms) - 1 - self.action_atoms[::-1].index("<sx>")
+        tail = self.action_atoms[curve_start:]
+        # An unambiguous live Line production has exactly four 2D endpoint
+        # LENGTH slots. Do not quantize radii, tiny dimensions in other curve
+        # types, reference geometry, frame records or arbitrary LENGTH fields.
+        if (len(tail) not in (3, 5, 7, 9) or tail[1] != "<line>"
+                or any(tail[index] != "<lv>" for index in range(2, len(tail), 2))):
+            return None
+        scalar_index = (len(tail) - 3) // 2
+        line_roles = ("start_point.x", "start_point.y", "end_point.x", "end_point.y")
+        curve_index = self.action_atoms.count("<sx>") - 1
+        return f"sketch.local_curves[{curve_index}].{line_roles[scalar_index]}"
+
+    def _format_numeric_feedback(self, value: float) -> str:
+        if self.numeric_feedback_format == "raw":
+            return format(value, ".17g")
+        if self.numeric_feedback_format == "sig6":
+            return format(value, ".6g")
+        if self.numeric_feedback_format == "fixed3":
+            return format(value, ".3f")
+        raise GenerationFailure("decoder", "numeric_feedback_format", self.numeric_feedback_format)
+
+    def _token_pieces(self, ids: Sequence[int]) -> list[str] | None:
+        convert = getattr(self.tokenizer, "convert_ids_to_tokens", None)
+        if convert is None:
+            return None
+        pieces = convert(list(ids))
+        return [pieces] if isinstance(pieces, str) else list(pieces)
 
     @torch.no_grad()
     def _hidden(self) -> torch.Tensor:
@@ -625,13 +665,6 @@ class ModelPredictorV06:
                 raise GenerationFailure("decoder", "numeric_override_writeback",
                                         "written numeric Subtokens differ from the requested replacement")
 
-            def token_pieces(ids: Sequence[int]) -> list[str] | None:
-                convert = getattr(self.tokenizer, "convert_ids_to_tokens", None)
-                if convert is None:
-                    return None
-                pieces = convert(list(ids))
-                return [pieces] if isinstance(pieces, str) else list(pieces)
-
             intervention_trace = {
                 **dict(override),
                 "numeric_kind": kind,
@@ -641,22 +674,56 @@ class ModelPredictorV06:
                 "value_changed": atom != predicted_atom,
                 "model_subtoken_count": len(model_ids),
                 "model_subtoken_ids": model_ids,
-                "model_subtokens": token_pieces(model_ids),
+                "model_subtokens": self._token_pieces(model_ids),
                 "written_subtoken_count": len(context_ids),
                 "written_context_subtoken_ids": context_ids,
-                "written_context_subtokens": token_pieces(context_ids),
+                "written_context_subtokens": self._token_pieces(context_ids),
                 "written_context_start": context_start,
                 "written_context_end": context_start + len(context_ids),
             }
             self.last_numeric_intervention = intervention_trace
+        elif self.numeric_feedback_format != "raw" and record_type is None:
+            feedback_role = self._sketch_coordinate_role(kind, record_type)
+            atom = self._format_numeric_feedback(value) if feedback_role else predicted_atom
+            model_ids = self.collator._encode_atom(predicted_atom)
+            context_ids = self.collator._encode_atom(atom)
+            context_start = len(self._all_ids())
+            self._append_atom(atom, encoded_ids=context_ids)
+            actual_context_ids = self._all_ids()[context_start:context_start + len(context_ids)]
+            if actual_context_ids != context_ids:
+                raise GenerationFailure("decoder", "numeric_feedback_writeback",
+                                        "written numeric Subtokens differ from formatted feedback")
+            intervention_trace = {
+                "format": self.numeric_feedback_format,
+                "scope": "sketch_line_coordinates",
+                "applied": feedback_role is not None,
+                "role": feedback_role or f"unformatted_scalar.{kind}",
+                "raw_value": value,
+                "rounded_to_zero": bool(value != 0 and float(atom) == 0),
+                "numeric_kind": kind,
+                "model_value": predicted_atom,
+                "written_value": atom,
+                "value_changed": atom != predicted_atom,
+                "model_subtoken_count": len(model_ids),
+                "model_subtoken_ids": model_ids,
+                "model_subtokens": self._token_pieces(model_ids),
+                "written_subtoken_count": len(context_ids),
+                "written_context_subtoken_ids": context_ids,
+                "written_context_subtokens": self._token_pieces(context_ids),
+                "written_context_start": context_start,
+                "written_context_end": context_start + len(context_ids),
+            }
         else:
             self._append_atom(atom)
         self.numeric_source = record_type or "scalar"
         self.decisions.append({"category": "numeric", "numeric_kind": kind,
                                "record_type": self.numeric_source, "model_value": predicted_atom,
                                "value": atom,
+                               "numeric_feedback_format": self.numeric_feedback_format,
                                **({"numeric_intervention": intervention_trace}
-                                  if intervention_trace is not None else {})})
+                                  if override is not None and intervention_trace is not None else {}),
+                               **({"numeric_feedback": intervention_trace}
+                                  if override is None and intervention_trace is not None else {})})
         return atom
 
     @torch.no_grad()
@@ -689,6 +756,8 @@ class CausalDecoderV06:
 
     def __init__(self, worker: CadWorkerClient, predictor, *, max_actions: int = 64,
                  max_atoms_per_action: int = 4096, telemetry: InferenceTelemetry | None = None):
+        if max_actions < 1 or max_atoms_per_action < 0:
+            raise ValueError("max_actions must be positive; max_atoms_per_action must be nonnegative (0 disables it)")
         self.worker = worker
         self.predictor = predictor
         self.max_actions = max_actions
@@ -768,7 +837,8 @@ class CausalDecoderV06:
                     self.telemetry.native_action_count += 1
                 response = opened
                 write_trace(partial=True)
-                for _atom_count in range(self.max_atoms_per_action):
+                _atom_count = 0
+                while self.max_atoms_per_action <= 0 or _atom_count < self.max_atoms_per_action:
                     decision = response.get("decision")
                     if decision is None:
                         raise GenerationFailure("grammar", "missing_decision", "action ended without <es> or <em>")
@@ -844,6 +914,7 @@ class CausalDecoderV06:
                         action["body_outputs"] = committed["feature"].get("body_outputs", [])
                         exported = self.worker.request("export", output_dir=str(destination), partial=False)
                         break
+                    _atom_count += 1
                 else:
                     raise GenerationFailure("decoder", "max_atoms_per_action", "action reached its external atom bound")
                 finish_action_timing()

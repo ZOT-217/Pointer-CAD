@@ -93,6 +93,57 @@ def test_decoder_timeout_trace_retains_previous_commits_and_current_failure(tmp_
     assert trace["actions"][1]["failure"]["code"] == "sample_wall_time"
 
 
+def test_zero_per_action_atom_limit_allows_generation_to_reach_eos(tmp_path):
+    class Worker:
+        last_summary = {}
+
+        def request(self, operation, **payload):
+            if operation == "init":
+                return {"summary": {"action_index": 0, "candidate_counts": {}}}
+            if operation == "begin_action":
+                return {"summary": {"action_index": 0, "candidate_counts": {}},
+                        "snapshot": "snapshot",
+                        "decision": {"category": "grammar", "choices": ["<sx>", "<es>"]}}
+            if operation == "advance":
+                return {"decision": {"category": "grammar", "choices": ["<sx>", "<es>"]}}
+            if operation == "commit":
+                return {"feature": {"type": "Sketch", "body_outputs": []},
+                        "feature_id": "sketch_000001"}
+            if operation == "export":
+                return {"crs": None, "step": None, "result_bodies": []}
+            raise AssertionError(operation)
+
+    class Predictor:
+        decisions = []
+
+        def __init__(self):
+            self.calls = 0
+
+        def prepare(self, images):
+            assert len(images) == 8
+
+        def start_action(self, _snapshot, _summary):
+            pass
+
+        def grammar_atom(self, choices):
+            self.calls += 1
+            atom = "<es>" if self.calls == 4098 else "<sx>"
+            assert atom in choices
+            return atom
+
+    result = CausalDecoderV06(Worker(), Predictor(), max_actions=1,
+                              max_atoms_per_action=0).run(
+        ["view"] * 8, tmp_path / "unbounded-atoms", prefix_crs=None)
+
+    assert len(result.actions[0]["atoms"]) == 4098
+    assert result.actions[0]["committed"] is True
+    assert result.actions[0]["atoms"][-1] == "<es>"
+    assert result.failure["code"] == "max_actions"
+    trace = json.loads(Path(result.trace_path).read_text())
+    assert trace["actions"][0]["committed"] is True
+    assert trace["actions"][0]["atoms"][-1] == "<es>"
+
+
 def test_geometry_evaluator_records_missing_ground_truth_without_aborting_batch(tmp_path):
     result = evaluate({"sample_id": "missing", "mode": "image_to_cad",
                        "gt_crs": str(tmp_path / "missing-crs.json"),

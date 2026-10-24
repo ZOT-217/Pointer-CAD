@@ -135,11 +135,15 @@ def run_branch(model, processor, labels, plan, seed, args, *, score_only=False,
 
     telemetry = InferenceTelemetry(next(model.parameters()).device)
     predictor = ModelPredictorV06(model, processor, labels, use_cache=False,
-                                  diagnose_sketch=True, telemetry=telemetry)
+                                  diagnose_sketch=True, telemetry=telemetry,
+                                  max_qwen_tokens=getattr(args, "max_qwen_tokens", 8192),
+                                  numeric_feedback_format=getattr(args, "numeric_feedback_format", "raw"))
     prefix = plan["gt_action_atoms"][:seed["prefix_atoms"]]
     trace = {"seed": seed, "gt_prefix_atoms": prefix, "score_only": score_only,
              "qwen_cache": "off", "decoder_numerics": "bf16-flash_attention_2",
              "grammar_runtime": "reference",
+             "numeric_feedback_format": predictor.numeric_feedback_format,
+             "max_new_atoms": args.max_new_atoms, "max_qwen_tokens": predictor.max_qwen_tokens,
              "generated_atoms": [], "model_predicted_atoms": [],
              "decisions": [], "curve_list_decisions": [],
              "first_generated_vs_gt_divergence": None, "closed_sketch": False,
@@ -152,6 +156,8 @@ def run_branch(model, processor, labels, plan, seed, args, *, score_only=False,
     started = time.perf_counter()
     curves_so_far = seed["after_curve"]
     same_gt_loop = True
+    generated_start = 0
+    seed_qwen_subtokens = 0
     try:
         with _sample_alarm(args.branch_timeout_seconds):
             with CadWorkerClient(cad_python=args.cad_python, b3_source=args.b3_source,
@@ -172,7 +178,10 @@ def run_branch(model, processor, labels, plan, seed, args, *, score_only=False,
                 first_decision = response.get("decision")
                 if first_decision is None or first_decision["category"] != "grammar" or "<sx>" not in first_decision["choices"]:
                     raise ValueError(f"seed does not end at a live Curve-list decision: {seed}")
-                while len(trace["generated_atoms"]) < (1 if score_only else args.max_new_atoms):
+                generated_start = len(predictor.action_ids)
+                seed_qwen_subtokens = generated_start
+                atom_limit = 1 if score_only else args.max_new_atoms
+                while atom_limit == 0 or len(trace["generated_atoms"]) < atom_limit:
                     decision = response.get("decision")
                     if decision is None:
                         raise GenerationFailure("grammar", "missing_decision", "no decision before Sketch closure")
@@ -272,6 +281,7 @@ def run_branch(model, processor, labels, plan, seed, args, *, score_only=False,
                         committed = worker.request("commit", final=atom == "<em>")
                         trace["committed"] = True
                         trace["committed_feature_type"] = committed["feature"]["type"]
+                        trace["committed_feature"] = committed["feature"]
                         trace["termination"] = "closed_and_committed"
                         break
                 else:
@@ -281,6 +291,8 @@ def run_branch(model, processor, labels, plan, seed, args, *, score_only=False,
         trace["termination"] = "timeout" if isinstance(exc, GenerationTimeout) else "typed_failure"
     trace["qwen_telemetry"] = telemetry.as_dict(synchronize_cuda=trace["termination"] != "timeout")
     trace["wall_seconds"] = time.perf_counter() - started
+    trace["generated_qwen_subtokens"] = max(0, len(predictor.action_ids) - generated_start)
+    trace["gt_seed_qwen_subtokens"] = seed_qwen_subtokens
     if numeric_intervention is not None:
         trace["numeric_alignment"] = numeric_intervention.as_dict()
     return trace

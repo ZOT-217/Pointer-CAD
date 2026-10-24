@@ -422,6 +422,70 @@ def test_numeric_override_writes_replacement_subtokens_into_context():
     torch.testing.assert_close(model.seen_embeddings[0, -1], torch.full((4,), 17.0))
 
 
+@pytest.mark.parametrize(("mode", "expected"), [
+    ("sig6", "0.0182346"),
+    ("fixed3", "0.018"),
+])
+def test_short_scalar_feedback_is_written_to_context_and_worker_atom(mode, expected):
+    predictor, model = _tiny_predictor()
+    predictor.numeric_feedback_format = mode
+    predictor.action_atoms = ["<ss>", "<sx>", "<line>", "<lv>"]
+    with torch.no_grad():
+        model.numeric_heads.scalar.bias.fill_(0.018234567)
+    predictor.collator._encode_atom = lambda atom: list(range(40, 40 + len(atom)))
+    raw_value = format(float(model.numeric_heads.scalar.bias.item()), ".17g")
+    token_ids = torch.tensor(list(range(40, 40 + len(expected))), dtype=torch.long)
+    expected_embeddings = torch.arange(token_ids.numel() * 4, dtype=torch.float32).reshape(-1, 4)
+    with torch.no_grad():
+        model.base_model.embedding.weight[token_ids] = expected_embeddings
+
+    written = predictor.numeric_atom("LENGTH")
+
+    assert written == expected
+    assert predictor.action_atoms[-1] == written
+    feedback = predictor.decisions[-1]["numeric_feedback"]
+    assert feedback["role"] == "sketch.local_curves[0].start_point.x"
+    assert feedback["model_value"] == raw_value
+    assert feedback["written_value"] == written
+    assert feedback["applied"] is True
+    assert feedback["written_subtoken_count"] == len(expected)
+    assert predictor.action_ids == feedback["written_context_subtoken_ids"]
+    assert predictor.action_ids == list(range(40, 40 + len(written)))
+    predictor._hidden()
+    torch.testing.assert_close(model.seen_embeddings[0, -len(token_ids):], expected_embeddings)
+
+
+def test_fixed_precision_zero_rounding_is_traced_and_non_line_values_stay_raw():
+    predictor, model = _tiny_predictor()
+    predictor.numeric_feedback_format = "fixed3"
+    predictor.action_atoms = ["<ss>", "<sx>", "<line>", "<lv>"]
+    with torch.no_grad():
+        model.numeric_heads.scalar.bias.fill_(0.0004)
+    assert predictor.numeric_atom("LENGTH") == "0.000"
+    assert predictor.decisions[-1]["numeric_feedback"]["rounded_to_zero"] is True
+
+    other, other_model = _tiny_predictor()
+    other.numeric_feedback_format = "fixed3"
+    other.action_atoms = ["<ss>", "<sx>", "<circle>", "<lv>"]
+    with torch.no_grad():
+        other_model.numeric_heads.scalar.bias.fill_(0.018234567)
+    expected_raw = format(float(other_model.numeric_heads.scalar.bias.item()), ".17g")
+    assert other.numeric_atom("LENGTH") == expected_raw
+    assert other.decisions[-1]["numeric_feedback"]["applied"] is False
+
+
+def test_raw_scalar_feedback_remains_the_default_serialization():
+    predictor, model = _tiny_predictor()
+    predictor.action_atoms = ["<ss>", "<sx>", "<line>", "<lv>"]
+    with torch.no_grad():
+        model.numeric_heads.scalar.bias.fill_(0.018234567)
+    expected_raw = format(float(model.numeric_heads.scalar.bias.item()), ".17g")
+
+    assert predictor.numeric_feedback_format == "raw"
+    assert predictor.numeric_atom("LENGTH") == expected_raw
+    assert "numeric_feedback" not in predictor.decisions[-1]
+
+
 def _predicted_frame(values):
     predictor, model = _tiny_predictor()
     with torch.no_grad():
