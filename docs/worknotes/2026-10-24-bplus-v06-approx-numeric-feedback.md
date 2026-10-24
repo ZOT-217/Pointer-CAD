@@ -14,4 +14,10 @@ The inference predictor adds optional `raw`, `sig6` (`.6g`) and `fixed3` (`.3f`)
 - The raw comparison row is reconstructed from the saved Numeric Rescue summary/trace; its total generated Qwen Subtokens are re-encoded with the exact loaded checkpoint tokenizer because the original prefix trace did not record that total. The historical raw GPU run is not repeated.
 - GPU quality and latency results are pending; no result is inferred from preparation tests.
 
+## Runner Entry-Point Follow-up
+
+The first manually launched ACP attempt stopped before model loading because the runner called `write_json` although it imported that helper as `write_exclusive_json`. The output directory was left empty. The CPU follow-up also caught two later entry-point errors that helper-only tests had missed: `_prefix_summary` referenced `plan` without receiving it, and three status prints passed `flush=True` to `json.dumps` instead of `print`. These are fixed. The runner now accepts an existing empty output directory for this retry and still refuses to overwrite a nonempty one.
+
+Validation ran a mocked end-to-end `main()` path without loading a checkpoint, initializing CUDA, or launching CAD: `.6g` success, `.6g` failure followed by `.3f` success, and both modes failing; each path exercised trace, summary, JSONL, report, and status output. It also verified that nonempty output is preserved and rejected before model loading. The focused suite covering the runner, inference, free-generation benchmark, and prefix-divergence modules passed: 36 passed, 1 skipped, with one expected CUDA-discovery warning in the CPU-only environment. `git diff --check` passed. No approximate-feedback GPU generation has completed yet; the original attempt failed before model load, so there is no new quality or runtime measurement.
+
 See [the experiment config](../../benchmarks/pointer_v06_approx_numeric_feedback_20261024/config.json) and [ACP command](../../benchmarks/pointer_v06_approx_numeric_feedback_20261024/report.md).

@@ -133,7 +133,7 @@ def _saved_raw_result(reference, seed, collator):
     }
 
 
-def _prefix_summary(trace, mode, seed):
+def _prefix_summary(trace, mode, seed, plan):
     feedback = _feedback_rows([
         row for decision in trace.get("decisions", [])
         for row in decision.get("model_trace", [])
@@ -350,8 +350,10 @@ def main():
     if (reference.get("global_step") != 10966 or reference.get("sample_id") != "sample-20329"
             or reference.get("numerics") != "bf16-flash_attention_2" or reference.get("qwen_cache") != "off"):
         raise ValueError("reference does not match sample-20329 step-10966 BF16 FlashAttention/Cache-OFF")
-    args.output_dir.mkdir(parents=True, exist_ok=False)
-    write_json(args.output_dir / "offline-inspection.json", {
+    args.output_dir.mkdir(parents=True, exist_ok=True)
+    if any(args.output_dir.iterdir()):
+        raise FileExistsError(f"refusing to overwrite nonempty output directory: {args.output_dir}")
+    write_exclusive_json(args.output_dir / "offline-inspection.json", {
         "sample_id": plan["sample_id"], "seed": seed, "images": plan["images"],
         "checkpoint": str(args.checkpoint), "reference_summary": str(args.reference_summary),
         "per_action_atom_limit": 0, "wall_timeout_seconds": args.wall_timeout_seconds,
@@ -384,15 +386,15 @@ def main():
         trace = run_branch(model, processor, labels, plan, seed, args)
         trace["trace_file"] = f"trace-gt-prefix-{mode}.json"
         trace["numeric_feedback_format"] = mode
+        result = _prefix_summary(trace, mode, seed, plan)
         write_exclusive_json(args.output_dir / trace["trace_file"], trace)
-        result = _prefix_summary(trace, mode, seed)
         results.append(result)
         print(json.dumps({"request": result["request"], "mode": mode,
                           "termination": result["termination"], "autonomous_es": result["autonomous_es"],
                           "commit_success": result["commit_success"],
                           "curves": result["total_curve_count_in_sketch"],
                           "atoms": result["generated_atom_count"],
-                          "wall_seconds": time.perf_counter() - started}, flush=True))
+                          "wall_seconds": time.perf_counter() - started}), flush=True)
         if result["autonomous_es"] and result["commit_success"]:
             selected_mode = mode
             break
@@ -424,7 +426,7 @@ def main():
                           "termination": result["termination"], "autonomous_es": result["autonomous_es"],
                           "commit_success": result["commit_success"], "curves": result["generated_curve_count"],
                           "atoms": result["generated_atom_count"], "warm_seconds": result["warm_seconds"],
-                          "trace": result["trace"]}, flush=True))
+                          "trace": result["trace"]}), flush=True)
 
     git_dir = "/mnt/afs/L202500475/Pointer-CAD/.git/worktrees/Pointer-CAD-bplus-inference-p1-fixes-20261022"
     revision = subprocess.run(
@@ -444,7 +446,7 @@ def main():
         "output_dir": str(args.output_dir), "selected_image_to_cad_mode": selected_mode,
         "results": results,
     }
-    write_json(args.output_dir / "summary.json", summary)
+    write_exclusive_json(args.output_dir / "summary.json", summary)
     with (args.output_dir / "results.jsonl").open("x", encoding="utf-8") as stream:
         for row in results:
             stream.write(json.dumps(row, ensure_ascii=False, allow_nan=False) + "\n")
@@ -452,7 +454,7 @@ def main():
     print(json.dumps({"summary": str(args.output_dir / "summary.json"),
                       "report": str(args.output_dir / "report.md"),
                       "selected_image_to_cad_mode": selected_mode,
-                      "gpu_executed": True}, flush=True))
+                      "gpu_executed": True}), flush=True)
 
 
 if __name__ == "__main__":
