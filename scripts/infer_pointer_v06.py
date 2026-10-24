@@ -104,7 +104,7 @@ def main() -> None:
         sub.add_argument("--qwen-cache", choices=("off", "action"), default="off")
         sub.add_argument("--grammar-runtime", choices=("reference", "cached"), default="reference")
         sub.add_argument("--numeric-feedback-format", choices=("raw", "sig6", "fixed3"), default="raw",
-                         help="Scalar Head feedback text: raw=.17g, sig6=.6g, fixed3=.3f")
+                         help="Scalar Head feedback text: raw=training repr(float), sig6=.6g, fixed3=.3f")
         sub.add_argument("--sample-timeout-seconds", type=float, default=0.0,
                          help="request wall-time limit; 0 disables the Python timer")
         sub.add_argument("--diagnose-sketch", action="store_true")

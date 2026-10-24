@@ -3,9 +3,13 @@ from __future__ import annotations
 
 import json
 
+import pytest
+import torch
+
 from scripts.probe_pointer_v06_numeric_serialization import (
-    SCALAR_POSITIONS, _build_conditions, _tokenize_conditions,
+    DEFAULT_BASELINE_TRACE, SCALAR_POSITIONS, _build_conditions, _tokenize_conditions,
 )
+from tests.test_pointer_v06_inference import _tiny_predictor
 
 
 def _fixtures(tmp_path):
@@ -66,3 +70,19 @@ def test_tokenizer_observes_distinct_short_and_long_strings():
     assert rows[0]["scalar_subtokens"][0]["subtoken_ids"] != rows[1]["scalar_subtokens"][0]["subtoken_ids"]
     assert rows[0]["scalar_subtokens"][0]["same_float"] is True
     assert rows[1]["scalar_subtokens"][0]["same_float"] is True
+
+
+@pytest.mark.skipif(not DEFAULT_BASELINE_TRACE.is_file(), reason="saved sample-20329 trace unavailable")
+def test_saved_20329_predicted_scalars_use_default_training_serialization():
+    trace = json.loads(DEFAULT_BASELINE_TRACE.read_text())
+    predictor, model = _tiny_predictor()
+    assert predictor.numeric_feedback_format == "raw"
+    for text in [trace["generated_atoms"][index] for index in (3, 5, 7, 9)]:
+        with torch.no_grad():
+            model.numeric_heads.scalar.bias.fill_(float(text))
+        expected = repr(float(model.numeric_heads.scalar.bias.item()))
+        assert expected == repr(float(text))
+        start = len(predictor._all_ids())
+        assert predictor.numeric_atom("LENGTH") == expected
+        assert predictor._all_ids()[start:] == predictor.collator._encode_atom(expected)
+        assert predictor.decisions[-1]["numeric_feedback_format"] == "raw"

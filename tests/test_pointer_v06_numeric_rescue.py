@@ -84,7 +84,7 @@ def test_numeric_override_serializes_replacement_and_next_forward_reads_written_
     original_encode = predictor.collator._encode_atom
 
     def encode(atom):
-        if atom == "42":
+        if atom == "42.0":
             return [60, 61]
         if atom == "-0.04":
             return [62]
@@ -103,7 +103,7 @@ def test_numeric_override_serializes_replacement_and_next_forward_reads_written_
 
     assert predictor.numeric_atom("LENGTH", numeric_override=replace) == "-0.04"
     intervention = predictor.last_numeric_intervention
-    assert seen_callback == [(4, "LENGTH", "42")]
+    assert seen_callback == [(4, "LENGTH", "42.0")]
     assert intervention["model_subtoken_count"] == 2
     assert intervention["written_subtoken_count"] == 1
     assert intervention["written_context_subtoken_ids"] == [62]

@@ -451,7 +451,7 @@ class ModelPredictorV06:
     def _sketch_coordinate_role(self, kind: str, record_type: str | None) -> str | None:
         # The diagnostic formatting is deliberately limited to scalar LENGTH
         # values inside local Sketch geometry. Structured Record values and
-        # non-Sketch dimensions retain the historical serialization.
+        # non-Sketch dimensions retain the default training serialization.
         if (record_type is not None or kind != "LENGTH" or not self.action_atoms
                 or self.action_atoms[0] != "<ss>" or "<sx>" not in self.action_atoms):
             return None
@@ -470,7 +470,7 @@ class ModelPredictorV06:
 
     def _format_numeric_feedback(self, value: float) -> str:
         if self.numeric_feedback_format == "raw":
-            return format(value, ".17g")
+            return repr(float(value))
         if self.numeric_feedback_format == "sig6":
             return format(value, ".6g")
         if self.numeric_feedback_format == "fixed3":
@@ -648,7 +648,7 @@ class ModelPredictorV06:
             minimum = 1 if "<result_bodies>" in self.action_atoms else 0
             predicted_atom = str(max(minimum, round(value)))
         else:
-            predicted_atom = format(value, ".17g")
+            predicted_atom = repr(float(value))
         atom_position = len(self.action_atoms)
         override = numeric_override(atom_position, kind, predicted_atom) if numeric_override else None
         atom = predicted_atom

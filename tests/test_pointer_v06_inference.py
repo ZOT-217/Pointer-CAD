@@ -378,9 +378,9 @@ def test_typed_pointer_uses_generated_marker_and_feedback_after_its_last_subtoke
 def test_record_values_feed_later_numeric_context_then_scalar_head():
     predictor, _ = _tiny_predictor()
     assert predictor.grammar_atom(("<frame>",)) == "<frame>"
-    assert [predictor.numeric_atom("LENGTH") for _ in range(12)] == [format(value, ".17g") for value in FRAME3]
+    assert [predictor.numeric_atom("LENGTH") for _ in range(12)] == [repr(float(value)) for value in FRAME3]
     assert predictor.record_values == []
-    assert predictor.numeric_atom("SCALAR") == "42"
+    assert predictor.numeric_atom("SCALAR") == "42.0"
 
 
 def test_numeric_override_writes_replacement_subtokens_into_context():
@@ -390,7 +390,7 @@ def test_numeric_override_writes_replacement_subtokens_into_context():
     original_encode = predictor.collator._encode_atom
 
     def encode(atom):
-        if atom == "42":
+        if atom == "42.0":
             return [60, 61]
         if atom == replacement:
             return [62]
@@ -412,7 +412,7 @@ def test_numeric_override_writes_replacement_subtokens_into_context():
     )
     assert result == replacement
     record = predictor.last_numeric_intervention
-    assert record["model_value"] == "42"
+    assert record["model_value"] == "42.0"
     assert record["written_value"] == replacement
     assert record["model_subtoken_count"] == 2
     assert record["written_subtoken_count"] == 1
@@ -433,7 +433,7 @@ def test_short_scalar_feedback_is_written_to_context_and_worker_atom(mode, expec
     with torch.no_grad():
         model.numeric_heads.scalar.bias.fill_(0.018234567)
     predictor.collator._encode_atom = lambda atom: list(range(40, 40 + len(atom)))
-    raw_value = format(float(model.numeric_heads.scalar.bias.item()), ".17g")
+    raw_value = repr(float(model.numeric_heads.scalar.bias.item()))
     token_ids = torch.tensor(list(range(40, 40 + len(expected))), dtype=torch.long)
     expected_embeddings = torch.arange(token_ids.numel() * 4, dtype=torch.float32).reshape(-1, 4)
     with torch.no_grad():
@@ -469,7 +469,7 @@ def test_fixed_precision_zero_rounding_is_traced_and_non_line_values_stay_raw():
     other.action_atoms = ["<ss>", "<sx>", "<circle>", "<lv>"]
     with torch.no_grad():
         other_model.numeric_heads.scalar.bias.fill_(0.018234567)
-    expected_raw = format(float(other_model.numeric_heads.scalar.bias.item()), ".17g")
+    expected_raw = repr(float(other_model.numeric_heads.scalar.bias.item()))
     assert other.numeric_atom("LENGTH") == expected_raw
     assert other.decisions[-1]["numeric_feedback"]["applied"] is False
 
@@ -479,11 +479,53 @@ def test_raw_scalar_feedback_remains_the_default_serialization():
     predictor.action_atoms = ["<ss>", "<sx>", "<line>", "<lv>"]
     with torch.no_grad():
         model.numeric_heads.scalar.bias.fill_(0.018234567)
-    expected_raw = format(float(model.numeric_heads.scalar.bias.item()), ".17g")
+    expected_raw = repr(float(model.numeric_heads.scalar.bias.item()))
 
     assert predictor.numeric_feedback_format == "raw"
     assert predictor.numeric_atom("LENGTH") == expected_raw
     assert "numeric_feedback" not in predictor.decisions[-1]
+
+
+def test_default_numeric_text_and_qwen_spans_match_training_contract():
+    from transformers import AutoProcessor
+    from scripts.pointer_v05_scaleup_common import MODEL
+
+    if not MODEL.is_dir():
+        pytest.skip("local Qwen Processor unavailable")
+    processor = AutoProcessor.from_pretrained(MODEL, local_files_only=True, use_fast=False)
+    values = (0.0, 1.0, 0.03, -0.04, 0.002, 0.011999999999999999)
+    predictor, _ = _tiny_predictor()
+    predictor.collator.tokenizer = processor.tokenizer
+    predictor.tokenizer = processor.tokenizer
+    predictor.record_type = "FRAME3"
+    predictor.record_values = list(values)
+
+    for value in values:
+        start = len(predictor._all_ids())
+        expected = repr(float(value))
+        expected_ids = predictor.collator._encode_atom(expected)
+        assert predictor.numeric_atom("LENGTH") == expected
+        assert predictor._all_ids()[start:] == expected_ids
+        assert len(predictor._all_ids()) == start + len(expected_ids)
+        assert predictor.decisions[-1]["record_type"] == "FRAME3"
+    assert predictor.record_values == []
+
+    scalar, model = _tiny_predictor()
+    scalar.collator.tokenizer = processor.tokenizer
+    scalar.tokenizer = processor.tokenizer
+    with torch.no_grad():
+        model.numeric_heads.scalar.bias.fill_(0.03)
+    expected = repr(float(model.numeric_heads.scalar.bias.item()))
+    assert scalar.numeric_atom("LENGTH") == expected
+    assert scalar.action_ids == scalar.collator._encode_atom(expected)
+
+    ordinal, ordinal_model = _tiny_predictor()
+    ordinal.collator.tokenizer = processor.tokenizer
+    ordinal.action_atoms = ["<result_bodies>"]
+    with torch.no_grad():
+        ordinal_model.numeric_heads.scalar.bias.fill_(-3.2)
+    assert ordinal.numeric_atom("INTEGER") == "1"
+    assert ordinal.action_ids == ordinal.collator._encode_atom("1")
 
 
 def _predicted_frame(values):
