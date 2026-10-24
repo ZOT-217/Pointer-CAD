@@ -35,6 +35,7 @@ def _feedback_rows(predictor_rows):
             "role": feedback.get("role"),
             "format": feedback.get("format"),
             "applied": feedback.get("applied"),
+            "numeric_kind": feedback.get("numeric_kind"),
             "raw_value": feedback.get("model_value"),
             "written_value": feedback.get("written_value"),
             "raw_subtoken_count": feedback.get("model_subtoken_count"),
@@ -44,6 +45,74 @@ def _feedback_rows(predictor_rows):
             "rounded_to_zero": feedback.get("rounded_to_zero", False),
         })
     return rows
+
+
+def _scalar_token_counts(rows):
+    coordinates = [row for row in rows
+                   if (row.get("role") or "").startswith("sketch.local_curves[")]
+    return {
+        "scalar_feedback_subtokens": sum(row.get("written_subtoken_count") or 0 for row in rows),
+        "coordinate_model_subtokens": sum(row.get("raw_subtoken_count") or 0 for row in coordinates),
+        "coordinate_context_subtokens": sum(row.get("written_subtoken_count") or 0 for row in coordinates),
+        "formatted_coordinate_slots": sum(bool(row.get("applied")) for row in coordinates),
+    }
+
+
+def _saved_raw_result(reference, seed, collator):
+    baseline = next((row for row in reference.get("results", []) if row.get("mode") == "baseline"), None)
+    if baseline is None:
+        raise ValueError("reference summary is missing its saved raw-format baseline")
+    trace_path = Path(baseline["source_trace"])
+    trace = json.loads(trace_path.read_text(encoding="utf-8"))
+    if (trace.get("seed", {}).get("prefix_atoms") != seed["prefix_atoms"]
+            or trace.get("seed", {}).get("after_curve") != seed["after_curve"]
+            or trace.get("qwen_cache") != "off"
+            or trace.get("decoder_numerics") != "bf16-flash_attention_2"):
+        raise ValueError("saved raw trace does not match the requested GT prefix and inference numerics")
+    numeric_rows = []
+    convert = getattr(collator.tokenizer, "convert_ids_to_tokens", None)
+    for slot in baseline.get("numeric_slots", []):
+        ids = slot.get("written_context_subtoken_ids", [])
+        pieces = convert(ids) if convert is not None else None
+        if isinstance(pieces, str):
+            pieces = [pieces]
+        numeric_rows.append({
+            "role": f"sketch.local_curves[3].{slot['slot_role']}",
+            "format": "raw", "applied": False, "numeric_kind": "LENGTH",
+            "raw_value": slot["model_value"], "written_value": slot["written_value"],
+            "raw_subtoken_count": slot["model_subtoken_count"],
+            "written_subtoken_count": slot["written_subtoken_count"],
+            "written_token_ids": ids, "written_tokens": pieces,
+            "rounded_to_zero": False,
+        })
+    atoms = trace.get("generated_atoms", [])
+    if len(atoms) != baseline.get("generated_atoms"):
+        raise ValueError("saved raw trace Atom count differs from its result summary")
+    generated_subtokens = sum(len(collator._encode_atom(atom)) for atom in atoms)
+    counts = _scalar_token_counts(numeric_rows)
+    terminal = baseline.get("terminal_decision") or {}
+    return {
+        "request": "gt_prefix_through_curve_3", "feedback_mode": "raw",
+        "termination": baseline.get("termination"),
+        "termination_class": "historical_48_atom_bound",
+        "failure": trace.get("failure"),
+        "autonomous_es": "<es>" in atoms,
+        "commit_attempted": baseline.get("closed_sketch", False),
+        "commit_success": baseline.get("committed", False),
+        "generated_curve_count": sum(atom in CURVE_ATOMS for atom in atoms),
+        "total_curve_count_in_sketch": seed["after_curve"] +
+        sum(atom in CURVE_ATOMS for atom in atoms),
+        "generated_atom_count": len(atoms),
+        "generated_qwen_subtokens": generated_subtokens,
+        **counts, "scalar_feedback": numeric_rows,
+        "curve_4_decision": ({
+            "prediction": terminal.get("prediction"),
+            "continue_minus_best_exit_logit": terminal.get("margin"),
+            "es_legal": terminal.get("es_legal"), "es_rank": terminal.get("es_rank"),
+        } if terminal else None),
+        "warm_seconds": baseline.get("wall_seconds"),
+        "trace": str(trace_path), "qwen_telemetry": baseline.get("qwen_telemetry"),
+    }
 
 
 def _prefix_summary(trace, mode, seed):
@@ -66,6 +135,7 @@ def _prefix_summary(trace, mode, seed):
         classification = "typed_failure"
     else:
         classification = termination or "unknown"
+    counts = _scalar_token_counts(feedback)
     return {
         "request": "gt_prefix_through_curve_3",
         "feedback_mode": mode,
@@ -79,8 +149,7 @@ def _prefix_summary(trace, mode, seed):
         "total_curve_count_in_sketch": seed["after_curve"] + curves,
         "generated_atom_count": len(trace.get("generated_atoms", [])),
         "generated_qwen_subtokens": trace.get("generated_qwen_subtokens"),
-        "scalar_feedback_subtokens": sum(
-            row["written_subtoken_count"] or 0 for row in feedback if row["applied"]),
+        **counts,
         "scalar_feedback": feedback,
         "curve_4_decision": ({
             "prediction": exit_row["prediction"],
@@ -118,6 +187,7 @@ def _image_summary(trace_path, mode, wall_seconds, fallback_failure=None):
                    and row["sketch_diagnostic"].get("lines_so_far") == 4), None)
     diagnostic = curve4.get("sketch_diagnostic") if curve4 else None
     timings = trace.get("timings", {})
+    counts = _scalar_token_counts(feedback)
     return {
         "request": "image_to_cad_empty_state_first_action",
         "feedback_mode": mode,
@@ -132,8 +202,7 @@ def _image_summary(trace_path, mode, wall_seconds, fallback_failure=None):
         "total_curve_count_in_sketch": sum(atom in CURVE_ATOMS for atom in atoms),
         "generated_atom_count": len(atoms),
         "generated_qwen_subtokens": timings.get("generated_qwen_subtokens"),
-        "scalar_feedback_subtokens": sum(
-            row["written_subtoken_count"] or 0 for row in feedback if row["applied"]),
+        **counts,
         "scalar_feedback": feedback,
         "curve_4_decision": ({
             "prediction": curve4.get("prediction"),
@@ -156,8 +225,8 @@ def _report(summary):
         "GT prefix run starts after Curve 3 (53 Atoms). Feedback formatting applies only to Scalar Head LENGTH values in live Sketch Line endpoint slots; the same written value goes to the Qwen context and CAD Worker.",
         f"Qwen token limit {summary['max_qwen_tokens']} from model capacity {summary['model_context_capacity']}; per-Action Atom cap disabled; request deadline {summary['wall_timeout_seconds']}s.",
         "",
-        "| Request | Mode | Auto es | Commit attempt/success | Curves | Atoms | Qwen subtokens | Scalar feedback subtokens | Curve-4 margin/top-1 | Warm s | Stop |",
-        "|---|---|---|---|---:|---:|---:|---:|---|---:|---|",
+        "| Request | Mode | Auto es | Commit attempt/success | Curves | Atoms | Qwen subtokens | Scalar FB tokens | Coordinate raw/written | Curve-4 margin/top-1 | Warm s | Stop |",
+        "|---|---|---|---|---:|---:|---:|---:|---:|---|---:|---|",
     ]
     for row in summary["results"]:
         site = row.get("curve_4_decision") or {}
@@ -169,6 +238,7 @@ def _report(summary):
             f"{row['commit_attempted']}/{row['commit_success']} | "
             f"{row['total_curve_count_in_sketch']} | {row['generated_atom_count']} | "
             f"{row.get('generated_qwen_subtokens')} | {row['scalar_feedback_subtokens']} | "
+            f"{row['coordinate_model_subtokens']}/{row['coordinate_context_subtokens']} | "
             f"{decision} | {warm:.3f} | {row['termination_class']} |"
         )
     lines.extend(["", "## Scalar Feedback", ""])
@@ -219,6 +289,7 @@ def main():
     from models.crs_pointercad.inference_v06 import (
         GenerationTimeout, InferenceTelemetry, ModelPredictorV06, image_to_cad,
     )
+    from models.crs_pointercad.sequence import Stage2QwenCollator
     import torch
 
     args.b3_source = args.b3_source or DEFAULT_B3
@@ -248,13 +319,14 @@ def main():
     if (step != 10966 or next(decoder.parameters()).dtype != torch.bfloat16
             or decoder.config._attn_implementation != "flash_attention_2"):
         raise ValueError("expected final step-10966 BF16/FlashAttention checkpoint")
+    collator = Stage2QwenCollator(processor, grammar_vocabulary={atom: index for index, atom in enumerate(labels)})
     model_context_capacity = int(decoder.config.max_position_embeddings)
     max_qwen_tokens = args.max_qwen_tokens or model_context_capacity
     if max_qwen_tokens > model_context_capacity:
         raise ValueError("max-qwen-tokens exceeds the model's configured context capacity")
     model.eval()
 
-    results = []
+    results = [_saved_raw_result(reference, seed, collator)]
     selected_mode = None
     for mode in ("sig6", "fixed3"):
         if mode == "fixed3" and results and results[-1]["commit_success"]:

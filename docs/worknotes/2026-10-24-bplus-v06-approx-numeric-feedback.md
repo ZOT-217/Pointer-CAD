@@ -10,6 +10,7 @@ The inference predictor adds optional `raw`, `sig6` (`.6g`) and `fixed3` (`.3f`)
 
 - `tests/test_pointer_v06_inference.py`: checks `.6g` and `.3f` output, unchanged `raw` default, restricted scope, zero-rounding diagnostics, and that a following Qwen Forward consumes the formatted Token embeddings.
 - `tests/test_pointer_v06_freegen_benchmark.py`: exercises the zero Atom limit through 4097 continued atoms before model-selected `<es>`, beyond the previous default bound of 4096.
+- The raw comparison row is reconstructed from the saved Numeric Rescue summary/trace; its total generated Qwen Subtokens are re-encoded with the exact loaded checkpoint tokenizer because the original prefix trace did not record that total. The historical raw GPU run is not repeated.
 - GPU quality and latency results are pending; no result is inferred from preparation tests.
 
 See [the experiment config](../../benchmarks/pointer_v06_approx_numeric_feedback_20261024/config.json) and [ACP command](../../benchmarks/pointer_v06_approx_numeric_feedback_20261024/report.md).

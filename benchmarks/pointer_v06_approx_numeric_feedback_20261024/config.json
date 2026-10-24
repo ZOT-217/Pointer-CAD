@@ -4,6 +4,7 @@
   "checkpoint": "/mnt/afs/L202500475/experiments/pointer-v06-b4-train2k-20261021/training/train2k-ddp2-owner-state-context/step-00010966.pt",
   "global_step": 10966,
   "base_commit": "31d1d25",
+  "prepared_commit": "8176c31",
   "mode_a_reference": "saved raw-format run in pointer-v06-prefix-divergence-20329-20261024/trace-after-curve-3.json",
   "gt_prefix_atoms": 53,
   "prefix_condition": "through the third Curve in the first Sketch",

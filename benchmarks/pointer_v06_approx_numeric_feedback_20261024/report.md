@@ -21,7 +21,7 @@ timeout --kill-after=15s 50m /root/miniconda/envs/PointerCAD/bin/python -u scrip
   --output-dir /mnt/afs/L202500475/outputs/pointer-v06-approx-numeric-feedback-20329-20261024
 ```
 
-The runner reuses the saved prefix-divergence traces and image paths. It stores each prefix trace separately, plus the optional `image_to_cad` generation trace, `summary.json`, `results.jsonl`, and a generated report. A timeout is recorded as time-censored. No ACP job has been started by Codex.
+The raw A row is reconstructed from the saved Numeric Rescue summary and prefix trace; its generated Qwen Subtoken total is re-encoded with the loaded checkpoint tokenizer because the old trace did not store that total. No raw GPU run is repeated. The runner also reuses the saved image paths. It stores each new prefix trace separately, plus the optional `image_to_cad` generation trace, `summary.json`, `results.jsonl`, and a generated report. A timeout is recorded as time-censored. No ACP job has been started by Codex.
 
 ## Result Status
 
