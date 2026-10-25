@@ -178,7 +178,7 @@ def run(args):
     for row in manifest["records"]:
         key, split = tuple(row["identity"]), row["split"]
         source = sources[split][key]
-        if row["overlay"] != str(selection["_index_path"].parent / source["overlay"]):
+        if row["overlay"] != str(selection["_overlay_root"] / source["overlay"]):
             raise ValueError("manifest overlay differs from canonical selection")
         subset[split].append(source)
     corpora = {}

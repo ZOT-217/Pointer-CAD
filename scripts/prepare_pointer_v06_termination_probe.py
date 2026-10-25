@@ -120,7 +120,7 @@ def main():
     args = parser.parse_args()
     sys.path.insert(0, str(args.b3_source / "src"))
     selection = json.loads(args.selection.read_text())
-    root = args.selection.parent
+    root = Path(selection.get("overlay_root", args.selection.parent)).resolve()
     if args.list_candidates:
         for row in selection["validation_records"]:
             item = candidate_summary(row, root)

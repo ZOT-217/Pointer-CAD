@@ -159,8 +159,8 @@ def run(args, rank, invocation_started):
         args.output.mkdir(parents=True, exist_ok=True)
         path = from_rank_zero(rank, lambda: latest_checkpoint(args.output))
         selection = from_rank_zero(rank, lambda: load_v06_selection(args.selection))
-        if args.require_full_selection and selection["selection_purpose"] != "full_train2k":
-            raise ValueError("long v0.6 training requires 2048 Train2K and 128 fixed E1 records")
+        if args.require_full_selection and selection["selection_purpose"] not in {"full_train2k", "full_train8k"}:
+            raise ValueError("long v0.6 training requires a full Train2K or Train8K selection and 128 fixed E1 records")
         train_ids = {tuple(row["identity"]) for row in selection["records"]}
         validation_ids = {tuple(row["identity"]) for row in selection["validation_records"]}
         fixed_train_ids = set(map(tuple, selection["fit_record_identities"]))
@@ -202,6 +202,7 @@ def run(args, rank, invocation_started):
                         "scripts/train_pointer_v05_scaleup.py", "scripts/pointer_v05_scaleup_common.py",
                         "scripts/train_provisional_v2_vlm.py", "scripts/train_pointer_v05_vlm.py",
                         "scripts/pointer_v05_continuation.py", "scripts/prepare_pointer_v06_train2k.py",
+                        "scripts/prepare_pointer_v06_train8k.py",
                         *(str(file.relative_to(ROOT)) for file in sorted((ROOT / "models/crs_pointercad").glob("*.py"))))
         sources = from_rank_zero(rank, lambda: {name: sha(ROOT / name) for name in source_paths})
         metadata = {"checkpoint_format": FORMAT, "representation": "pointer/0.3",
@@ -213,7 +214,8 @@ def run(args, rank, invocation_started):
                     "numeric_head_profile": "v05", "final_root_objective": "INTEGER scalar SmoothL1(beta=1), mean over scalar sites",
                     "index_sha256": from_rank_zero(rank, lambda: sha(args.selection)),
                     "selection_purpose": selection["selection_purpose"],
-                    "stage": "train2k", "seed": owner.SEED, "lr": args.lr,
+                    "stage": selection["selection_purpose"].replace("full_", "", 1),
+                    "seed": owner.SEED, "lr": args.lr,
                     "epochs": args.epochs, "max_steps": max_steps,
                     "accumulation": args.global_actions_per_update // rank.world_size,
                     "global_actions_per_update": args.global_actions_per_update,
@@ -248,7 +250,7 @@ def run(args, rank, invocation_started):
         log = args.output / "metrics.jsonl"
         if rank.rank == 0:
             repair_metrics_tail(log)
-            emit(log, {"phase": "startup", "stage": "train2k", "global_step": step,
+            emit(log, {"phase": "startup", "stage": metadata["stage"], "global_step": step,
                        "resume": path, "world_size": rank.world_size,
                        "local_world_size": rank.local_world_size,
                        "global_actions_per_update": args.global_actions_per_update,

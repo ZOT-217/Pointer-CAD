@@ -417,8 +417,8 @@ def main():
     torch.cuda.set_device(device)
     model, labels, processor, step, load_times = _load(args.checkpoint, device)
     decoder = model.base_model.model
-    if step != 10966 or next(decoder.parameters()).dtype != torch.bfloat16 or decoder.config._attn_implementation != "flash_attention_2":
-        raise ValueError("expected final step-10966 BF16/FlashAttention checkpoint")
+    if next(decoder.parameters()).dtype != torch.bfloat16 or decoder.config._attn_implementation != "flash_attention_2":
+        raise ValueError("numeric-rescue probe requires a BF16/FlashAttention checkpoint")
     model.eval()
     collator = Stage2QwenCollator(processor, grammar_vocabulary={atom: index for index, atom in enumerate(labels)})
     baseline, _ = baseline_result(args.baseline_trace, plan, collator)

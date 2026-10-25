@@ -41,9 +41,11 @@ def load_v06_selection(path: str | Path) -> dict[str, Any]:
             and document.get("fixed_validation_records") == len(validation),
             "v0.6 selection identity or record counts differ")
     purpose = document.get("selection_purpose")
-    require(purpose in {"smoke", "full_train2k"}
-            and (purpose != "full_train2k" or (len(train) == 2048 and len(validation) == 128)),
-            "v0.6 full Train2K selection must contain 2048/128 records")
+    expected_full_sizes = {"full_train2k": 2048, "full_train8k": 8192}
+    require(purpose in {"smoke", *expected_full_sizes}
+            and (purpose not in expected_full_sizes
+                 or (len(train) == expected_full_sizes[purpose] and len(validation) == 128)),
+            "v0.6 full selection must contain its declared training size and 128 fixed E1 records")
     require(len(document.get("fit_record_identities", ())) > 0 and
             set(map(tuple, document["fit_record_identities"])) <= set(train_ids),
             "v0.6 fit subset differs from training identities")
@@ -51,6 +53,7 @@ def load_v06_selection(path: str | Path) -> dict[str, Any]:
             and sum(row["pointers"] for row in train) == document.get("pointer_targets_per_epoch"),
             "v0.6 selection action/pointer counts differ")
     document["_index_path"] = location
+    document["_overlay_root"] = Path(document.get("overlay_root", location.parent)).resolve()
     return document
 
 
@@ -85,7 +88,7 @@ class CertifiedPointerV06Corpus(CertifiedPointerV05Corpus):
 
     def __init__(self, selection: Mapping[str, Any], *, split: str):
         require(split in {"train", "validation"}, "unknown v0.6 corpus split")
-        root = Path(selection["_index_path"]).parent.resolve()
+        root = Path(selection.get("_overlay_root", Path(selection["_index_path"]).parent)).resolve()
         rows = selection["records" if split == "train" else "validation_records"]
         self.root = root
         self.manifest = selection
