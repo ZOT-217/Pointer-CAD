@@ -123,7 +123,8 @@ def pointer_ranking_stats(logits_by_slot, sources):
 
 
 def _training_action_loss_certified(model, sequence, supervision, action_index, state, prepared_brep, *,
-                                    expected_version, visual_features=None, return_details=False):
+                                    expected_version, visual_features=None, return_details=False,
+                                    collect_metrics=True):
     require(sequence.supervision_version == expected_version and supervision["supervision_version"] == expected_version
             and model.numeric_profile == "v05", "certified loss requires matching supervision and numeric heads")
     if expected_version == V06:
@@ -210,11 +211,20 @@ def _training_action_loss_certified(model, sequence, supervision, action_index, 
         logits = text_logits(model, text_hidden)
         labels = torch.tensor([sequence.text_targets[i] for i in text_indices], device=device)
         text_loss = F.cross_entropy(logits, labels)
-        text_correct = int((logits.argmax(-1) == labels).sum())
     else:
-        text_loss, text_correct = output.hidden_states.sum() * 0.0, 0
+        text_loss = output.hidden_states.sum() * 0.0
     loss = loss + text_loss
     metrics["text"] = text_loss
+    channel_offsets = {channel: [j for j, i in enumerate(scalar_indices)
+                                if sequence.scalar_sources[i]["channel"] == channel]
+                       for channel in ("parameter_targets", "geometry_scalar_targets")}
+    require(sum(map(len, channel_offsets.values())) == len(scalar_indices), "silent scalar target drop")
+    # DDP consumes only the loss. Avoid unused ranking/regression diagnostics
+    # and their per-component GPU-to-host synchronization in that hot path.
+    # Evaluation/details callers retain all existing metrics by default.
+    if not collect_metrics and not return_details:
+        return loss, metrics
+    text_correct = int((logits.argmax(-1) == labels).sum()) if text_indices else 0
     pointer_sources = [supervision["pointer_targets"][target.source_index] for _, target in pointers]
     metrics["pointer_stats"] = pointer_ranking_stats(output.pointer_logits_by_example[0], pointer_sources)
     metrics["grammar_stats"] = {"tokens": len(grammar_indices), "correct": int((grammar_logits.argmax(-1) == grammar_targets).sum())}
@@ -222,8 +232,7 @@ def _training_action_loss_certified(model, sequence, supervision, action_index, 
     metrics["final_root_stats"] = _regression_stats(scalar_predictions[root_offsets], scalar_targets[root_offsets],
                                                      [sequence.scalar_sources[scalar_indices[j]] for j in root_offsets])
     metrics["scalar_channels"] = {}
-    for channel in ("parameter_targets", "geometry_scalar_targets"):
-        offsets = [j for j, i in enumerate(scalar_indices) if sequence.scalar_sources[i]["channel"] == channel]
+    for channel, offsets in channel_offsets.items():
         metrics["scalar_channels"][channel] = _regression_stats(scalar_predictions[offsets], scalar_targets[offsets],
                                                                [sequence.scalar_sources[scalar_indices[j]] for j in offsets])
     metrics["record_stats"] = {k: _regression_stats(p, record_targets[k], record_sources[k]) for k, p in record_predictions.items()}
@@ -236,7 +245,6 @@ def _training_action_loss_certified(model, sequence, supervision, action_index, 
                              "deterministic_ids": sum(t["action_index"] == action_index for t in sequence.deterministic_annotations),
                              "derived_annotations": sum(t["action_index"] == action_index for t in sequence.derived_annotations),
                              "record_associations": sum(t["action_index"] == action_index for t in sequence.record_associations)}
-    require(metrics["accounting"]["parameter_scalar"] + metrics["accounting"]["geometry_scalar"] == len(scalar_indices), "silent scalar target drop")
     if return_details == "rankings":
         return loss, metrics, {"pointer": [v.detach().float().cpu() for v in output.pointer_logits_by_example[0]],
                                "grammar": grammar_logits.detach().float().cpu()}
@@ -268,6 +276,7 @@ def training_action_loss_v05(model, sequence, supervision, action_index, state, 
 
 
 def training_action_loss_v06(model, sequence, supervision, action_index, state, prepared_brep, *,
-                             visual_features=None, return_details=False):
+                             visual_features=None, return_details=False, collect_metrics=True):
     return _training_action_loss_certified(model, sequence, supervision, action_index, state, prepared_brep,
-        expected_version=V06, visual_features=visual_features, return_details=return_details)
+        expected_version=V06, visual_features=visual_features, return_details=return_details,
+        collect_metrics=collect_metrics)

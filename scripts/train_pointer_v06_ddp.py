@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 from contextlib import nullcontext
 from datetime import timedelta
+from functools import partial
 import json
 import math
 from pathlib import Path
@@ -23,6 +24,7 @@ from models.crs_pointercad import CRSExpandedPointerCAD, Stage2QwenCollator
 from models.crs_pointercad.action_order import order_digest
 from models.crs_pointercad.native_v05 import V06_GRAMMAR_SHA256
 from models.crs_pointercad.native_v06 import CertifiedPointerV06Corpus, load_v06_selection
+from models.crs_pointercad.training_v05 import training_action_loss_v06
 from scripts import pointer_v05_continuation as reports
 from scripts import train_pointer_v05_scaleup as owner
 from scripts import train_provisional_v2_vlm as legacy
@@ -190,7 +192,8 @@ def run(args, rank, invocation_started):
         model = build_v06_model(grammar, device)
         optimizer = torch.optim.AdamW((p for p in model.parameters() if p.requires_grad), lr=args.lr)
         scheduler = torch.optim.lr_scheduler.CosineAnnealingLR(optimizer, T_max=max_steps)
-        wrapper = ActionLossModule(model)
+        wrapper = ActionLossModule(model, loss_fn=partial(
+            training_action_loss_v06, collect_metrics=args.training_metrics == "full"))
         train_module = (DistributedDataParallel(wrapper, device_ids=[rank.local_rank],
                                                   output_device=rank.local_rank,
                                                   find_unused_parameters=True,
@@ -258,6 +261,7 @@ def run(args, rank, invocation_started):
                        "train_records": len(train_ids), "validation_records": len(validation_ids),
                        "actions_per_epoch": actions_per_epoch, "updates_per_epoch": updates_per_epoch,
                        "max_steps": max_steps, "initial_trainable_sha256": trainable_digest(model) if not path else None,
+                       "training_metrics": args.training_metrics,
                        "fixed_train_actions": len(train_examples),
                        "fixed_validation_actions": len(validation_examples)})
 
@@ -410,6 +414,8 @@ def main():
     parser.add_argument("--eval-every", type=int, default=80)
     parser.add_argument("--lr", type=float, default=1e-4)
     parser.add_argument("--max-wall-seconds", type=float, default=None)
+    parser.add_argument("--training-metrics", choices=("full", "loss"), default="full",
+                        help="loss skips unused action diagnostics; fixed E1 metrics are always complete")
     args = parser.parse_args()
     run(args, RankConfig.from_env(), time.perf_counter())
 

@@ -7,6 +7,8 @@ SELECTION="${B4_V06_SELECTION:-/mnt/afs/L202500475/experiments/pointer-v06-b4-tr
 OUTPUT_ROOT="${B4_V06_OUTPUT_ROOT:-/mnt/afs/L202500475/experiments/pointer-v06-b4-train2k-20261021/training}"
 RUN_NAME="${B4_V06_RUN_NAME:-train2k}"
 EVAL_EVERY="${B4_V06_EVAL_EVERY:-800}"
+CHECKPOINT_EVERY="${B4_V06_CHECKPOINT_EVERY:-50}"
+TRAINING_METRICS="${B4_V06_TRAINING_METRICS:-full}"
 PRESET="${1:?expected single_gpu, ddp2, ddp4, ddp8 or ddp16}"
 [[ $# -eq 1 ]] || { echo 'Expected one DDP preset' >&2; exit 1; }
 
@@ -66,4 +68,5 @@ exec "${PYTHON_BIN}" -m torch.distributed.run "${TORCHRUN[@]}" \
   --log-dir "${LOG_DIR}/ranks" --redirects 3 --tee 3 \
   scripts/train_pointer_v06_ddp.py --selection "${SELECTION}" --output "${OUTPUT}" \
   --require-full-selection --epochs 2 --global-actions-per-update "${GLOBAL}" \
-  --checkpoint-every 50 --eval-every "${EVAL_EVERY}" --lr 1e-4 "${EXTRA[@]}"
+  --checkpoint-every "${CHECKPOINT_EVERY}" --eval-every "${EVAL_EVERY}" \
+  --training-metrics "${TRAINING_METRICS}" --lr 1e-4 "${EXTRA[@]}"
