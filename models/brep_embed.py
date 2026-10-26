@@ -371,8 +371,9 @@ class UVNetGraphEncoder(nn.Module):
     def forward(self, graph, nfeat, efeat):
         for i in range(self.num_layers - 1):
             nfeat = self.node_conv_layers[i](graph, nfeat, efeat)
-            efeat = self.edge_conv_layers[i](graph, nfeat, efeat)
-            efeat = self.fuse(graph, efeat)
+            if graph.num_edges():
+                efeat = self.edge_conv_layers[i](graph, nfeat, efeat)
+                efeat = self.fuse(graph, efeat)
 
         return efeat, nfeat
 
@@ -496,16 +497,30 @@ class UVNetEmbedder(nn.Module):
         Returns:
             torch.tensor: Logits (total_nodes_in_batch x num_classes)
         """
+        # A valid face-only BRep can have no face-adjacency edges. Duplicate a
+        # singleton face for BatchNorm's current-batch statistics, as the CRS
+        # loose-curve path already does; keep only the original graph outputs.
+        if (batched_graph.num_nodes() == 1 and not batched_graph.num_edges()
+                and self.surf_encoder.fc[1].training):
+            import dgl
+            count = len(batched_graph.batch_num_nodes())
+            outputs = self.forward(dgl.batch([batched_graph, batched_graph]))
+            return tuple(group[:count] for group in outputs)
+
         input_crv_feat = batched_graph.edata["x"]
         input_srf_feat = batched_graph.ndata["x"]
 
-        crv_pointer = self.curv_encoder(input_crv_feat)
+        has_edges = batched_graph.num_edges() > 0
+        crv_pointer = (self.curv_encoder(input_crv_feat) if has_edges else
+                       input_crv_feat.new_empty((0, self.curv_encoder.fc[0].out_features)))
         srf_pointer = self.surf_encoder(input_srf_feat)
-        crv_pointer = self.edge_fuse(batched_graph, crv_pointer)
+        if has_edges:
+            crv_pointer = self.edge_fuse(batched_graph, crv_pointer)
 
         crv_emb, srf_emb = self.graph_encoder(batched_graph, srf_pointer, crv_pointer)
 
-        out_crv = self.output_fuse(batched_graph, self.crv_decoder(crv_emb))
+        out_crv = (self.output_fuse(batched_graph, self.crv_decoder(crv_emb)) if has_edges else
+                   srf_emb.new_empty((0, self.output_dim)))
         out_crv_mask = self.unique(batched_graph)
         num_edges_per_graph = batched_graph.batch_num_edges().to(crv_emb.device)
         out_list_crv_feat = torch.split(out_crv, num_edges_per_graph.tolist(), dim=0)

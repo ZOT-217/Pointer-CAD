@@ -201,7 +201,7 @@ def run(args, rank, invocation_started):
         shards = from_rank_zero(rank, lambda: {name: sha(MODEL / name) for name in legacy.BASE_SHARDS})
         if shards != legacy.BASE_SHARDS:
             raise ValueError("Qwen backbone differs from accepted baseline")
-        source_paths = ("scripts/train_pointer_v06_ddp.py", "scripts/pointer_v05_ddp.py",
+        source_paths = ("scripts/train_pointer_v06_ddp.py", "scripts/pointer_v05_ddp.py", "models/brep_embed.py",
                         "scripts/train_pointer_v05_scaleup.py", "scripts/pointer_v05_scaleup_common.py",
                         "scripts/train_provisional_v2_vlm.py", "scripts/train_pointer_v05_vlm.py",
                         "scripts/pointer_v05_continuation.py", "scripts/prepare_pointer_v06_train2k.py",

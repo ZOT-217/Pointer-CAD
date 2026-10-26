@@ -180,8 +180,12 @@ def restore_checkpoint(saved, model, optimizer, scheduler, metadata, expected_or
     torch.set_rng_state(local["cpu"])
     if local["cuda"] is not None:
         torch.cuda.set_rng_state(local["cuda"])
+    # state_dict includes every alias of a shared module; named_buffers above
+    # deduplicates them. All aliases refer to the restored rank-local buffers,
+    # so none may be compared against rank 0's model snapshot.
+    buffer_names = dict(model.named_buffers(remove_duplicate=False))
     if any(not torch.equal(model.state_dict()[name].cpu(), value)
-           for name, value in saved["model"].items() if name not in buffers):
+           for name, value in saved["model"].items() if name not in buffer_names):
         raise ValueError("DDP model restoration is not exact")
     if any(not torch.equal(value.cpu(), local["buffers"][name]) for name, value in buffers.items()):
         raise ValueError("DDP rank-local buffer restoration is not exact")
