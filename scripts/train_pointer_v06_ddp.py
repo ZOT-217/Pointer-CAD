@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import argparse
-from contextlib import nullcontext
 from datetime import timedelta
 from functools import partial
 import json
@@ -24,13 +23,14 @@ from models.crs_pointercad import CRSExpandedPointerCAD, Stage2QwenCollator
 from models.crs_pointercad.action_order import order_digest
 from models.crs_pointercad.native_v05 import V06_GRAMMAR_SHA256
 from models.crs_pointercad.native_v06 import CertifiedPointerV06Corpus, load_v06_selection
-from models.crs_pointercad.training_v05 import training_action_loss_v06
+from models.crs_pointercad.training_v05 import training_action_loss_v06, training_action_losses_v06
 from scripts import pointer_v05_continuation as reports
 from scripts import train_pointer_v05_scaleup as owner
 from scripts import train_provisional_v2_vlm as legacy
-from scripts.pointer_v05_ddp import (ActionLossModule, RankConfig, action_blocks, configure_cuda, global_loss_factor,
+from scripts.pointer_v05_ddp import (ActionLossModule, RankConfig, action_blocks, configure_cuda,
                                      publish_checkpoint, rank_zero_call, restore_checkpoint)
 from scripts.pointer_v05_scaleup_common import MODEL, ROOT, sha
+from scripts.pointer_v06_batching import ActionBatchPolicy, action_optimizer_update
 from scripts.train_pointer_v05_vlm import gradient_report, trainable_digest
 
 
@@ -152,6 +152,10 @@ def run(args, rank, invocation_started):
         dist.init_process_group(backend="nccl", init_method="env://", timeout=timedelta(minutes=60))
     corpus = evaluation_corpus = None
     try:
+        batch_policy = ActionBatchPolicy(args.batch_actions, args.batch_max_padded_tokens,
+                                         args.batch_max_native_entities)
+        if args.batch_actions == 2 and args.training_metrics != "loss":
+            raise ValueError("Batch2 requires --training-metrics loss; fixed E1 remains unchanged")
         if args.global_actions_per_update < rank.world_size or args.global_actions_per_update % rank.world_size:
             raise ValueError("global actions/update must be a positive multiple of WORLD_SIZE")
         if args.epochs < 1 or args.checkpoint_every < 1 or args.eval_every < 1:
@@ -193,7 +197,8 @@ def run(args, rank, invocation_started):
         optimizer = torch.optim.AdamW((p for p in model.parameters() if p.requires_grad), lr=args.lr)
         scheduler = torch.optim.lr_scheduler.CosineAnnealingLR(optimizer, T_max=max_steps)
         wrapper = ActionLossModule(model, loss_fn=partial(
-            training_action_loss_v06, collect_metrics=args.training_metrics == "full"))
+            training_action_loss_v06, collect_metrics=args.training_metrics == "full"),
+            batch_loss_fn=training_action_losses_v06)
         train_module = (DistributedDataParallel(wrapper, device_ids=[rank.local_rank],
                                                   output_device=rank.local_rank,
                                                   find_unused_parameters=True,
@@ -201,7 +206,8 @@ def run(args, rank, invocation_started):
         shards = from_rank_zero(rank, lambda: {name: sha(MODEL / name) for name in legacy.BASE_SHARDS})
         if shards != legacy.BASE_SHARDS:
             raise ValueError("Qwen backbone differs from accepted baseline")
-        source_paths = ("scripts/train_pointer_v06_ddp.py", "scripts/pointer_v05_ddp.py", "models/brep_embed.py",
+        source_paths = ("scripts/train_pointer_v06_ddp.py", "scripts/pointer_v05_ddp.py",
+                        "scripts/pointer_v06_batching.py", "models/brep_embed.py",
                         "scripts/train_pointer_v05_scaleup.py", "scripts/pointer_v05_scaleup_common.py",
                         "scripts/train_provisional_v2_vlm.py", "scripts/train_pointer_v05_vlm.py",
                         "scripts/pointer_v05_continuation.py", "scripts/prepare_pointer_v06_train2k.py",
@@ -222,6 +228,7 @@ def run(args, rank, invocation_started):
                     "epochs": args.epochs, "max_steps": max_steps,
                     "accumulation": args.global_actions_per_update // rank.world_size,
                     "global_actions_per_update": args.global_actions_per_update,
+                    "qwen_action_batching": vars(batch_policy),
                     "world_size": rank.world_size, "local_world_size": rank.local_world_size,
                     "validation_actions_sha256": order_digest(validation_examples),
                     "trainable_shapes": {name: list(p.shape) for name, p in model.named_parameters() if p.requires_grad},
@@ -262,6 +269,7 @@ def run(args, rank, invocation_started):
                        "actions_per_epoch": actions_per_epoch, "updates_per_epoch": updates_per_epoch,
                        "max_steps": max_steps, "initial_trainable_sha256": trainable_digest(model) if not path else None,
                        "training_metrics": args.training_metrics,
+                       "qwen_action_batching": vars(batch_policy),
                        "fixed_train_actions": len(train_examples),
                        "fixed_validation_actions": len(validation_examples)})
 
@@ -315,41 +323,28 @@ def run(args, rank, invocation_started):
         signal.signal(signal.SIGTERM, legacy.request_stop)
         signal.signal(signal.SIGINT, legacy.request_stop)
         cached_key = sequence = visual = None
+
+        def prepare_action(action_item):
+            nonlocal cached_key, sequence, visual
+            key, action = action_item
+            if key != cached_key:
+                sequence = corpus.collate_record(key, collator)
+                visual = model.encode_visual(sequence.pixel_values, sequence.image_grid_thw)
+                cached_key = key
+            state, brep = corpus.state_for(key, action)
+            return sequence, corpus.records[key].supervision, action, state, brep, visual
+
         for current_epoch in range(epoch, args.epochs):
             order = order_for(current_epoch)
             for block, per_rank, next_cursor in action_blocks(order, args.global_actions_per_update,
                                                                rank.world_size, cursor):
                 model.train()
-                optimizer.zero_grad(set_to_none=True)
                 local_actions = per_rank[rank.rank]
-                microsteps = max(len(items) for items in per_rank)
-                local_loss_sum = 0.0
                 torch.cuda.synchronize(device)
                 train_started = time.perf_counter()
-                for microstep in range(microsteps):
-                    action_item = local_actions[microstep] if microstep < len(local_actions) else None
-                    if action_item is not None:
-                        key, action = action_item
-                        if key != cached_key:
-                            sequence = corpus.collate_record(key, collator)
-                            visual = model.encode_visual(sequence.pixel_values, sequence.image_grid_thw)
-                            cached_key = key
-                        state, brep = corpus.state_for(key, action)
-                    else:
-                        action = state = brep = None
-                    context = train_module.no_sync() if rank.world_size > 1 and microstep + 1 < microsteps else nullcontext()
-                    with context:
-                        loss = train_module(sequence, corpus.records[key].supervision if action_item else None,
-                                            action, state, brep, visual)
-                        if not bool(torch.isfinite(loss)):
-                            raise FloatingPointError("nonfinite action loss")
-                        (loss * global_loss_factor(rank.world_size, len(block))).backward()
-                    if action_item is not None:
-                        local_loss_sum += float(loss.detach())
-                    del loss, state, brep
-                torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0, error_if_nonfinite=True)
-                optimizer.step()
-                scheduler.step()
+                update = action_optimizer_update(train_module, model, optimizer, scheduler, local_actions,
+                    prepare=prepare_action, policy=batch_policy, world_size=rank.world_size,
+                    global_action_count=len(block), device=device)
                 torch.cuda.synchronize(device)
                 train_seconds = max_rank_seconds(time.perf_counter() - train_started, rank, device)
                 step += 1
@@ -357,8 +352,9 @@ def run(args, rank, invocation_started):
                 gradients = gradient_report(model) if rank.rank == 0 and step % args.checkpoint_every == 0 else None
                 owner_gradient = model.edge_owner_context.projection.weight.grad
                 owner_active = int(owner_gradient is not None and bool(torch.count_nonzero(owner_gradient)))
-                loss_sum, global_count, owner_gradient_ranks = global_sum(
-                    (local_loss_sum, len(local_actions), owner_active), rank, device)
+                loss_sum, global_count, owner_gradient_ranks, batched, fallback, singletons = global_sum(
+                    (update["loss_sum"], len(local_actions), owner_active, update["batched_actions"],
+                     update["fallback_actions"], update["singleton_actions"]), rank, device)
                 if int(global_count) != len(block):
                     raise ValueError("rank action accounting differs from the global optimizer block")
                 stop_local = legacy._STOP or step >= max_steps or (args.max_wall_seconds and
@@ -371,6 +367,9 @@ def run(args, rank, invocation_started):
                                "cursor": cursor, "global_actions": len(block),
                                "mean_action_loss": loss_sum / len(block),
                                "owner_gradient_ranks": int(owner_gradient_ranks),
+                               "qwen_batched_actions": int(batched), "qwen_fallback_actions": int(fallback),
+                               "qwen_singleton_actions": int(singletons),
+                               "qwen_schedule_forwards_per_rank": update["schedule_forwards"],
                                "training_step_seconds": train_seconds,
                                "learning_rates": [group["lr"] for group in optimizer.param_groups],
                                "gradients": gradients})
@@ -416,6 +415,12 @@ def main():
     parser.add_argument("--max-wall-seconds", type=float, default=None)
     parser.add_argument("--training-metrics", choices=("full", "loss"), default="full",
                         help="loss skips unused action diagnostics; fixed E1 metrics are always complete")
+    parser.add_argument("--batch-actions", type=int, choices=(1, 2), default=1,
+                        help="opt-in Qwen-only Batch2; Native/BN and losses remain action-local")
+    parser.add_argument("--batch-max-padded-tokens", type=int, default=2304,
+                        help="pair size 2*max(action Qwen positions); oversized pairs run sequentially")
+    parser.add_argument("--batch-max-native-entities", type=int, default=1024,
+                        help="pair sum of faces+edges+loose edges; a guard, not a full-dataset memory guarantee")
     args = parser.parse_args()
     run(args, RankConfig.from_env(), time.perf_counter())
 

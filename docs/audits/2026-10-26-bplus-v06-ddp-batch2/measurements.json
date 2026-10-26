@@ -1,0 +1,1288 @@
+{
+  "evidence_root": "/mnt/afs/L202500475/experiments/bplus-v06-ddp-batch2-20261026",
+  "scope": "one H100 MIG 3g.40gb; no DDP communication; wrapper plus exact trainer update path",
+  "warmup_updates": 2,
+  "measured_updates": 4,
+  "global_actions_per_update": 4,
+  "variants": {
+    "fixed-seq-before": {
+      "args": {
+        "selection": "/mnt/afs/L202500475/experiments/pointer-v06-b4-train8k-20261025/data/selection.json",
+        "workload": "/mnt/afs/L202500475/experiments/bplus-v06-ddp-batch2-20261026/workload-fixed.json",
+        "output": "/mnt/afs/L202500475/experiments/bplus-v06-ddp-batch2-20261026/fixed-seq-before",
+        "batch_actions": 1,
+        "batch_max_padded_tokens": 2304,
+        "batch_max_native_entities": 1024,
+        "global_actions_per_update": 4,
+        "warmup": 2,
+        "iterations": 4,
+        "disable_dropout": false,
+        "check": null
+      },
+      "device": "NVIDIA H100 80GB HBM3 MIG 3g.40gb",
+      "total_memory": 42412802048,
+      "sm_count": 60,
+      "world_size": 1,
+      "ddp": false,
+      "wrapper_forward": true,
+      "workload_sizes": {
+        "zero2cad100k-train/sample-20329/000/v000/action-1": [
+          763,
+          0
+        ],
+        "zero2cad100k-train/sample-20329/000/v000/action-2": [
+          1099,
+          18
+        ],
+        "zero2cad100k-train/sample-07256/000/v000/action-2": [
+          748,
+          18
+        ],
+        "zero2cad100k-train/sample-09461/000/v000/action-28": [
+          791,
+          802
+        ]
+      },
+      "actions_per_second": 1.4795597515388874,
+      "mean_update_seconds": 2.703506901860237,
+      "peak_allocated_gib": 8.2594575881958,
+      "peak_reserved_gib": 8.92578125,
+      "counts": {
+        "global_actions": 16,
+        "local_actions": 16,
+        "batched_actions": 0,
+        "fallback_actions": 0,
+        "singleton_actions": 16,
+        "local_forwards": 16,
+        "idle_forwards": 0
+      },
+      "fallback_action_fraction": 0.0,
+      "replica_check": {
+        "optimizer_steps": 6,
+        "scheduler_steps": 6,
+        "trainable_sha256": "81bd2e94c757a6fc04346de4968ae99c305d05358a559c2c8e847d07dcf06f7e"
+      },
+      "raw_sha256": "b7d0c48c37051e6babcc9b51eea4644b09adbf3a570cd0c5cd18242cb77f71a8",
+      "updates": [
+        {
+          "loss_sum": 46.56397819519043,
+          "losses": [
+            7.987088203430176,
+            7.755062103271484,
+            8.128111839294434,
+            22.693716049194336
+          ],
+          "local_actions": 4,
+          "batched_actions": 0,
+          "fallback_actions": 0,
+          "fallback_reasons": {
+            "tokens": 0,
+            "native": 0
+          },
+          "singleton_actions": 4,
+          "local_forwards": 4,
+          "schedule_forwards": 4,
+          "idle_forwards": 0,
+          "gradient_norm": 296.69873046875,
+          "iteration": 2,
+          "cursor": 4,
+          "global_actions": 4,
+          "seconds": 2.6565525010228157,
+          "process_cpu_s": 2.560445999999999,
+          "peak_allocated": 8868525056,
+          "peak_reserved": 9583984640,
+          "warmup": false,
+          "check_excluded": false
+        },
+        {
+          "loss_sum": 39.15945482254028,
+          "losses": [
+            5.326923847198486,
+            4.555963039398193,
+            7.41619348526001,
+            21.860374450683594
+          ],
+          "local_actions": 4,
+          "batched_actions": 0,
+          "fallback_actions": 0,
+          "fallback_reasons": {
+            "tokens": 0,
+            "native": 0
+          },
+          "singleton_actions": 4,
+          "local_forwards": 4,
+          "schedule_forwards": 4,
+          "idle_forwards": 0,
+          "gradient_norm": 246.40704345703125,
+          "iteration": 3,
+          "cursor": 4,
+          "global_actions": 4,
+          "seconds": 2.7107919566333294,
+          "process_cpu_s": 2.6341943430000008,
+          "peak_allocated": 8868525056,
+          "peak_reserved": 9583984640,
+          "warmup": false,
+          "check_excluded": false
+        },
+        {
+          "loss_sum": 34.492191553115845,
+          "losses": [
+            4.167147636413574,
+            3.75927996635437,
+            5.844336032867432,
+            20.72142791748047
+          ],
+          "local_actions": 4,
+          "batched_actions": 0,
+          "fallback_actions": 0,
+          "fallback_reasons": {
+            "tokens": 0,
+            "native": 0
+          },
+          "singleton_actions": 4,
+          "local_forwards": 4,
+          "schedule_forwards": 4,
+          "idle_forwards": 0,
+          "gradient_norm": 97.79855346679688,
+          "iteration": 4,
+          "cursor": 4,
+          "global_actions": 4,
+          "seconds": 2.4477457758039236,
+          "process_cpu_s": 2.3355200469999993,
+          "peak_allocated": 8868525056,
+          "peak_reserved": 9583984640,
+          "warmup": false,
+          "check_excluded": false
+        },
+        {
+          "loss_sum": 30.830177307128906,
+          "losses": [
+            4.053345680236816,
+            3.0213022232055664,
+            4.417411804199219,
+            19.338117599487305
+          ],
+          "local_actions": 4,
+          "batched_actions": 0,
+          "fallback_actions": 0,
+          "fallback_reasons": {
+            "tokens": 0,
+            "native": 0
+          },
+          "singleton_actions": 4,
+          "local_forwards": 4,
+          "schedule_forwards": 4,
+          "idle_forwards": 0,
+          "gradient_norm": 64.3635025024414,
+          "iteration": 5,
+          "cursor": 4,
+          "global_actions": 4,
+          "seconds": 2.99893737398088,
+          "process_cpu_s": 2.5278192110000006,
+          "peak_allocated": 8868525056,
+          "peak_reserved": 9583984640,
+          "warmup": false,
+          "check_excluded": false
+        }
+      ]
+    },
+    "fixed-batch2": {
+      "args": {
+        "selection": "/mnt/afs/L202500475/experiments/pointer-v06-b4-train8k-20261025/data/selection.json",
+        "workload": "/mnt/afs/L202500475/experiments/bplus-v06-ddp-batch2-20261026/workload-fixed.json",
+        "output": "/mnt/afs/L202500475/experiments/bplus-v06-ddp-batch2-20261026/fixed-batch2",
+        "batch_actions": 2,
+        "batch_max_padded_tokens": 2304,
+        "batch_max_native_entities": 1024,
+        "global_actions_per_update": 4,
+        "warmup": 2,
+        "iterations": 4,
+        "disable_dropout": false,
+        "check": null
+      },
+      "device": "NVIDIA H100 80GB HBM3 MIG 3g.40gb",
+      "total_memory": 42412802048,
+      "sm_count": 60,
+      "world_size": 1,
+      "ddp": false,
+      "wrapper_forward": true,
+      "workload_sizes": {
+        "zero2cad100k-train/sample-20329/000/v000/action-1": [
+          763,
+          0
+        ],
+        "zero2cad100k-train/sample-20329/000/v000/action-2": [
+          1099,
+          18
+        ],
+        "zero2cad100k-train/sample-07256/000/v000/action-2": [
+          748,
+          18
+        ],
+        "zero2cad100k-train/sample-09461/000/v000/action-28": [
+          791,
+          802
+        ]
+      },
+      "actions_per_second": 2.0946017252378217,
+      "mean_update_seconds": 1.9096709182485938,
+      "peak_allocated_gib": 8.284898281097412,
+      "peak_reserved_gib": 9.2734375,
+      "counts": {
+        "global_actions": 16,
+        "local_actions": 16,
+        "batched_actions": 16,
+        "fallback_actions": 0,
+        "singleton_actions": 0,
+        "local_forwards": 8,
+        "idle_forwards": 0
+      },
+      "fallback_action_fraction": 0.0,
+      "replica_check": {
+        "optimizer_steps": 6,
+        "scheduler_steps": 6,
+        "trainable_sha256": "91bf583667ec5ea2457dd58374e76a18d07d0bf8f978df4694b24d74b5105e68"
+      },
+      "raw_sha256": "f66e6b2418f606bf7ea566a1ac41bb648e3fa7c74633bd93aea40fbcf2815ca3",
+      "updates": [
+        {
+          "loss_sum": 46.523481369018555,
+          "losses": [
+            8.155081748962402,
+            7.602250099182129,
+            8.094526290893555,
+            22.67162322998047
+          ],
+          "local_actions": 4,
+          "batched_actions": 4,
+          "fallback_actions": 0,
+          "fallback_reasons": {
+            "tokens": 0,
+            "native": 0
+          },
+          "singleton_actions": 0,
+          "local_forwards": 2,
+          "schedule_forwards": 2,
+          "idle_forwards": 0,
+          "gradient_norm": 293.8398742675781,
+          "iteration": 2,
+          "cursor": 4,
+          "global_actions": 4,
+          "seconds": 2.011163355782628,
+          "process_cpu_s": 1.9788171709999993,
+          "peak_allocated": 8895841792,
+          "peak_reserved": 9957277696,
+          "warmup": false,
+          "check_excluded": false
+        },
+        {
+          "loss_sum": 39.36560535430908,
+          "losses": [
+            5.517049312591553,
+            4.524213790893555,
+            7.514798641204834,
+            21.80954360961914
+          ],
+          "local_actions": 4,
+          "batched_actions": 4,
+          "fallback_actions": 0,
+          "fallback_reasons": {
+            "tokens": 0,
+            "native": 0
+          },
+          "singleton_actions": 0,
+          "local_forwards": 2,
+          "schedule_forwards": 2,
+          "idle_forwards": 0,
+          "gradient_norm": 251.1656951904297,
+          "iteration": 3,
+          "cursor": 4,
+          "global_actions": 4,
+          "seconds": 1.8002504371106625,
+          "process_cpu_s": 1.7669341480000007,
+          "peak_allocated": 8895841792,
+          "peak_reserved": 9957277696,
+          "warmup": false,
+          "check_excluded": false
+        },
+        {
+          "loss_sum": 34.46660828590393,
+          "losses": [
+            4.13916540145874,
+            3.8059027194976807,
+            5.733046054840088,
+            20.788494110107422
+          ],
+          "local_actions": 4,
+          "batched_actions": 4,
+          "fallback_actions": 0,
+          "fallback_reasons": {
+            "tokens": 0,
+            "native": 0
+          },
+          "singleton_actions": 0,
+          "local_forwards": 2,
+          "schedule_forwards": 2,
+          "idle_forwards": 0,
+          "gradient_norm": 98.26982879638672,
+          "iteration": 4,
+          "cursor": 4,
+          "global_actions": 4,
+          "seconds": 2.015215788036585,
+          "process_cpu_s": 1.974834253000001,
+          "peak_allocated": 8895841792,
+          "peak_reserved": 9957277696,
+          "warmup": false,
+          "check_excluded": false
+        },
+        {
+          "loss_sum": 30.850613832473755,
+          "losses": [
+            4.157790660858154,
+            2.936539888381958,
+            4.475645542144775,
+            19.280637741088867
+          ],
+          "local_actions": 4,
+          "batched_actions": 4,
+          "fallback_actions": 0,
+          "fallback_reasons": {
+            "tokens": 0,
+            "native": 0
+          },
+          "singleton_actions": 0,
+          "local_forwards": 2,
+          "schedule_forwards": 2,
+          "idle_forwards": 0,
+          "gradient_norm": 64.50177764892578,
+          "iteration": 5,
+          "cursor": 4,
+          "global_actions": 4,
+          "seconds": 1.8120540920644999,
+          "process_cpu_s": 1.7808333000000012,
+          "peak_allocated": 8895841792,
+          "peak_reserved": 9957277696,
+          "warmup": false,
+          "check_excluded": false
+        }
+      ]
+    },
+    "fixed-native-fallback": {
+      "args": {
+        "selection": "/mnt/afs/L202500475/experiments/pointer-v06-b4-train8k-20261025/data/selection.json",
+        "workload": "/mnt/afs/L202500475/experiments/bplus-v06-ddp-batch2-20261026/workload-fixed.json",
+        "output": "/mnt/afs/L202500475/experiments/bplus-v06-ddp-batch2-20261026/fixed-native-fallback",
+        "batch_actions": 2,
+        "batch_max_padded_tokens": 2304,
+        "batch_max_native_entities": 512,
+        "global_actions_per_update": 4,
+        "warmup": 2,
+        "iterations": 4,
+        "disable_dropout": false,
+        "check": null
+      },
+      "device": "NVIDIA H100 80GB HBM3 MIG 3g.40gb",
+      "total_memory": 42412802048,
+      "sm_count": 60,
+      "world_size": 1,
+      "ddp": false,
+      "wrapper_forward": true,
+      "workload_sizes": {
+        "zero2cad100k-train/sample-20329/000/v000/action-1": [
+          763,
+          0
+        ],
+        "zero2cad100k-train/sample-20329/000/v000/action-2": [
+          1099,
+          18
+        ],
+        "zero2cad100k-train/sample-07256/000/v000/action-2": [
+          748,
+          18
+        ],
+        "zero2cad100k-train/sample-09461/000/v000/action-28": [
+          791,
+          802
+        ]
+      },
+      "actions_per_second": 1.594745374454693,
+      "mean_update_seconds": 2.5082374052144587,
+      "peak_allocated_gib": 8.254818439483643,
+      "peak_reserved_gib": 9.2734375,
+      "counts": {
+        "global_actions": 16,
+        "local_actions": 16,
+        "batched_actions": 8,
+        "fallback_actions": 8,
+        "singleton_actions": 8,
+        "local_forwards": 12,
+        "idle_forwards": 0
+      },
+      "fallback_action_fraction": 0.5,
+      "replica_check": {
+        "optimizer_steps": 6,
+        "scheduler_steps": 6,
+        "trainable_sha256": "ff84918f2c2d0f75a90a5d408c28d2abba975237f033ac3a3438a040d10188a4"
+      },
+      "raw_sha256": "4803628f0bf0b8b43157129ecf2986b8461aa26720af25a9d6f6b9ed1d32941b",
+      "updates": [
+        {
+          "loss_sum": 46.6566596031189,
+          "losses": [
+            8.234091758728027,
+            7.586685657501221,
+            8.11362075805664,
+            22.722261428833008
+          ],
+          "local_actions": 4,
+          "batched_actions": 2,
+          "fallback_actions": 2,
+          "fallback_reasons": {
+            "tokens": 0,
+            "native": 2
+          },
+          "singleton_actions": 2,
+          "local_forwards": 3,
+          "schedule_forwards": 3,
+          "idle_forwards": 0,
+          "gradient_norm": 290.6229248046875,
+          "iteration": 2,
+          "cursor": 4,
+          "global_actions": 4,
+          "seconds": 2.497851984575391,
+          "process_cpu_s": 2.454098582000002,
+          "peak_allocated": 8863543808,
+          "peak_reserved": 9957277696,
+          "warmup": false,
+          "check_excluded": false
+        },
+        {
+          "loss_sum": 39.27195072174072,
+          "losses": [
+            5.45632266998291,
+            4.48126745223999,
+            7.4396653175354,
+            21.894695281982422
+          ],
+          "local_actions": 4,
+          "batched_actions": 2,
+          "fallback_actions": 2,
+          "fallback_reasons": {
+            "tokens": 0,
+            "native": 2
+          },
+          "singleton_actions": 2,
+          "local_forwards": 3,
+          "schedule_forwards": 3,
+          "idle_forwards": 0,
+          "gradient_norm": 249.60446166992188,
+          "iteration": 3,
+          "cursor": 4,
+          "global_actions": 4,
+          "seconds": 2.125110775232315,
+          "process_cpu_s": 2.086621888,
+          "peak_allocated": 8863543808,
+          "peak_reserved": 9957277696,
+          "warmup": false,
+          "check_excluded": false
+        },
+        {
+          "loss_sum": 34.389122009277344,
+          "losses": [
+            4.126856327056885,
+            3.711979389190674,
+            5.826403617858887,
+            20.7238826751709
+          ],
+          "local_actions": 4,
+          "batched_actions": 2,
+          "fallback_actions": 2,
+          "fallback_reasons": {
+            "tokens": 0,
+            "native": 2
+          },
+          "singleton_actions": 2,
+          "local_forwards": 3,
+          "schedule_forwards": 3,
+          "idle_forwards": 0,
+          "gradient_norm": 101.31340026855469,
+          "iteration": 4,
+          "cursor": 4,
+          "global_actions": 4,
+          "seconds": 3.101075639948249,
+          "process_cpu_s": 2.4216607050000007,
+          "peak_allocated": 8863543808,
+          "peak_reserved": 9957277696,
+          "warmup": false,
+          "check_excluded": false
+        },
+        {
+          "loss_sum": 30.94296097755432,
+          "losses": [
+            4.202359199523926,
+            2.9619476795196533,
+            4.451189041137695,
+            19.327465057373047
+          ],
+          "local_actions": 4,
+          "batched_actions": 2,
+          "fallback_actions": 2,
+          "fallback_reasons": {
+            "tokens": 0,
+            "native": 2
+          },
+          "singleton_actions": 2,
+          "local_forwards": 3,
+          "schedule_forwards": 3,
+          "idle_forwards": 0,
+          "gradient_norm": 67.18280792236328,
+          "iteration": 5,
+          "cursor": 4,
+          "global_actions": 4,
+          "seconds": 2.30891122110188,
+          "process_cpu_s": 2.2742577399999995,
+          "peak_allocated": 8863543808,
+          "peak_reserved": 9957277696,
+          "warmup": false,
+          "check_excluded": false
+        }
+      ]
+    },
+    "varied-seq": {
+      "args": {
+        "selection": "/mnt/afs/L202500475/experiments/pointer-v06-b4-train8k-20261025/data/selection.json",
+        "workload": "/mnt/afs/L202500475/experiments/bplus-v06-ddp-batch2-20261026/workload-varied.json",
+        "output": "/mnt/afs/L202500475/experiments/bplus-v06-ddp-batch2-20261026/varied-seq",
+        "batch_actions": 1,
+        "batch_max_padded_tokens": 2304,
+        "batch_max_native_entities": 1024,
+        "global_actions_per_update": 4,
+        "warmup": 2,
+        "iterations": 4,
+        "disable_dropout": false,
+        "check": null
+      },
+      "device": "NVIDIA H100 80GB HBM3 MIG 3g.40gb",
+      "total_memory": 42412802048,
+      "sm_count": 60,
+      "world_size": 1,
+      "ddp": false,
+      "wrapper_forward": true,
+      "workload_sizes": {
+        "zero2cad100k-train/sample-09461/000/v000/action-3": [
+          1290,
+          52
+        ],
+        "zero2cad100k-train/sample-07256/000/v000/action-11": [
+          1072,
+          177
+        ],
+        "zero2cad100k-train/sample-09461/000/v000/action-28": [
+          791,
+          802
+        ],
+        "zero2cad100k-train/sample-20329/000/v000/action-3": [
+          781,
+          18
+        ]
+      },
+      "actions_per_second": 1.3871176185696064,
+      "mean_update_seconds": 2.8836775962263346,
+      "peak_allocated_gib": 8.253649234771729,
+      "peak_reserved_gib": 8.984375,
+      "counts": {
+        "global_actions": 16,
+        "local_actions": 16,
+        "batched_actions": 0,
+        "fallback_actions": 0,
+        "singleton_actions": 16,
+        "local_forwards": 16,
+        "idle_forwards": 0
+      },
+      "fallback_action_fraction": 0.0,
+      "replica_check": {
+        "optimizer_steps": 6,
+        "scheduler_steps": 6,
+        "trainable_sha256": "445d3f00c056be060228991a200cddcc766c754d113a9ce1ff22b18b2e4ab54c"
+      },
+      "raw_sha256": "abd6cabf5140b54fba45e52e722e2096446270f85bcacdcea2c6f1c24351ed37",
+      "updates": [
+        {
+          "loss_sum": 41.25287342071533,
+          "losses": [
+            5.520203590393066,
+            6.938808441162109,
+            21.901527404785156,
+            6.892333984375
+          ],
+          "local_actions": 4,
+          "batched_actions": 0,
+          "fallback_actions": 0,
+          "fallback_reasons": {
+            "tokens": 0,
+            "native": 0
+          },
+          "singleton_actions": 4,
+          "local_forwards": 4,
+          "schedule_forwards": 4,
+          "idle_forwards": 0,
+          "gradient_norm": 82.76136016845703,
+          "iteration": 2,
+          "cursor": 4,
+          "global_actions": 4,
+          "seconds": 2.935391629114747,
+          "process_cpu_s": 2.498713276,
+          "peak_allocated": 8862288384,
+          "peak_reserved": 9646899200,
+          "warmup": false,
+          "check_excluded": false
+        },
+        {
+          "loss_sum": 37.81427001953125,
+          "losses": [
+            4.418316841125488,
+            5.454452037811279,
+            20.68777847290039,
+            7.253722667694092
+          ],
+          "local_actions": 4,
+          "batched_actions": 0,
+          "fallback_actions": 0,
+          "fallback_reasons": {
+            "tokens": 0,
+            "native": 0
+          },
+          "singleton_actions": 4,
+          "local_forwards": 4,
+          "schedule_forwards": 4,
+          "idle_forwards": 0,
+          "gradient_norm": 93.81640625,
+          "iteration": 3,
+          "cursor": 4,
+          "global_actions": 4,
+          "seconds": 3.160590685904026,
+          "process_cpu_s": 2.7402701160000014,
+          "peak_allocated": 8862288384,
+          "peak_reserved": 9646899200,
+          "warmup": false,
+          "check_excluded": false
+        },
+        {
+          "loss_sum": 33.352482318878174,
+          "losses": [
+            3.434587001800537,
+            4.712538719177246,
+            19.192520141601562,
+            6.012836456298828
+          ],
+          "local_actions": 4,
+          "batched_actions": 0,
+          "fallback_actions": 0,
+          "fallback_reasons": {
+            "tokens": 0,
+            "native": 0
+          },
+          "singleton_actions": 4,
+          "local_forwards": 4,
+          "schedule_forwards": 4,
+          "idle_forwards": 0,
+          "gradient_norm": 74.4747543334961,
+          "iteration": 4,
+          "cursor": 4,
+          "global_actions": 4,
+          "seconds": 2.839904025197029,
+          "process_cpu_s": 2.7958289040000004,
+          "peak_allocated": 8862288384,
+          "peak_reserved": 9646899200,
+          "warmup": false,
+          "check_excluded": false
+        },
+        {
+          "loss_sum": 29.29306435585022,
+          "losses": [
+            2.756391763687134,
+            3.7344918251037598,
+            17.929351806640625,
+            4.872828960418701
+          ],
+          "local_actions": 4,
+          "batched_actions": 0,
+          "fallback_actions": 0,
+          "fallback_reasons": {
+            "tokens": 0,
+            "native": 0
+          },
+          "singleton_actions": 4,
+          "local_forwards": 4,
+          "schedule_forwards": 4,
+          "idle_forwards": 0,
+          "gradient_norm": 37.55768585205078,
+          "iteration": 5,
+          "cursor": 4,
+          "global_actions": 4,
+          "seconds": 2.598824044689536,
+          "process_cpu_s": 2.5503600740000003,
+          "peak_allocated": 8862288384,
+          "peak_reserved": 9646899200,
+          "warmup": false,
+          "check_excluded": false
+        }
+      ]
+    },
+    "varied-batch2": {
+      "args": {
+        "selection": "/mnt/afs/L202500475/experiments/pointer-v06-b4-train8k-20261025/data/selection.json",
+        "workload": "/mnt/afs/L202500475/experiments/bplus-v06-ddp-batch2-20261026/workload-varied.json",
+        "output": "/mnt/afs/L202500475/experiments/bplus-v06-ddp-batch2-20261026/varied-batch2",
+        "batch_actions": 2,
+        "batch_max_padded_tokens": 2304,
+        "batch_max_native_entities": 1024,
+        "global_actions_per_update": 4,
+        "warmup": 2,
+        "iterations": 4,
+        "disable_dropout": false,
+        "check": null
+      },
+      "device": "NVIDIA H100 80GB HBM3 MIG 3g.40gb",
+      "total_memory": 42412802048,
+      "sm_count": 60,
+      "world_size": 1,
+      "ddp": false,
+      "wrapper_forward": true,
+      "workload_sizes": {
+        "zero2cad100k-train/sample-09461/000/v000/action-3": [
+          1290,
+          52
+        ],
+        "zero2cad100k-train/sample-07256/000/v000/action-11": [
+          1072,
+          177
+        ],
+        "zero2cad100k-train/sample-09461/000/v000/action-28": [
+          791,
+          802
+        ],
+        "zero2cad100k-train/sample-20329/000/v000/action-3": [
+          781,
+          18
+        ]
+      },
+      "actions_per_second": 1.6262628955453262,
+      "mean_update_seconds": 2.459626921918243,
+      "peak_allocated_gib": 8.259539127349854,
+      "peak_reserved_gib": 8.984375,
+      "counts": {
+        "global_actions": 16,
+        "local_actions": 16,
+        "batched_actions": 8,
+        "fallback_actions": 8,
+        "singleton_actions": 8,
+        "local_forwards": 12,
+        "idle_forwards": 0
+      },
+      "fallback_action_fraction": 0.5,
+      "replica_check": {
+        "optimizer_steps": 6,
+        "scheduler_steps": 6,
+        "trainable_sha256": "494738e52ad880203673a161f109d45574581192b7cbee7cbc24e666c17f6541"
+      },
+      "raw_sha256": "03299275eb1b41f03b8f24374582e1ea96dd65abd4a062551c858e6b73673086",
+      "updates": [
+        {
+          "loss_sum": 41.3345046043396,
+          "losses": [
+            5.557088851928711,
+            6.932470321655273,
+            21.90909194946289,
+            6.935853481292725
+          ],
+          "local_actions": 4,
+          "batched_actions": 2,
+          "fallback_actions": 2,
+          "fallback_reasons": {
+            "tokens": 2,
+            "native": 0
+          },
+          "singleton_actions": 2,
+          "local_forwards": 3,
+          "schedule_forwards": 3,
+          "idle_forwards": 0,
+          "gradient_norm": 82.77991485595703,
+          "iteration": 2,
+          "cursor": 4,
+          "global_actions": 4,
+          "seconds": 2.477670604363084,
+          "process_cpu_s": 2.3260552509999997,
+          "peak_allocated": 8868612608,
+          "peak_reserved": 9646899200,
+          "warmup": false,
+          "check_excluded": false
+        },
+        {
+          "loss_sum": 38.909066677093506,
+          "losses": [
+            4.843947410583496,
+            5.984651565551758,
+            20.687591552734375,
+            7.392876148223877
+          ],
+          "local_actions": 4,
+          "batched_actions": 2,
+          "fallback_actions": 2,
+          "fallback_reasons": {
+            "tokens": 2,
+            "native": 0
+          },
+          "singleton_actions": 2,
+          "local_forwards": 3,
+          "schedule_forwards": 3,
+          "idle_forwards": 0,
+          "gradient_norm": 264.107666015625,
+          "iteration": 3,
+          "cursor": 4,
+          "global_actions": 4,
+          "seconds": 2.3921554759144783,
+          "process_cpu_s": 2.353757795,
+          "peak_allocated": 8868612608,
+          "peak_reserved": 9646899200,
+          "warmup": false,
+          "check_excluded": false
+        },
+        {
+          "loss_sum": 35.64472770690918,
+          "losses": [
+            4.16295051574707,
+            4.980635643005371,
+            19.751914978027344,
+            6.7492265701293945
+          ],
+          "local_actions": 4,
+          "batched_actions": 2,
+          "fallback_actions": 2,
+          "fallback_reasons": {
+            "tokens": 2,
+            "native": 0
+          },
+          "singleton_actions": 2,
+          "local_forwards": 3,
+          "schedule_forwards": 3,
+          "idle_forwards": 0,
+          "gradient_norm": 91.72606658935547,
+          "iteration": 4,
+          "cursor": 4,
+          "global_actions": 4,
+          "seconds": 2.1795305982232094,
+          "process_cpu_s": 2.141908033,
+          "peak_allocated": 8868612608,
+          "peak_reserved": 9646899200,
+          "warmup": false,
+          "check_excluded": false
+        },
+        {
+          "loss_sum": 31.281867504119873,
+          "losses": [
+            3.308439254760742,
+            4.0667805671691895,
+            18.410768508911133,
+            5.495879173278809
+          ],
+          "local_actions": 4,
+          "batched_actions": 2,
+          "fallback_actions": 2,
+          "fallback_reasons": {
+            "tokens": 2,
+            "native": 0
+          },
+          "singleton_actions": 2,
+          "local_forwards": 3,
+          "schedule_forwards": 3,
+          "idle_forwards": 0,
+          "gradient_norm": 57.14028549194336,
+          "iteration": 5,
+          "cursor": 4,
+          "global_actions": 4,
+          "seconds": 2.789151009172201,
+          "process_cpu_s": 2.360818816000002,
+          "peak_allocated": 8868612608,
+          "peak_reserved": 9646899200,
+          "warmup": false,
+          "check_excluded": false
+        }
+      ]
+    },
+    "fixed-seq-after": {
+      "args": {
+        "selection": "/mnt/afs/L202500475/experiments/pointer-v06-b4-train8k-20261025/data/selection.json",
+        "workload": "/mnt/afs/L202500475/experiments/bplus-v06-ddp-batch2-20261026/workload-fixed.json",
+        "output": "/mnt/afs/L202500475/experiments/bplus-v06-ddp-batch2-20261026/fixed-seq-after",
+        "batch_actions": 1,
+        "batch_max_padded_tokens": 2304,
+        "batch_max_native_entities": 1024,
+        "global_actions_per_update": 4,
+        "warmup": 2,
+        "iterations": 4,
+        "disable_dropout": false,
+        "check": null
+      },
+      "device": "NVIDIA H100 80GB HBM3 MIG 3g.40gb",
+      "total_memory": 42412802048,
+      "sm_count": 60,
+      "world_size": 1,
+      "ddp": false,
+      "wrapper_forward": true,
+      "workload_sizes": {
+        "zero2cad100k-train/sample-20329/000/v000/action-1": [
+          763,
+          0
+        ],
+        "zero2cad100k-train/sample-20329/000/v000/action-2": [
+          1099,
+          18
+        ],
+        "zero2cad100k-train/sample-07256/000/v000/action-2": [
+          748,
+          18
+        ],
+        "zero2cad100k-train/sample-09461/000/v000/action-28": [
+          791,
+          802
+        ]
+      },
+      "actions_per_second": 1.6304245737352274,
+      "mean_update_seconds": 2.453348694834858,
+      "peak_allocated_gib": 8.2594575881958,
+      "peak_reserved_gib": 8.92578125,
+      "counts": {
+        "global_actions": 16,
+        "local_actions": 16,
+        "batched_actions": 0,
+        "fallback_actions": 0,
+        "singleton_actions": 16,
+        "local_forwards": 16,
+        "idle_forwards": 0
+      },
+      "fallback_action_fraction": 0.0,
+      "replica_check": {
+        "optimizer_steps": 6,
+        "scheduler_steps": 6,
+        "trainable_sha256": "ae0de7bb567f80d7afef8ce1bf10490cf5ebc905b2c43b667ca479b715061d1e"
+      },
+      "raw_sha256": "e67dff9a917351c44e42678d5e7ea8f785a0d2b2bcc684ef8751f93b772fe288",
+      "updates": [
+        {
+          "loss_sum": 46.85990285873413,
+          "losses": [
+            8.42451286315918,
+            7.580621242523193,
+            8.123842239379883,
+            22.730926513671875
+          ],
+          "local_actions": 4,
+          "batched_actions": 0,
+          "fallback_actions": 0,
+          "fallback_reasons": {
+            "tokens": 0,
+            "native": 0
+          },
+          "singleton_actions": 4,
+          "local_forwards": 4,
+          "schedule_forwards": 4,
+          "idle_forwards": 0,
+          "gradient_norm": 298.42852783203125,
+          "iteration": 2,
+          "cursor": 4,
+          "global_actions": 4,
+          "seconds": 2.336722120642662,
+          "process_cpu_s": 2.302675151999999,
+          "peak_allocated": 8868525056,
+          "peak_reserved": 9583984640,
+          "warmup": false,
+          "check_excluded": false
+        },
+        {
+          "loss_sum": 39.657578468322754,
+          "losses": [
+            5.6670989990234375,
+            4.584959983825684,
+            7.562349319458008,
+            21.843170166015625
+          ],
+          "local_actions": 4,
+          "batched_actions": 0,
+          "fallback_actions": 0,
+          "fallback_reasons": {
+            "tokens": 0,
+            "native": 0
+          },
+          "singleton_actions": 4,
+          "local_forwards": 4,
+          "schedule_forwards": 4,
+          "idle_forwards": 0,
+          "gradient_norm": 266.9148254394531,
+          "iteration": 3,
+          "cursor": 4,
+          "global_actions": 4,
+          "seconds": 2.3617002107203007,
+          "process_cpu_s": 2.325882760999999,
+          "peak_allocated": 8868525056,
+          "peak_reserved": 9583984640,
+          "warmup": false,
+          "check_excluded": false
+        },
+        {
+          "loss_sum": 34.46745419502258,
+          "losses": [
+            4.104614734649658,
+            3.702432870864868,
+            5.9257073402404785,
+            20.734699249267578
+          ],
+          "local_actions": 4,
+          "batched_actions": 0,
+          "fallback_actions": 0,
+          "fallback_reasons": {
+            "tokens": 0,
+            "native": 0
+          },
+          "singleton_actions": 4,
+          "local_forwards": 4,
+          "schedule_forwards": 4,
+          "idle_forwards": 0,
+          "gradient_norm": 106.53058624267578,
+          "iteration": 4,
+          "cursor": 4,
+          "global_actions": 4,
+          "seconds": 2.758165642619133,
+          "process_cpu_s": 2.113965516999997,
+          "peak_allocated": 8868525056,
+          "peak_reserved": 9583984640,
+          "warmup": false,
+          "check_excluded": false
+        },
+        {
+          "loss_sum": 31.085506439208984,
+          "losses": [
+            4.255067348480225,
+            3.073744297027588,
+            4.444892883300781,
+            19.31180191040039
+          ],
+          "local_actions": 4,
+          "batched_actions": 0,
+          "fallback_actions": 0,
+          "fallback_reasons": {
+            "tokens": 0,
+            "native": 0
+          },
+          "singleton_actions": 4,
+          "local_forwards": 4,
+          "schedule_forwards": 4,
+          "idle_forwards": 0,
+          "gradient_norm": 77.05464172363281,
+          "iteration": 5,
+          "cursor": 4,
+          "global_actions": 4,
+          "seconds": 2.356806805357337,
+          "process_cpu_s": 2.2898466749999997,
+          "peak_allocated": 8868525056,
+          "peak_reserved": 9583984640,
+          "warmup": false,
+          "check_excluded": false
+        }
+      ]
+    },
+    "varied-seq-after": {
+      "args": {
+        "selection": "/mnt/afs/L202500475/experiments/pointer-v06-b4-train8k-20261025/data/selection.json",
+        "workload": "/mnt/afs/L202500475/experiments/bplus-v06-ddp-batch2-20261026/workload-varied.json",
+        "output": "/mnt/afs/L202500475/experiments/bplus-v06-ddp-batch2-20261026/varied-seq-after",
+        "batch_actions": 1,
+        "batch_max_padded_tokens": 2304,
+        "batch_max_native_entities": 1024,
+        "global_actions_per_update": 4,
+        "warmup": 2,
+        "iterations": 4,
+        "disable_dropout": false,
+        "check": null
+      },
+      "device": "NVIDIA H100 80GB HBM3 MIG 3g.40gb",
+      "total_memory": 42412802048,
+      "sm_count": 60,
+      "world_size": 1,
+      "ddp": false,
+      "wrapper_forward": true,
+      "workload_sizes": {
+        "zero2cad100k-train/sample-09461/000/v000/action-3": [
+          1290,
+          52
+        ],
+        "zero2cad100k-train/sample-07256/000/v000/action-11": [
+          1072,
+          177
+        ],
+        "zero2cad100k-train/sample-09461/000/v000/action-28": [
+          791,
+          802
+        ],
+        "zero2cad100k-train/sample-20329/000/v000/action-3": [
+          781,
+          18
+        ]
+      },
+      "actions_per_second": 1.4734820875464514,
+      "mean_update_seconds": 2.714658042881638,
+      "peak_allocated_gib": 8.253649234771729,
+      "peak_reserved_gib": 8.984375,
+      "counts": {
+        "global_actions": 16,
+        "local_actions": 16,
+        "batched_actions": 0,
+        "fallback_actions": 0,
+        "singleton_actions": 16,
+        "local_forwards": 16,
+        "idle_forwards": 0
+      },
+      "fallback_action_fraction": 0.0,
+      "replica_check": {
+        "optimizer_steps": 6,
+        "scheduler_steps": 6,
+        "trainable_sha256": "443bbc11ab95f745040926485ab8c358f293853c8c5fe66d873d17b876642643"
+      },
+      "raw_sha256": "a9198b0ee77e72c4d5d17a1ccd304e0072e5db42255940617f6d2fce033e6490",
+      "updates": [
+        {
+          "loss_sum": 41.251264572143555,
+          "losses": [
+            5.561022758483887,
+            6.903911113739014,
+            21.88916778564453,
+            6.897162914276123
+          ],
+          "local_actions": 4,
+          "batched_actions": 0,
+          "fallback_actions": 0,
+          "fallback_reasons": {
+            "tokens": 0,
+            "native": 0
+          },
+          "singleton_actions": 4,
+          "local_forwards": 4,
+          "schedule_forwards": 4,
+          "idle_forwards": 0,
+          "gradient_norm": 82.42924499511719,
+          "iteration": 2,
+          "cursor": 4,
+          "global_actions": 4,
+          "seconds": 2.6103314626961946,
+          "process_cpu_s": 2.5178139649999984,
+          "peak_allocated": 8862288384,
+          "peak_reserved": 9646899200,
+          "warmup": false,
+          "check_excluded": false
+        },
+        {
+          "loss_sum": 37.80298185348511,
+          "losses": [
+            4.389418601989746,
+            5.440587520599365,
+            20.64638900756836,
+            7.326586723327637
+          ],
+          "local_actions": 4,
+          "batched_actions": 0,
+          "fallback_actions": 0,
+          "fallback_reasons": {
+            "tokens": 0,
+            "native": 0
+          },
+          "singleton_actions": 4,
+          "local_forwards": 4,
+          "schedule_forwards": 4,
+          "idle_forwards": 0,
+          "gradient_norm": 95.40682983398438,
+          "iteration": 3,
+          "cursor": 4,
+          "global_actions": 4,
+          "seconds": 2.847361020743847,
+          "process_cpu_s": 2.7587487310000007,
+          "peak_allocated": 8862288384,
+          "peak_reserved": 9646899200,
+          "warmup": false,
+          "check_excluded": false
+        },
+        {
+          "loss_sum": 33.40109062194824,
+          "losses": [
+            3.4759998321533203,
+            4.742494106292725,
+            19.21867561340332,
+            5.963921070098877
+          ],
+          "local_actions": 4,
+          "batched_actions": 0,
+          "fallback_actions": 0,
+          "fallback_reasons": {
+            "tokens": 0,
+            "native": 0
+          },
+          "singleton_actions": 4,
+          "local_forwards": 4,
+          "schedule_forwards": 4,
+          "idle_forwards": 0,
+          "gradient_norm": 70.10091400146484,
+          "iteration": 4,
+          "cursor": 4,
+          "global_actions": 4,
+          "seconds": 2.606219122186303,
+          "process_cpu_s": 2.5297331959999987,
+          "peak_allocated": 8862288384,
+          "peak_reserved": 9646899200,
+          "warmup": false,
+          "check_excluded": false
+        },
+        {
+          "loss_sum": 29.355605363845825,
+          "losses": [
+            2.7854678630828857,
+            3.7540135383605957,
+            17.911468505859375,
+            4.904655456542969
+          ],
+          "local_actions": 4,
+          "batched_actions": 0,
+          "fallback_actions": 0,
+          "fallback_reasons": {
+            "tokens": 0,
+            "native": 0
+          },
+          "singleton_actions": 4,
+          "local_forwards": 4,
+          "schedule_forwards": 4,
+          "idle_forwards": 0,
+          "gradient_norm": 38.12628173828125,
+          "iteration": 5,
+          "cursor": 4,
+          "global_actions": 4,
+          "seconds": 2.7947205659002066,
+          "process_cpu_s": 2.713404563000001,
+          "peak_allocated": 8862288384,
+          "peak_reserved": 9646899200,
+          "warmup": false,
+          "check_excluded": false
+        }
+      ]
+    }
+  },
+  "fixed_speedup_bracket": [
+    1.284697102202763,
+    1.4156925552072028
+  ],
+  "varied_speedup_bracket": [
+    1.1036869123080253,
+    1.1724044693645561
+  ],
+  "focused_tests": {
+    "cpu-tests.log": "6 passed in 17.33s",
+    "regression-tests.log": "6 passed, 15 deselected in 12.63s"
+  }
+}

@@ -63,15 +63,23 @@ def action_blocks(order, global_actions, world_size, start_cursor=0):
 class ActionLossModule(nn.Module):
     """Put the complete trainable action graph inside DDP.forward."""
 
-    def __init__(self, model, loss_fn=None, dummy_anchor="grammar_head.weight"):
+    def __init__(self, model, loss_fn=None, dummy_anchor="grammar_head.weight", batch_loss_fn=None):
         super().__init__()
         self.model = model
         self.loss_fn = training_action_loss if loss_fn is None else loss_fn
+        self.batch_loss_fn = batch_loss_fn
         if dummy_anchor not in dict(model.named_parameters()) or not dict(model.named_parameters())[dummy_anchor].requires_grad:
             raise ValueError("idle-rank anchor must be an always-active trainable parameter")
         self.dummy_anchor = dummy_anchor
 
-    def forward(self, sequence=None, supervision=None, action=None, state=None, brep=None, visual_features=None):
+    def forward(self, sequence=None, supervision=None, action=None, state=None, brep=None, visual_features=None,
+                *, actions=None):
+        if actions is not None:
+            if self.batch_loss_fn is None or len(actions) != 2:
+                raise ValueError("action batching requires a configured two-action loss")
+            # Return both losses through DDP. The caller sums them and applies
+            # global ACTION-count normalization, never microbatch averaging.
+            return torch.stack(self.batch_loss_fn(self.model, actions))
         if action is None:
             # A final partial block may leave a rank idle. Participate in the
             # same reducer schedule without processing a duplicate CAD action.

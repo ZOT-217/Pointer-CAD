@@ -1,0 +1,98 @@
+{
+  "sequential_losses": [
+    10.403074264526367,
+    15.783538818359375,
+    21.205780029296875,
+    27.107540130615234
+  ],
+  "batch2_losses": [
+    10.403074264526367,
+    15.820804595947266,
+    21.205780029296875,
+    27.107540130615234
+  ],
+  "max_absolute_loss_difference": 0.037265777587890625,
+  "max_relative_loss_difference": 0.002361053374452576,
+  "active_gradient_sets_equal": true,
+  "active_gradient_tensors": 613,
+  "all_gradients_finite": true,
+  "buffers_exact": true,
+  "buffer_count": 66,
+  "gradient_relative_l2": {
+    "all": 0.0028701882634044936,
+    "qwen": 0.011513026705431405,
+    "native": 0.00964506637227855,
+    "owner": 0.00016461004196977242,
+    "grammar": 0.001859913833877049,
+    "pointer": 0.0056864962735450565,
+    "numeric": 0.001277331678231803
+  },
+  "gradient_tensor_counts": {
+    "all": 613,
+    "qwen": 504,
+    "native": 28,
+    "owner": 1,
+    "grammar": 2,
+    "pointer": 10,
+    "numeric": 4
+  },
+  "max_absolute_gradient_difference": 0.0005048215389251709,
+  "tolerance": "max relative loss <1%; overall clipped gradient relative L2 <1%; Native buffers exact",
+  "by_module": {
+    "base_model": {
+      "tensors": 504,
+      "relative_l2": 0.011513026705431405,
+      "reference_l2": 0.13119281661591783
+    },
+    "brep": {
+      "tensors": 28,
+      "relative_l2": 0.00964506637227855,
+      "reference_l2": 0.08193487274236173
+    },
+    "brep_projection": {
+      "tensors": 2,
+      "relative_l2": 0.028219688563652683,
+      "reference_l2": 0.013075065920169592
+    },
+    "context_projection": {
+      "tensors": 2,
+      "relative_l2": 0.07321293172517959,
+      "reference_l2": 0.024074905997078018
+    },
+    "edge_owner_context": {
+      "tensors": 1,
+      "relative_l2": 0.00016461004196977242,
+      "reference_l2": 0.0020809212598212556
+    },
+    "encoders": {
+      "tensors": 48,
+      "relative_l2": 0.06244780427422724,
+      "reference_l2": 0.0063215066319645425
+    },
+    "feedback": {
+      "tensors": 4,
+      "relative_l2": 0.007394897139057554,
+      "reference_l2": 0.05434972203720912
+    },
+    "grammar_head": {
+      "tensors": 2,
+      "relative_l2": 0.001859913833877049,
+      "reference_l2": 0.12153078875224062
+    },
+    "numeric_heads": {
+      "tensors": 4,
+      "relative_l2": 0.001277331678231803,
+      "reference_l2": 0.9774672107632615
+    },
+    "query_heads": {
+      "tensors": 6,
+      "relative_l2": 0.0001646077540209152,
+      "reference_l2": 0.045201879699356684
+    },
+    "registry_context": {
+      "tensors": 12,
+      "relative_l2": 0.07241694191933762,
+      "reference_l2": 0.005548709990804081
+    }
+  }
+}

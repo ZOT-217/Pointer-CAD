@@ -8,10 +8,12 @@ from models.crs_pointercad import CRSExpandedPointerCAD
 from models.crs_pointercad.native_v06 import CertifiedPointerV06Corpus, load_v06_selection
 from models.crs_pointercad.sequence import frozen_grammar_vocabulary
 from models.crs_pointercad.training_v05 import training_action_loss_v06, training_action_losses_v06
+from scripts.pointer_v05_ddp import ActionLossModule
+from scripts.pointer_v06_batching import ActionBatchPolicy, action_optimizer_update
 from test_pointer_v06_consumer import SMOKE_SELECTION, collate
 
 
-@pytest.mark.parametrize('optimization', ['banks', 'batch'])
+@pytest.mark.parametrize('optimization', ['banks', 'batch', 'integrated', 'integrated-fallback'])
 def test_certified_optimization_preserves_losses_gradients_and_bn(optimization):
     if not SMOKE_SELECTION.is_file():
         pytest.skip('small certified Native selection unavailable')
@@ -44,12 +46,26 @@ def test_certified_optimization_preserves_losses_gradients_and_bn(optimization):
             loss, _ = training_action_loss_v06(model, *item[:5], visual_features=item[5], collect_metrics=False)
             reference.append(loss.detach())
             (loss / len(requests)).backward()
+        if optimization.startswith('integrated'):
+            torch.nn.utils.clip_grad_norm_(model.parameters(), 1.)
         grads = {n:p.grad.clone() for n,p in model.named_parameters() if p.grad is not None}
         buffers = {n:b.clone() for n,b in model.named_buffers()}
         model.load_state_dict(initial)
         model.zero_grad(set_to_none=True)
         model.reuse_action_banks = True
-        if optimization == 'banks':
+        if optimization.startswith('integrated'):
+            wrapper = ActionLossModule(model, lambda m,*a,**kw: training_action_loss_v06(m,*a,collect_metrics=False,**kw),
+                                       batch_loss_fn=training_action_losses_v06)
+            optimizer = torch.optim.SGD(model.parameters(), lr=0.)
+            scheduler = torch.optim.lr_scheduler.StepLR(optimizer, step_size=1)
+            stats = action_optimizer_update(wrapper, model, optimizer, scheduler, requests, prepare=lambda x:x,
+                policy=ActionBatchPolicy(2, max_padded_tokens=1 if optimization.endswith('fallback') else 2304),
+                world_size=1, global_action_count=len(requests), device=torch.device('cpu'))
+            actual = [torch.tensor(v) for v in stats['losses']]
+            assert stats['batched_actions'] == (0 if optimization.endswith('fallback') else 2)
+            assert stats['fallback_actions'] == (2 if optimization.endswith('fallback') else 0)
+            assert scheduler.last_epoch == 1
+        elif optimization == 'banks':
             actual = []
             for item in requests:
                 loss, _ = training_action_loss_v06(model, *item[:5], visual_features=item[5], collect_metrics=False)
