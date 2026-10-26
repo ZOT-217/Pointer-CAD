@@ -124,7 +124,7 @@ def pointer_ranking_stats(logits_by_slot, sources):
 
 def _training_action_loss_certified(model, sequence, supervision, action_index, state, prepared_brep, *,
                                     expected_version, visual_features=None, return_details=False,
-                                    collect_metrics=True):
+                                    collect_metrics=True, prepare_only=False, forward_output=None):
     require(sequence.supervision_version == expected_version and supervision["supervision_version"] == expected_version
             and model.numeric_profile == "v05", "certified loss requires matching supervision and numeric heads")
     if expected_version == V06:
@@ -156,11 +156,14 @@ def _training_action_loss_certified(model, sequence, supervision, action_index, 
             pointer_type = PointerType("PTR_" + source["kind"])
         specs.append({"position": position, "feedback_position": feedback,
                       "pointer_type": pointer_type, "target_index": index})
-    output = model.forward_ragged(input_ids=ids, attention_mask=mask, states=[state], pointer_specs=[specs],
+    forward_inputs = dict(input_ids=ids, attention_mask=mask, states=[state], pointer_specs=[specs],
                                   breps=[prepared_brep] if prepared_brep is not None else None,
                                   pixel_values=sequence.pixel_values, image_grid_thw=sequence.image_grid_thw,
                                   context_positions=[sequence.context_position], visual_token_positions=[sequence.visual_token_positions],
                                   visual_features=visual_features)
+    if prepare_only:
+        return forward_inputs
+    output = forward_output if forward_output is not None else model.forward_ragged(**forward_inputs)
     positives = []
     for (_, target), bank in zip(pointers, output.candidate_banks_by_example[0]):
         source = supervision["pointer_targets"][target.source_index]
@@ -280,3 +283,39 @@ def training_action_loss_v06(model, sequence, supervision, action_index, state, 
     return _training_action_loss_certified(model, sequence, supervision, action_index, state, prepared_brep,
         expected_version=V06, visual_features=visual_features, return_details=return_details,
         collect_metrics=collect_metrics)
+
+
+def training_action_losses_v06(model, actions):
+    """Experimental Qwen-only batching; Native BN batches stay action-local.
+
+    Each item is (sequence, supervision, action index, state, brep, frozen visual
+    features). Return independent action losses; callers must normalize by the
+    total actions in the optimizer update, including any other microbatches.
+    No trainable prefix activations are reused or detached.
+    """
+    from dataclasses import replace
+    requests = [_training_action_loss_certified(model, *item[:5], expected_version=V06,
+                visual_features=item[5], collect_metrics=False, prepare_only=True) for item in actions]
+    require(bool(requests), "cannot batch zero actions")
+    lengths = [r['input_ids'].shape[1] for r in requests]
+    size = max(lengths)
+    ids = torch.cat([F.pad(r['input_ids'], (0,size-n)) for r,n in zip(requests,lengths)])
+    mask = torch.cat([F.pad(r['attention_mask'], (0,size-n)) for r,n in zip(requests,lengths)])
+    kwargs = {name:[r[name][0] for r in requests] for name in
+              ('states','pointer_specs','context_positions','visual_token_positions')}
+    kwargs.update({name:[r[name] for r in requests] for name in
+                   ('pixel_values','image_grid_thw','visual_features')})
+    require(all(r['breps'] is not None for r in requests), "batched certified actions need prepared Native states")
+    output = model.forward_ragged(input_ids=ids, attention_mask=mask,
+                breps=[r['breps'][0] for r in requests], batch_backbone=True, **kwargs)
+    losses = []
+    for i,(item,n) in enumerate(zip(actions,lengths)):
+        row = replace(output, grammar_logits=output.grammar_logits[i:i+1,:n],
+            hidden_states=output.hidden_states[i:i+1,:n], scalar_predictions=output.scalar_predictions[i:i+1,:n],
+            record_predictions={k:v[i:i+1,:n] for k,v in output.record_predictions.items()},
+            pointer_logits_by_example=(output.pointer_logits_by_example[i],),
+            candidate_banks_by_example=(output.candidate_banks_by_example[i],))
+        loss,_ = _training_action_loss_certified(model,*item[:5], expected_version=V06,
+                   visual_features=item[5],collect_metrics=False,forward_output=row)
+        losses.append(loss)
+    return losses

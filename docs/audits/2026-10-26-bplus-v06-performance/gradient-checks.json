@@ -1,0 +1,80 @@
+{
+  "bank-reuse": {
+    "loss_reference": [
+      10.403074264526367,
+      15.783538818359375,
+      21.205780029296875,
+      27.107540130615234
+    ],
+    "loss_actual": [
+      10.403074264526367,
+      15.783538818359375,
+      21.205780029296875,
+      27.107540130615234
+    ],
+    "active_gradient_keys_equal": true,
+    "gradient_relative_l2": 0.0015357966217127853,
+    "group_relative_l2": {
+      "base_model": 0.007814721124676714,
+      "brep": 0.010684408466451916,
+      "brep_projection": 0.016101460236922112,
+      "context_projection": 0.02174859377783249,
+      "edge_owner_context": 6.53408004861433e-05,
+      "encoders": 0.01965869100793931,
+      "feedback": 0.006247186991570949,
+      "grammar_head": 6.533518896629165e-05,
+      "numeric_heads": 6.533890516058475e-05,
+      "query_heads": 6.533790840473617e-05,
+      "registry_context": 0.021782878707040113
+    },
+    "buffers_equal": true
+  },
+  "batch2": {
+    "loss_reference": [
+      10.403074264526367,
+      15.783538818359375,
+      21.205780029296875,
+      27.107540130615234
+    ],
+    "loss_actual": [
+      10.403074264526367,
+      15.820804595947266,
+      21.205780029296875,
+      27.107540130615234
+    ],
+    "active_gradient_keys_equal": true,
+    "gradient_relative_l2": 0.002745870356711902,
+    "group_relative_l2": {
+      "base_model": 0.010985735751963157,
+      "brep": 0.009900302017731488,
+      "brep_projection": 0.022841117816097573,
+      "context_projection": 0.0673482584783068,
+      "edge_owner_context": 0.00018300888265988907,
+      "encoders": 0.06225721932550455,
+      "feedback": 0.007583757527481015,
+      "grammar_head": 0.0018592578880479384,
+      "numeric_heads": 0.0012781490903370951,
+      "query_heads": 0.0001830063752239042,
+      "registry_context": 0.06662098957146409
+    },
+    "buffers_equal": true
+  },
+  "deferred-reads": {
+    "loss_reference": [
+      10.403074264526367,
+      15.783538818359375,
+      21.205780029296875,
+      27.107540130615234
+    ],
+    "loss_actual": [
+      10.403074264526367,
+      15.783538818359375,
+      21.205780029296875,
+      27.107540130615234
+    ],
+    "active_gradient_keys_equal": true,
+    "gradient_relative_l2": 0.0015690434775188868,
+    "gradients_exactly_equal": false,
+    "buffers_equal": true
+  }
+}
