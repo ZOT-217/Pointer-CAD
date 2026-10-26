@@ -165,8 +165,11 @@ def run(args, rank, invocation_started):
         args.output.mkdir(parents=True, exist_ok=True)
         path = from_rank_zero(rank, lambda: latest_checkpoint(args.output))
         selection = from_rank_zero(rank, lambda: load_v06_selection(args.selection))
-        if args.require_full_selection and selection["selection_purpose"] not in {"full_train2k", "full_train8k"}:
-            raise ValueError("long v0.6 training requires a full Train2K or Train8K selection and 128 fixed E1 records")
+        if args.internal_dev_evaluation and len(selection.get("development_records", [])) != 512:
+            raise ValueError("Internal Dev monitoring requires a frozen 512-record development set")
+        if args.require_full_selection and selection["selection_purpose"] not in {
+                "full_train2k", "full_train8k", "full_train500k_actions"}:
+            raise ValueError("long v0.6 training requires a frozen full selection and 128 fixed E1 records")
         train_ids = {tuple(row["identity"]) for row in selection["records"]}
         validation_ids = {tuple(row["identity"]) for row in selection["validation_records"]}
         fixed_train_ids = set(map(tuple, selection["fit_record_identities"]))
@@ -228,6 +231,7 @@ def run(args, rank, invocation_started):
                     "epochs": args.epochs, "max_steps": max_steps,
                     "accumulation": args.global_actions_per_update // rank.world_size,
                     "global_actions_per_update": args.global_actions_per_update,
+                    "internal_dev_evaluation": args.internal_dev_evaluation,
                     "qwen_action_batching": vars(batch_policy),
                     "world_size": rank.world_size, "local_world_size": rank.local_world_size,
                     "validation_actions_sha256": order_digest(validation_examples),
@@ -298,13 +302,48 @@ def run(args, rank, invocation_started):
                 emit(log, {"phase": "fixed_eval_timing", "global_step": current_step,
                            "seconds": time.perf_counter() - started, "reused_report": reused})
             rank_zero_call(rank, evaluate_on_zero)
+            if args.internal_dev_evaluation:
+                def evaluate_development_on_zero():
+                    full = current_step > 0 and current_step % updates_per_epoch == 0
+                    rows = selection["development_records"][:512 if full else 128]
+                    report_path = args.output / f"internal-dev-step-{current_step:08d}-records-{len(rows)}.json"
+                    if report_path.exists():
+                        previous = json.loads(report_path.read_text())
+                        if (previous.get("selection_sha256") != metadata["index_sha256"]
+                                or previous.get("global_step") != current_step
+                                or previous.get("internal_dev_records") != len(rows)
+                                or previous.get("evaluation_split") != "internal_dev"
+                                or previous.get("full_internal_dev") != full):
+                            raise ValueError("existing Internal Dev report identity differs")
+                        return
+                    started = time.perf_counter()
+                    dev = CertifiedPointerV06Corpus({**selection, "development_records": rows}, split="development")
+                    try:
+                        examples = owner.fixed_examples(dev, {tuple(row["identity"]) for row in rows})
+                        result = owner.evaluate(model, dev, collator, examples, bn_batch_stats=True)
+                    finally:
+                        dev.close()
+                    report = {"evaluation_split": "internal_dev", "internal_dev_records": len(rows),
+                              "global_step": current_step, "selection_sha256": metadata["index_sha256"],
+                              "checkpoint": str(args.output / f"step-{current_step:08d}.pt"),
+                              "evaluation": result, "full_internal_dev": full}
+                    temporary = report_path.with_suffix(".tmp")
+                    temporary.write_text(json.dumps(report, indent=2, sort_keys=True) + "\n")
+                    temporary.replace(report_path)
+                    emit(log, {"phase": "internal_dev_eval_timing", "global_step": current_step,
+                               "records": len(rows), "seconds": time.perf_counter() - started,
+                               "report": str(report_path)})
+                rank_zero_call(rank, evaluate_development_on_zero)
 
         if not path:
             checkpoint(0, 0, 0, order_for(0))
         if step == 0:
             fixed_evaluation(0)
         if step == max_steps:
-            if not from_rank_zero(rank, lambda: reports.read_evaluation(args.output, step, metadata) is not None):
+            # A completed E1 report does not imply that subsequent Internal Dev
+            # evaluation finished before interruption. Reuse completed reports.
+            if args.internal_dev_evaluation or not from_rank_zero(
+                    rank, lambda: reports.read_evaluation(args.output, step, metadata) is not None):
                 fixed_evaluation(step)
             if rank.rank == 0:
                 already_complete = any(json.loads(line).get("phase") == "complete" and
@@ -415,6 +454,8 @@ def main():
     parser.add_argument("--max-wall-seconds", type=float, default=None)
     parser.add_argument("--training-metrics", choices=("full", "loss"), default="full",
                         help="loss skips unused action diagnostics; fixed E1 metrics are always complete")
+    parser.add_argument("--internal-dev-evaluation", action="store_true",
+                        help="at E1 boundaries evaluate first 128 Internal Dev records, all 512 at epoch ends")
     parser.add_argument("--batch-actions", type=int, choices=(1, 2), default=1,
                         help="opt-in Qwen-only Batch2; Native/BN and losses remain action-local")
     parser.add_argument("--batch-max-padded-tokens", type=int, default=2304,

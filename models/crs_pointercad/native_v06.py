@@ -42,10 +42,29 @@ def load_v06_selection(path: str | Path) -> dict[str, Any]:
             "v0.6 selection identity or record counts differ")
     purpose = document.get("selection_purpose")
     expected_full_sizes = {"full_train2k": 2048, "full_train8k": 8192}
-    require(purpose in {"smoke", *expected_full_sizes}
-            and (purpose not in expected_full_sizes
-                 or (len(train) == expected_full_sizes[purpose] and len(validation) == 128)),
-            "v0.6 full selection must contain its declared training size and 128 fixed E1 records")
+    valid_existing_full = (purpose in expected_full_sizes
+                           and len(train) == expected_full_sizes[purpose]
+                           and len(validation) == 128)
+    valid_train500k = (purpose == "full_train500k_actions" and len(train) > 8192
+                       and len(validation) == 128
+                       and document.get("actions_per_epoch", 0) >= 500000)
+    require(purpose == "smoke" or valid_existing_full or valid_train500k,
+            "v0.6 selection has an unsupported purpose or full-selection size")
+    development = document.get("development_records", [])
+    require(isinstance(development, list), "development records must be a list")
+    development_ids = [tuple(row["identity"]) for row in development]
+    test_records = document.get("test_records", [])
+    require(isinstance(test_records, list), "test records must be a list")
+    test_ids = [tuple(row["identity"]) for row in test_records]
+    require(len(set(development_ids)) == len(development_ids)
+            and not set(train_ids) & set(development_ids)
+            and not set(validation_ids) & set(development_ids),
+            "v0.6 selection duplicates or overlaps Internal Dev records")
+    require(len(set(test_ids)) == len(test_ids)
+            and not set(train_ids) & set(test_ids)
+            and not set(validation_ids) & set(test_ids)
+            and not set(development_ids) & set(test_ids),
+            "v0.6 selection duplicates or overlaps official Test records")
     require(len(document.get("fit_record_identities", ())) > 0 and
             set(map(tuple, document["fit_record_identities"])) <= set(train_ids),
             "v0.6 fit subset differs from training identities")
@@ -87,9 +106,10 @@ class CertifiedPointerV06Corpus(CertifiedPointerV05Corpus):
     """Read one versioned selection, reusing the proven Native state bridge."""
 
     def __init__(self, selection: Mapping[str, Any], *, split: str):
-        require(split in {"train", "validation"}, "unknown v0.6 corpus split")
+        require(split in {"train", "validation", "development", "test"}, "unknown v0.6 corpus split")
         root = Path(selection.get("_overlay_root", Path(selection["_index_path"]).parent)).resolve()
-        rows = selection["records" if split == "train" else "validation_records"]
+        rows = selection[{"train": "records", "validation": "validation_records",
+                          "development": "development_records", "test": "test_records"}[split]]
         self.root = root
         self.manifest = selection
         self.records = {}
