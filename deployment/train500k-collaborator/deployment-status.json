@@ -1,0 +1,50 @@
+{
+  "timestamp_utc": "2026-10-27T15:13:56.005151+00:00",
+  "source_code_commit": "abbb85827259a6c6a1366902b9a22ecc43461200",
+  "training_records": 25496,
+  "training_actions": 500003,
+  "epochs": 2,
+  "global_batch": 16,
+  "total_updates": 62502,
+  "logical_required_files": 313580,
+  "logical_required_bytes": 307562009810,
+  "primary_afs_files": 27492,
+  "primary_afs_bytes": 41833144122,
+  "reusable_aoss_files": 286088,
+  "reusable_aoss_bytes": 265728865688,
+  "model_required_files": 14,
+  "model_required_bytes": 7520919614,
+  "checkpoint_reserve_bytes": 30000000000,
+  "required_capacity_with_reserve_bytes": 337562009810,
+  "retained_archive_cache_bytes": 7450829695,
+  "capacity_including_reserve_and_archive_cache_bytes": 345012839505,
+  "uploaded_staging_files": 31,
+  "uploaded_staging_bytes": 7618399120,
+  "uploaded_archives": {
+    "model.tar.zst": 5897758737,
+    "payload.tar.zst": 1553070958,
+    "initial.tar.gz": 4273664
+  },
+  "remote_workspace": "/mnt/afs/260010167/cad-mllm-stageone-workspace/zero-balanced-500k",
+  "remote_initial_training_asset_files": 87,
+  "remote_initial_training_asset_source_bytes": 20683744,
+  "remote_full_copy_complete": false,
+  "remote_runtime": {
+    "torch": true,
+    "transformers": false,
+    "dgl": false,
+    "full_model_not_loaded": true
+  },
+  "filesystem_available_bytes": 78505347448832,
+  "capacity_scope": "shared filesystem statvfs; project quota unconfirmed",
+  "manual_cpu_acp_command": "bash /mnt/aoss/train500k-zero-balanced-20261027/staging/control/cpu-transfer.sh",
+  "nccl_command": "B4_V06_PYTHON_BIN=python3 bash /mnt/afs/260010167/cad-mllm-stageone-workspace/zero-balanced-500k/transfer/nccl-smoke.sh",
+  "training_command": "B4_V06_PYTHON_BIN=python3 bash /mnt/afs/260010167/cad-mllm-stageone-workspace/zero-balanced-500k/transfer/train.sh",
+  "remaining": [
+    "Manual CPU ACP selected-asset copy and final size verification",
+    "Compatible ML image/environment for remote CPU readiness and four-GPU smoke; CCI lacks transformers and DGL",
+    "Project quota not exposed by filesystem-level availability"
+  ],
+  "training_started": false,
+  "acp_jobs_submitted": false
+}
