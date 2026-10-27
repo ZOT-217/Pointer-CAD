@@ -42,3 +42,15 @@ Launchers retain the existing multi-node four-GPU options. Provision according t
 Checkpoint selection stays minimum full Internal Dev512 mean Action loss across the two epoch ends, ties earlier; E1 is diagnostic. `export.sh 00031251` or `export.sh 00062502` copies the selected checkpoint and reports to a unique new directory under `/mnt/aoss/train500k-zero-balanced-20261027/outputs/`, without replacing earlier exports. No checkpoint exists yet.
 
 Parallel resume update: default `TRANSFER_WORKERS=16` (allowed 1–32). Stop the old serial ACP task before restarting the same entrypoint. Model/payload extraction stamps are reused. Existing destination files of the expected size are skipped by rsync; incomplete files are recopied. No move/delete operation is used. Records are assigned to disjoint workers balanced by trusted inventory bytes. Each worker writes progress and rsync statistics to W/transfer/parallel-copy/worker-NN.log; the main log reports worker completion every 30 seconds. Workspace flock prevents overlapping updated invocations. Final size verification still covers the complete inventory. To override concurrency, use `TRANSFER_WORKERS=8 bash /mnt/aoss/train500k-zero-balanced-20261027/staging/control/cpu-transfer.sh`.
+
+CUDA DDP idle-rank correction: `scripts/pointer_v06_batching.py` now calls
+`train_module(action=None)` for idle ranks. PyTorch 2.4.1 CUDA DDP cannot relocate
+a completely empty args/kwargs call. The explicit sentinel preserves the existing
+zero-loss anchor and Action normalization. Forward/preparation failures now retain
+their full traceback. Publish this module as `control/runtime-extra/scripts/pointer_v06_batching.py`
+and copy it into the deployed code; the existing transfer entrypoint reapplies it
+on resume. `verify-sizes.py` checks this override against its deployed bytes.
+This is an additional runtime fix beyond the frozen source commit, with no
+selection or supervision changes. CPU Gloo regression covers uneven groups,
+idle ranks, gradient equivalence and the actual CUDA input-relocation helper;
+the real four-GPU smoke must still be rerun manually.

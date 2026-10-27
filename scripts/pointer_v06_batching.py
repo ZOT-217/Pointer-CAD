@@ -1,6 +1,7 @@
 """Bounded Qwen action grouping and the shared v0.6 optimizer-update path."""
 from contextlib import nullcontext
 from dataclasses import dataclass
+import traceback
 
 import torch
 import torch.distributed as dist
@@ -75,7 +76,7 @@ def action_optimizer_update(train_module, model, optimizer, scheduler, local_act
         items = [prepare(action) for action in local_actions]
         groups, reasons = group_actions(items, policy)
     except Exception as exc:
-        error = repr(exc)
+        error = traceback.format_exc()
     rank_check(error, device, world_size, "action preparation")
     steps = torch.tensor(len(groups), device=device, dtype=torch.int64)
     if world_size > 1:
@@ -93,11 +94,14 @@ def action_optimizer_update(train_module, model, optimizer, scheduler, local_act
                 elif group:
                     output = train_module(*group[0])
                 else:
-                    output = train_module()
+                    # CUDA DDP indexes the relocated args/kwargs even for an
+                    # idle rank. An explicit None keeps that container nonempty
+                    # while retaining the zero-loss anchor and reducer schedule.
+                    output = train_module(action=None)
                 if not bool(torch.isfinite(output).all()):
                     error = "nonfinite action loss"
             except Exception as exc:
-                error = repr(exc)
+                error = traceback.format_exc()
             rank_check(error, device, world_size, "action forward")
             # DDP averages rank gradients; this is the global action mean even
             # for partial blocks, fallback groups and idle ranks.

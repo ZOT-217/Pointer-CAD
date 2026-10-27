@@ -9,6 +9,7 @@ import torch
 import torch.distributed as dist
 import torch.multiprocessing as mp
 from torch.nn.parallel import DistributedDataParallel
+from torch.distributed.utils import _to_kwargs
 
 from models.crs_pointercad.sequence import ActionSpan
 from scripts.pointer_v05_ddp import ActionLossModule, action_blocks
@@ -47,11 +48,22 @@ def batch_loss(model, actions):
     return [checked_loss(model,*item[:5],visual_features=item[5])[0] for item in actions]
 
 
+def check_cuda_idle_arguments(module, args, kwargs):
+    # Gloo normally skips CUDA DDP's input relocation. Exercise its real helper
+    # for idle calls without allocating a GPU tensor. PyTorch 2.4.1 returns two
+    # empty tuples for a no-argument forward, then DDP indexes element zero.
+    if not args and 'actions' not in kwargs:
+        moved_args, moved_kwargs = _to_kwargs(args, kwargs, torch.device('cuda', 0), False)
+        assert moved_args[0] == ()
+        assert moved_kwargs[0] == {'action': None}
+
+
 def make_model():
     torch.manual_seed(11)
     model = TinyPointer()
     wrapper = ActionLossModule(model, checked_loss, dummy_anchor='shared.weight', batch_loss_fn=batch_loss)
     ddp = DistributedDataParallel(wrapper, find_unused_parameters=True, broadcast_buffers=False)
+    ddp.register_forward_pre_hook(check_cuda_idle_arguments, with_kwargs=True)
     opt = torch.optim.SGD(model.parameters(), lr=.001)
     sched = torch.optim.lr_scheduler.StepLR(opt, step_size=1, gamma=1.)
     return model, ddp, opt, sched
