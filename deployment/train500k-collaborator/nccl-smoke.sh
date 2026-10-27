@@ -4,7 +4,10 @@ set -euo pipefail
 export B4_V06_MODEL_DIR=/mnt/afs/260010167/cad-mllm-stageone-workspace/zero-balanced-500k/assets/efs/hf-data/models/Qwen2.5-VL-3B-Instruct
 ROOT=/mnt/afs/260010167/cad-mllm-stageone-workspace/zero-balanced-500k/assets/efs/Pointer-CAD-bplus-v06-train500k-actions-20261026
 EXPERIMENT=/mnt/afs/260010167/cad-mllm-stageone-workspace/zero-balanced-500k/assets/efs/experiments/pointer-v06-bplus-train500k-zero-balanced-20261027
-PYTHON_BIN="${B4_V06_PYTHON_BIN:-python3}"
+PYTHON_BIN="${B4_V06_PYTHON_BIN:-/root/miniconda/envs/PointerCAD/bin/python}"
+[[ -x "${PYTHON_BIN}" ]] || { echo "Python environment missing: ${PYTHON_BIN}" >&2; exit 1; }
+export B4_V06_PYTHON_BIN="${PYTHON_BIN}"
+export PATH="$(dirname "${PYTHON_BIN}"):${PATH}"
 export PYTHONPATH="${ROOT}:${PYTHONPATH:-}"
 export PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1
 export NCCL_DEBUG="${NCCL_DEBUG:-WARN}" OMP_NUM_THREADS="${OMP_NUM_THREADS:-1}" MKL_NUM_THREADS="${MKL_NUM_THREADS:-1}"
