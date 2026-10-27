@@ -4,6 +4,9 @@ set -euo pipefail
 W=/mnt/afs/260010167/cad-mllm-stageone-workspace/zero-balanced-500k
 S=/mnt/aoss/train500k-zero-balanced-20261027/staging
 mkdir -p "$W/transfer" "$W/assets/efs" "$W/assets/aoss" "$W/checkpoints" "$W/logs" "$W/evaluation"
+# A workspace lock prevents two updated transfer invocations from overlapping.
+exec 9>"$W/transfer/cpu-transfer.lock"
+flock -n 9 || { echo 'Another transfer is using this workspace' >&2; exit 1; }
 exec > >(tee -a "$W/transfer/cpu-transfer.log") 2>&1
 rsync -r --partial --size-only "$S/control/" "$W/transfer/"
 rsync -r --partial --size-only "$S/bootstrap/" "$W/transfer/bootstrap/"
@@ -17,7 +20,10 @@ for archive in model payload; do
     touch "$W/transfer/$archive.extracted"
   fi
 done
-rsync -r --partial --size-only --from0 --files-from="$W/transfer/aoss-all.list0" /mnt/aoss/ "$W/assets/aoss/"
+python3 "$W/transfer/parallel-copy.py" \
+  --source /mnt/aoss --destination "$W/assets/aoss" \
+  --file-list "$W/transfer/aoss-all.list0" --sizes "$W/transfer/aoss-record-sizes.jsonl" \
+  --state "$W/transfer/parallel-copy" --workers "${TRANSFER_WORKERS:-16}"
 CODE="$W/assets/efs/Pointer-CAD-bplus-v06-train500k-actions-20261026"
 rsync -r --size-only "$W/transfer/runtime-extra/" "$CODE/"
 if ! grep -q B4_V06_MODEL_DIR "$CODE/scripts/pointer_v05_scaleup_common.py"; then
