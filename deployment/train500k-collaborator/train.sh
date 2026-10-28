@@ -10,6 +10,8 @@ export B4_V06_PYTHON_BIN="${PYTHON_BIN}"
 export PATH="$(dirname "${PYTHON_BIN}"):${PATH}"
 SELECTION="/mnt/afs/260010167/cad-mllm-stageone-workspace/zero-balanced-500k/transfer/derived/selection.json"
 OUTPUT="/mnt/afs/260010167/cad-mllm-stageone-workspace/zero-balanced-500k/checkpoints/train500k-actions-ddp4-batch16-owner-state-context"
+OUTPUT="${TRAIN500K_OUTPUT:-${OUTPUT}}"
+export B4_NATIVE_MAX_STATE_BYTES="${B4_NATIVE_MAX_STATE_BYTES:-335544320}"
 NNODES="${TRAIN500K_NNODES:-1}"
 [[ $# -eq 0 ]] || { echo 'No arguments expected' >&2; exit 1; }
 case "${NNODES}" in 1|2|4) ;; *) echo 'Use one, two or four nodes, four GPUs total' >&2; exit 1;; esac

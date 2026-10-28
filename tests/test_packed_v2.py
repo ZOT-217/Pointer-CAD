@@ -43,3 +43,16 @@ def test_json_member_bound_precedes_decode(tmp_path):
     with pytest.raises(MemoryError, match="JSON exceeds"):
         record.state_for(0)
     record.close()
+
+
+def test_native_state_budget_env_is_bounded(tmp_path, monkeypatch):
+    pack = tmp_path / "record.pack"
+    with ZipFile(pack, "w"):
+        pass
+    monkeypatch.setenv("B4_NATIVE_MAX_STATE_BYTES", str(320 << 20))
+    record = PackedV2Record(pack, hashlib.sha256(pack.read_bytes()).hexdigest())
+    assert record.max_state_bytes == 320 << 20
+    record.close()
+    monkeypatch.setenv("B4_NATIVE_MAX_STATE_BYTES", str(513 << 20))
+    with pytest.raises(ValueError, match="between 256 and 512 MiB"):
+        PackedV2Record(pack, "unused")

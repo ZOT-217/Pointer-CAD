@@ -7,7 +7,9 @@ from collections import OrderedDict
 import hashlib
 import io
 import json
+import os
 from pathlib import Path
+from typing import Optional
 import time
 from typing import Any, Mapping
 from zipfile import ZipFile
@@ -192,11 +194,16 @@ class PackedV2Record:
     """One verified record pack; decoded owner arrays have a fixed byte budget."""
 
     def __init__(self, path: str | Path, expected_sha256: str, *, cache_bytes: int = 128 << 20,
-                 max_member_bytes: int = 64 << 20, max_state_bytes: int = 256 << 20,
+                 max_member_bytes: int = 64 << 20, max_state_bytes: Optional[int] = None,
                  verified_stat=None):
         self.path = Path(path)
         self.cache_bytes = cache_bytes
         self.max_member_bytes = max_member_bytes
+        if max_state_bytes is None:
+            configured = os.environ.get("B4_NATIVE_MAX_STATE_BYTES")
+            max_state_bytes = int(configured) if configured else 256 << 20
+        if not 256 << 20 <= max_state_bytes <= 512 << 20:
+            raise ValueError("native V2 state decode budget must be between 256 and 512 MiB")
         self.max_state_bytes = max_state_bytes
         started = time.perf_counter()
         self.stat_identity = self.fingerprint(self.path)

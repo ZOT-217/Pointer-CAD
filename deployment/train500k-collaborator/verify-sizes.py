@@ -10,8 +10,10 @@ for origin in ['efs','aoss']:
    p=W/'assets'/origin/f['path']; expected=f['bytes']
    if f['path'].endswith('/scripts/pointer_v05_scaleup_common.py'):
     expected+=len('import os\n')+len('os.environ.get("B4_V06_MODEL_DIR", ')+1
-   if f['path']=='Pointer-CAD-bplus-v06-train500k-actions-20261026/scripts/pointer_v06_batching.py':
-    override=W/'transfer/runtime-extra/scripts/pointer_v06_batching.py'
+   runtime_prefix='Pointer-CAD-bplus-v06-train500k-actions-20261026/'
+   relative=f['path'].removeprefix(runtime_prefix)
+   if f['path'].startswith(runtime_prefix) and relative in {'scripts/pointer_v06_batching.py','models/crs_pointercad/brep_bridge.py'}:
+    override=W/'transfer/runtime-extra'/relative
     if override.exists():
      expected=override.stat().st_size
      assert p.read_bytes()==override.read_bytes(),str(p)
