@@ -130,18 +130,19 @@ def test_selected_resolved_geometry_is_emitted_from_its_exact_candidate():
     ("sketch-source-ResolvedGeometry-selection_resolved-None", "references[0].source", False),
     ("revolve-axis-ResolvedGeometry", "axis", True),
 ))
-def test_bind_resolved_geometry_respects_b3_selection_use(name, role, inline):
+@pytest.mark.parametrize("runtime", ("cached", "sketch-v2"))
+def test_bind_resolved_geometry_respects_b3_selection_use(name, role, inline, runtime):
     case = next(case for case in fixtures.CASES if case.name == name)
     old = get_profile("pointer/0.2").encode_program(ActionProgram((case.action,)), context=fixtures.STATE)
     command = get_profile("pointer/0.3").encode_program(
         ActionProgram((case.action,)), context=fixtures.STATE, result_bodies=("body_000001",))
     bindings = fixtures.supplied_bindings(case.action, old.tokens)
-    session = CadSession(grammar_runtime="cached")
+    session = CadSession(grammar_runtime=runtime)
     try:
         session.execution_id = bindings.execution_id
         session.state = SimpleNamespace(step_index=1)
         session.banks = {bank.kind: bank for bank in bindings.banks}
-        session.grammar = CachedCausalGrammarV03(
+        session.grammar = session.grammar_class(
             CausalBindingsV02(bindings.execution_id, bindings.banks), action_offset=1,
             profile_count=fixtures.STATE.profile_count, reference_count=fixtures.STATE.reference_count)
         for atom in command.tokens:
@@ -159,6 +160,11 @@ def test_bind_resolved_geometry_respects_b3_selection_use(name, role, inline):
             assert pending.role == role
             expected = list(_inline_geometry_atoms(bank.candidates[index].target.geometry)) if inline else []
             assert result["forced_atoms"] == expected
+            if runtime == "sketch-v2" and inline:
+                slots = result["forced_numeric_slots"]
+                assert len(slots) == 6
+                assert all(slot['numeric_role'] == 'length' for slot in slots)
+                assert [slot['position'] for slot in slots] == [2,3,4,6,7,8]
             assert session.grammar.tokens == list(command.tokens[:before + len(expected)])
             assert command.tokens[before + len(expected)] in result["decision"]["choices"]
             if role == "reference_plane":

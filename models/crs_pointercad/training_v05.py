@@ -1,5 +1,6 @@
 """Descriptor-based losses for certified v0.5 and canonical v0.6 records."""
 from __future__ import annotations
+from scripts.pointer_v06_timing import forward_substage
 
 from collections import Counter
 import re
@@ -137,7 +138,16 @@ def _training_action_loss_certified(model, sequence, supervision, action_index, 
     specs = []
     for i, target in pointers:
         source = supervision["pointer_targets"][target.source_index]
-        require(state.certified_provenance["verified_pointer_targets"].get(source["position"]) == canonical_digest(source),
+        verified_source = supervision.get("legacy_pointer_targets", supervision["pointer_targets"])[target.source_index]
+        if sequence.sketch_version:
+            require(all(source[k] == verified_source[k] for k in
+                        ("kind", "target_index", "target_candidate", "candidate_bank", "action_index")),
+                    "v2 remapping changed pointer identity")
+            require(source["position"] == supervision["position_map"]["boundaries"][verified_source["position"]],
+                    "v2 pointer position differs from its original use site")
+            if state.certified_provenance["verified_pointer_targets"].get(source["position"]) == canonical_digest(source):
+                verified_source = source
+        require(state.certified_provenance["verified_pointer_targets"].get(verified_source["position"]) == canonical_digest(verified_source),
                 "pointer target lacks its verified execution-local use-site association")
         bank = supervision["candidate_banks"][source["candidate_bank"]]
         rows = state.certified_provenance["state"]["candidates"][source["kind"]]
@@ -161,115 +171,119 @@ def _training_action_loss_certified(model, sequence, supervision, action_index, 
                                   pixel_values=sequence.pixel_values, image_grid_thw=sequence.image_grid_thw,
                                   context_positions=[sequence.context_position], visual_token_positions=[sequence.visual_token_positions],
                                   visual_features=visual_features)
+    if sequence.sketch_version:
+        forward_inputs["numeric_feedback"] = [[{**s, "model_position": local(s["model_position"])}
+            for s in sequence.numeric_feedback if s["action_index"] == action_index]]
     if prepare_only:
         return forward_inputs
     output = forward_output if forward_output is not None else model.forward_ragged(**forward_inputs)
-    positives = []
-    for (_, target), bank in zip(pointers, output.candidate_banks_by_example[0]):
-        source = supervision["pointer_targets"][target.source_index]
-        expected_keys = tuple(FrozenCandidateKey.from_dict(c["key"]) for c in supervision["candidate_banks"][source["candidate_bank"]]["candidates"])
-        require(tuple(entry.external_key for entry in bank) == expected_keys, "scored bank differs from certified Native order")
-        require(bank.index_to_external(source["target_index"]) == FrozenCandidateKey.from_dict(source["target_candidate"]), "scored target CandidateKey differs")
-        positive = torch.zeros(len(bank), device=device, dtype=torch.bool)
-        positive[source["target_index"]] = True
-        positives.append(positive)
-    grammar_indices = [i for i, t in enumerate(sequence.grammar_positions) if t.action_index == action_index]
-    grammar_logits = torch.stack([output.grammar_logits[0, local(sequence.grammar_positions[i].model_position)] for i in grammar_indices])
-    grammar_targets = sequence.grammar_targets[grammar_indices].to(device)
-    scalar_indices = [i for i, t in enumerate(sequence.scalar_positions) if t.action_index == action_index]
-    scalar_predictions = torch.stack([output.scalar_predictions[0, local(sequence.scalar_positions[i].model_position)] for i in scalar_indices]) if scalar_indices else output.hidden_states.new_empty((0,))
-    scalar_targets = torch.tensor([sequence.scalar_targets[i] for i in scalar_indices], device=device, dtype=torch.float32)
-    root_offsets = [j for j, i in enumerate(scalar_indices)
-                    if sequence.scalar_sources[i].get("role") == "ResultBodyOrdinal"]
-    if scalar_indices:
-        per_scalar = F.mse_loss(scalar_predictions.float(), scalar_targets, reduction="none")
-        if expected_version == V06 and root_offsets:
-            root_mask = torch.zeros(len(scalar_indices), device=device, dtype=torch.bool)
-            root_mask[root_offsets] = True
-            robust_root = F.smooth_l1_loss(scalar_predictions.float(), scalar_targets,
-                                           beta=1.0, reduction="none")
-            per_scalar = torch.where(root_mask, robust_root, per_scalar)
-        scalar_loss = per_scalar.mean()
-    else:
-        scalar_loss = output.hidden_states.sum() * 0.0
-    record_predictions, record_targets, record_sources = {}, {}, {}
-    for target, source in zip(sequence.structured_record_positions, sequence.structured_record_targets):
-        if target.action_index != action_index:
-            continue
-        kind = source["record_type"]
-        require(source["numeric_owner"] == "record", "association-only record attempted an independent loss")
-        record_predictions.setdefault(kind, []).append(output.record_predictions[kind][0, local(target.model_position)])
-        record_targets.setdefault(kind, []).append([c["value"] for c in source["components"]])
-        record_sources.setdefault(kind, []).extend(source["components"])
-    record_predictions = {k: torch.stack(v) for k, v in record_predictions.items()}
-    record_targets = {k: torch.tensor(v, device=device, dtype=torch.float32) for k, v in record_targets.items()}
-    record_loss = torch.stack([F.mse_loss(v.float(), record_targets[k]) for k, v in record_predictions.items()]).mean() if record_predictions else output.hidden_states.sum() * 0.0
-    loss, metrics = model.loss(grammar_logits=grammar_logits, grammar_targets=grammar_targets,
-                               pointer_logits=output.pointer_logits_by_example[0], pointer_positive=positives,
-                               scalar_loss=scalar_loss, record_loss=record_loss,
-                               pointer_objective="single_positive_ce")
-    text_indices = [i for i, t in enumerate(sequence.text_positions) if t.action_index == action_index]
-    if text_indices:
-        text_hidden = torch.stack([output.hidden_states[0, local(sequence.text_positions[i].model_position)] for i in text_indices])
-        logits = text_logits(model, text_hidden)
-        labels = torch.tensor([sequence.text_targets[i] for i in text_indices], device=device)
-        text_loss = F.cross_entropy(logits, labels)
-    else:
-        text_loss = output.hidden_states.sum() * 0.0
-    loss = loss + text_loss
-    metrics["text"] = text_loss
-    channel_offsets = {channel: [j for j, i in enumerate(scalar_indices)
-                                if sequence.scalar_sources[i]["channel"] == channel]
-                       for channel in ("parameter_targets", "geometry_scalar_targets")}
-    require(sum(map(len, channel_offsets.values())) == len(scalar_indices), "silent scalar target drop")
-    # DDP consumes only the loss. Avoid unused ranking/regression diagnostics
-    # and their per-component GPU-to-host synchronization in that hot path.
-    # Evaluation/details callers retain all existing metrics by default.
-    if not collect_metrics and not return_details:
+    with forward_substage("loss_pointer_scalar_record_text"):
+        positives = []
+        for (_, target), bank in zip(pointers, output.candidate_banks_by_example[0]):
+            source = supervision["pointer_targets"][target.source_index]
+            expected_keys = tuple(FrozenCandidateKey.from_dict(c["key"]) for c in supervision["candidate_banks"][source["candidate_bank"]]["candidates"])
+            require(tuple(entry.external_key for entry in bank) == expected_keys, "scored bank differs from certified Native order")
+            require(bank.index_to_external(source["target_index"]) == FrozenCandidateKey.from_dict(source["target_candidate"]), "scored target CandidateKey differs")
+            positive = torch.zeros(len(bank), device=device, dtype=torch.bool)
+            positive[source["target_index"]] = True
+            positives.append(positive)
+        grammar_indices = [i for i, t in enumerate(sequence.grammar_positions) if t.action_index == action_index]
+        grammar_logits = torch.stack([output.grammar_logits[0, local(sequence.grammar_positions[i].model_position)] for i in grammar_indices])
+        grammar_targets = sequence.grammar_targets[grammar_indices].to(device)
+        scalar_indices = [i for i, t in enumerate(sequence.scalar_positions) if t.action_index == action_index]
+        scalar_predictions = torch.stack([output.scalar_predictions[0, local(sequence.scalar_positions[i].model_position)] for i in scalar_indices]) if scalar_indices else output.hidden_states.new_empty((0,))
+        scalar_targets = torch.tensor([sequence.scalar_targets[i] for i in scalar_indices], device=device, dtype=torch.float32)
+        root_offsets = [j for j, i in enumerate(scalar_indices)
+                        if sequence.scalar_sources[i].get("role") == "ResultBodyOrdinal"]
+        if scalar_indices:
+            per_scalar = F.mse_loss(scalar_predictions.float(), scalar_targets, reduction="none")
+            if expected_version == V06 and root_offsets:
+                root_mask = torch.zeros(len(scalar_indices), device=device, dtype=torch.bool)
+                root_mask[root_offsets] = True
+                robust_root = F.smooth_l1_loss(scalar_predictions.float(), scalar_targets,
+                                               beta=1.0, reduction="none")
+                per_scalar = torch.where(root_mask, robust_root, per_scalar)
+            scalar_loss = per_scalar.mean()
+        else:
+            scalar_loss = output.hidden_states.sum() * 0.0
+        record_predictions, record_targets, record_sources = {}, {}, {}
+        for target, source in zip(sequence.structured_record_positions, sequence.structured_record_targets):
+            if target.action_index != action_index:
+                continue
+            kind = source["record_type"]
+            require(source["numeric_owner"] == "record", "association-only record attempted an independent loss")
+            record_predictions.setdefault(kind, []).append(output.record_predictions[kind][0, local(target.model_position)])
+            record_targets.setdefault(kind, []).append([c["value"] for c in source["components"]])
+            record_sources.setdefault(kind, []).extend(source["components"])
+        record_predictions = {k: torch.stack(v) for k, v in record_predictions.items()}
+        record_targets = {k: torch.tensor(v, device=device, dtype=torch.float32) for k, v in record_targets.items()}
+        record_loss = torch.stack([F.mse_loss(v.float(), record_targets[k]) for k, v in record_predictions.items()]).mean() if record_predictions else output.hidden_states.sum() * 0.0
+        loss, metrics = model.loss(grammar_logits=grammar_logits, grammar_targets=grammar_targets,
+                                   pointer_logits=output.pointer_logits_by_example[0], pointer_positive=positives,
+                                   scalar_loss=scalar_loss, record_loss=record_loss,
+                                   pointer_objective="single_positive_ce")
+        text_indices = [i for i, t in enumerate(sequence.text_positions) if t.action_index == action_index]
+        if text_indices:
+            text_hidden = torch.stack([output.hidden_states[0, local(sequence.text_positions[i].model_position)] for i in text_indices])
+            logits = text_logits(model, text_hidden)
+            labels = torch.tensor([sequence.text_targets[i] for i in text_indices], device=device)
+            text_loss = F.cross_entropy(logits, labels)
+        else:
+            text_loss = output.hidden_states.sum() * 0.0
+        loss = loss + text_loss
+        metrics["text"] = text_loss
+        channel_offsets = {channel: [j for j, i in enumerate(scalar_indices)
+                                    if sequence.scalar_sources[i]["channel"] == channel]
+                           for channel in ("parameter_targets", "geometry_scalar_targets")}
+        require(sum(map(len, channel_offsets.values())) == len(scalar_indices), "silent scalar target drop")
+        # DDP consumes only the loss. Avoid unused ranking/regression diagnostics
+        # and their per-component GPU-to-host synchronization in that hot path.
+        # Evaluation/details callers retain all existing metrics by default.
+        if not collect_metrics and not return_details:
+            return loss, metrics
+        text_correct = int((logits.argmax(-1) == labels).sum()) if text_indices else 0
+        pointer_sources = [supervision["pointer_targets"][target.source_index] for _, target in pointers]
+        metrics["pointer_stats"] = pointer_ranking_stats(output.pointer_logits_by_example[0], pointer_sources)
+        metrics["grammar_stats"] = {"tokens": len(grammar_indices), "correct": int((grammar_logits.argmax(-1) == grammar_targets).sum())}
+        metrics["scalar_stats"] = _regression_stats(scalar_predictions, scalar_targets, [sequence.scalar_sources[i] for i in scalar_indices])
+        metrics["final_root_stats"] = _regression_stats(scalar_predictions[root_offsets], scalar_targets[root_offsets],
+                                                         [sequence.scalar_sources[scalar_indices[j]] for j in root_offsets])
+        metrics["scalar_channels"] = {}
+        for channel, offsets in channel_offsets.items():
+            metrics["scalar_channels"][channel] = _regression_stats(scalar_predictions[offsets], scalar_targets[offsets],
+                                                                   [sequence.scalar_sources[scalar_indices[j]] for j in offsets])
+        metrics["record_stats"] = {k: _regression_stats(p, record_targets[k], record_sources[k]) for k, p in record_predictions.items()}
+        metrics["text_stats"] = {"subtokens": len(text_indices), "correct": text_correct}
+        metrics["accounting"] = {"grammar": len(grammar_indices), "pointer": len(pointers),
+                                 "parameter_scalar": metrics["scalar_channels"]["parameter_targets"]["components"],
+                                 "geometry_scalar": metrics["scalar_channels"]["geometry_scalar_targets"]["components"],
+                                 "record_components": sum(len(v) for v in record_sources.values()), "text_subtokens": len(text_indices),
+                                 "declaration_associations": sum(t["action_index"] == action_index for t in sequence.declarations),
+                                 "deterministic_ids": sum(t["action_index"] == action_index for t in sequence.deterministic_annotations),
+                                 "derived_annotations": sum(t["action_index"] == action_index for t in sequence.derived_annotations),
+                                 "record_associations": sum(t["action_index"] == action_index for t in sequence.record_associations)}
+        if return_details == "rankings":
+            return loss, metrics, {"pointer": [v.detach().float().cpu() for v in output.pointer_logits_by_example[0]],
+                                   "grammar": grammar_logits.detach().float().cpu()}
+        if return_details:
+            with torch.no_grad():
+                feedback_vectors = [model.feedback_for(spec["pointer_type"], bank, spec["target_index"]).detach().float().cpu()
+                                    for spec, bank in zip(specs, output.candidate_banks_by_example[0])]
+                input_embedding_norms = model.base_model.get_input_embeddings()(ids)[0, [s["position"] for s in specs]].float().norm(dim=-1).cpu().tolist() if specs else []
+            details = {"grammar": grammar_logits.detach().float().cpu(),
+                       "pointer": [v.detach().float().cpu() for v in output.pointer_logits_by_example[0]],
+                       "first_candidate_embeddings": (output.candidate_banks_by_example[0][0].embeddings().detach().float().cpu()
+                                                      if specs else None),
+                       "scalar": scalar_predictions.detach().float().cpu(),
+                       "record": {k: v.detach().float().cpu() for k, v in record_predictions.items()},
+                       "action_tokens": ids.shape[1], "input_ids": ids.detach().cpu(), "attention_mask": mask.detach().cpu(),
+                       "candidate_keys": [[entry.external_key for entry in bank] for bank in output.candidate_banks_by_example[0]],
+                       "hidden_states": output.hidden_states.detach().float().cpu(),
+                       "pointer_hidden": [v.detach().float().cpu() for v in output.pointer_hidden_by_example[0]],
+                       "feedback_vectors": feedback_vectors, "input_embedding_norms": input_embedding_norms,
+                       "pointer_specs": specs}
+            return loss, metrics, details
         return loss, metrics
-    text_correct = int((logits.argmax(-1) == labels).sum()) if text_indices else 0
-    pointer_sources = [supervision["pointer_targets"][target.source_index] for _, target in pointers]
-    metrics["pointer_stats"] = pointer_ranking_stats(output.pointer_logits_by_example[0], pointer_sources)
-    metrics["grammar_stats"] = {"tokens": len(grammar_indices), "correct": int((grammar_logits.argmax(-1) == grammar_targets).sum())}
-    metrics["scalar_stats"] = _regression_stats(scalar_predictions, scalar_targets, [sequence.scalar_sources[i] for i in scalar_indices])
-    metrics["final_root_stats"] = _regression_stats(scalar_predictions[root_offsets], scalar_targets[root_offsets],
-                                                     [sequence.scalar_sources[scalar_indices[j]] for j in root_offsets])
-    metrics["scalar_channels"] = {}
-    for channel, offsets in channel_offsets.items():
-        metrics["scalar_channels"][channel] = _regression_stats(scalar_predictions[offsets], scalar_targets[offsets],
-                                                               [sequence.scalar_sources[scalar_indices[j]] for j in offsets])
-    metrics["record_stats"] = {k: _regression_stats(p, record_targets[k], record_sources[k]) for k, p in record_predictions.items()}
-    metrics["text_stats"] = {"subtokens": len(text_indices), "correct": text_correct}
-    metrics["accounting"] = {"grammar": len(grammar_indices), "pointer": len(pointers),
-                             "parameter_scalar": metrics["scalar_channels"]["parameter_targets"]["components"],
-                             "geometry_scalar": metrics["scalar_channels"]["geometry_scalar_targets"]["components"],
-                             "record_components": sum(len(v) for v in record_sources.values()), "text_subtokens": len(text_indices),
-                             "declaration_associations": sum(t["action_index"] == action_index for t in sequence.declarations),
-                             "deterministic_ids": sum(t["action_index"] == action_index for t in sequence.deterministic_annotations),
-                             "derived_annotations": sum(t["action_index"] == action_index for t in sequence.derived_annotations),
-                             "record_associations": sum(t["action_index"] == action_index for t in sequence.record_associations)}
-    if return_details == "rankings":
-        return loss, metrics, {"pointer": [v.detach().float().cpu() for v in output.pointer_logits_by_example[0]],
-                               "grammar": grammar_logits.detach().float().cpu()}
-    if return_details:
-        with torch.no_grad():
-            feedback_vectors = [model.feedback_for(spec["pointer_type"], bank, spec["target_index"]).detach().float().cpu()
-                                for spec, bank in zip(specs, output.candidate_banks_by_example[0])]
-            input_embedding_norms = model.base_model.get_input_embeddings()(ids)[0, [s["position"] for s in specs]].float().norm(dim=-1).cpu().tolist() if specs else []
-        details = {"grammar": grammar_logits.detach().float().cpu(),
-                   "pointer": [v.detach().float().cpu() for v in output.pointer_logits_by_example[0]],
-                   "first_candidate_embeddings": (output.candidate_banks_by_example[0][0].embeddings().detach().float().cpu()
-                                                  if specs else None),
-                   "scalar": scalar_predictions.detach().float().cpu(),
-                   "record": {k: v.detach().float().cpu() for k, v in record_predictions.items()},
-                   "action_tokens": ids.shape[1], "input_ids": ids.detach().cpu(), "attention_mask": mask.detach().cpu(),
-                   "candidate_keys": [[entry.external_key for entry in bank] for bank in output.candidate_banks_by_example[0]],
-                   "hidden_states": output.hidden_states.detach().float().cpu(),
-                   "pointer_hidden": [v.detach().float().cpu() for v in output.pointer_hidden_by_example[0]],
-                   "feedback_vectors": feedback_vectors, "input_embedding_norms": input_embedding_norms,
-                   "pointer_specs": specs}
-        return loss, metrics, details
-    return loss, metrics
 
 
 def training_action_loss_v05(model, sequence, supervision, action_index, state, prepared_brep, *,
@@ -305,6 +319,9 @@ def training_action_losses_v06(model, actions):
               ('states','pointer_specs','context_positions','visual_token_positions')}
     kwargs.update({name:[r[name] for r in requests] for name in
                    ('pixel_values','image_grid_thw','visual_features')})
+    if any('numeric_feedback' in r for r in requests):
+        require(all('numeric_feedback' in r for r in requests), "cannot mix numeric feedback versions")
+        kwargs['numeric_feedback'] = [r['numeric_feedback'][0] for r in requests]
     require(all(r['breps'] is not None for r in requests), "batched certified actions need prepared Native states")
     output = model.forward_ragged(input_ids=ids, attention_mask=mask,
                 breps=[r['breps'][0] for r in requests], batch_backbone=True, **kwargs)

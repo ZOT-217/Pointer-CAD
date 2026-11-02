@@ -11,6 +11,7 @@ import numpy as np
 import torch
 import torch.distributed as dist
 from torch import nn
+from scripts.pointer_v06_timing import timed_forward
 
 from models.crs_pointercad import training_action_loss
 from models.crs_pointercad.action_order import order_digest
@@ -72,6 +73,7 @@ class ActionLossModule(nn.Module):
             raise ValueError("idle-rank anchor must be an always-active trainable parameter")
         self.dummy_anchor = dummy_anchor
 
+    @timed_forward("loss_module_inside_ddp")
     def forward(self, sequence=None, supervision=None, action=None, state=None, brep=None, visual_features=None,
                 *, actions=None):
         if actions is not None:

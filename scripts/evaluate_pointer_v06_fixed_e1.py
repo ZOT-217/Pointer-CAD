@@ -78,12 +78,15 @@ def main():
     if device.type == "cuda":
         torch.cuda.set_device(device)
     model = build_v06_model(grammar, device)
+    if metadata.get("sketch_version"):
+        from models.crs_pointercad.numeric_v2 import enable_numeric_v2, NumericFeedbackConfig
+        enable_numeric_v2(model, NumericFeedbackConfig(**metadata["numeric_feedback"]))
     incompatible = model.load_state_dict(saved["model"], strict=False)
     if incompatible.unexpected_keys or set(metadata["trainable_shapes"]) & set(incompatible.missing_keys):
         raise ValueError("checkpoint trainable model tensors differ")
     processor = AutoProcessor.from_pretrained(MODEL, local_files_only=True, use_fast=False)
     collator = Stage2QwenCollator(processor, grammar_vocabulary=grammar,
-                                  stage2_conditioning="multiview_vlm")
+                                  stage2_conditioning="multiview_vlm", sketch_version=metadata.get("sketch_version"))
     corpus = CertifiedPointerV06Corpus(selection, split=corpus_split)
     try:
         identities = {tuple(row["identity"]) for row in rows}

@@ -9,6 +9,7 @@ from typing import Any, Mapping, Sequence
 import torch
 import torch.nn.functional as F
 from torch import nn
+from scripts.pointer_v06_timing import forward_substage, timed_forward
 
 from .candidates import CandidateBank, CandidateView, ContextView
 from .contracts import ExecutionState, ExternalKey, ModelMode, PointerType
@@ -205,6 +206,7 @@ class CRSExpandedPointerCAD(nn.Module):
             config["trainable_groups"]["edge_owner_context"] = sum(p.numel() for p in self.edge_owner_context.parameters())
         return config
 
+    @timed_forward("native_encoder_and_maps")
     def _native_maps(self, states: Sequence[ExecutionState], breps=None):
         maps = [(dict(state.native_face_embeddings), dict(state.native_edge_embeddings), dict(state.native_body_face_embeddings)) for state in states]
         prepared = breps if isinstance(breps, (list, tuple)) and breps and hasattr(breps[0], "face_keys") else None
@@ -424,6 +426,7 @@ class CRSExpandedPointerCAD(nn.Module):
         position_ids, _ = self.base_model.get_rope_index(input_ids, grid, None, None, attention_mask)
         return position_ids.to(input_ids.device)
 
+    @timed_forward("qwen_backbone")
     def _backbone_forward(self, embeddings: torch.Tensor, attention_mask: torch.Tensor | None,
                           position_ids: torch.Tensor | None = None, **kwargs):
         if self.vlm_backbone:
@@ -432,6 +435,7 @@ class CRSExpandedPointerCAD(nn.Module):
                                          position_ids=position_ids, **kwargs)
         return self.base_model(inputs_embeds=embeddings, attention_mask=attention_mask, **kwargs)
 
+    @timed_forward("embeddings_context")
     def _prepare_embeddings(self, input_ids: torch.Tensor, state: ExecutionState, *, attention_mask=None,
                             breps=None, native_maps=None, pixel_values=None, image_grid_thw=None,
                             visual_token_positions=(), context_position=0,
@@ -466,6 +470,7 @@ class CRSExpandedPointerCAD(nn.Module):
             embeddings[:, context_position, :] = embeddings[:, context_position, :] + self.brep_projection(native).to(embeddings.dtype)
         return embeddings, context
 
+    @timed_forward("model_forward_ragged")
     def forward_ragged(self, *, input_ids: torch.Tensor, attention_mask: torch.Tensor | None,
                        states: Sequence[ExecutionState], pointer_specs: Sequence[Sequence[Any]],
                        decoder_substates: Sequence[Sequence[Mapping[str, Any] | None]] = (),
@@ -474,7 +479,8 @@ class CRSExpandedPointerCAD(nn.Module):
                        pixel_values=None, image_grid_thw=None,
                        context_positions: Sequence[int] = (),
                        visual_token_positions: Sequence[Sequence[int]] = (),
-                       visual_features=None, batch_backbone: bool = False) -> ExpandedForward:
+                       visual_features=None, batch_backbone: bool = False,
+                       numeric_feedback=()) -> ExpandedForward:
         """Loss-bearing autoregressive path for ragged pointer slots.
 
         Each example owns its state, banks, slot types, substates and candidate
@@ -514,64 +520,68 @@ class CRSExpandedPointerCAD(nn.Module):
                 pixel_values=row_pixels, image_grid_thw=row_grid,
                 visual_token_positions=row_visual_positions, context_position=context_position,
                 visual_features=row_features)
-            slots = pointer_specs[batch_index]
-            substates = decoder_substates[batch_index] if batch_index < len(decoder_substates) else ()
-            targets = teacher_indices[batch_index] if batch_index < len(teacher_indices) else ()
-            # Banks and teacher feedback are known before the training forward.
-            # Build the complete causal embedding stream first, then execute the
-            # backbone once. This removes the old one-forward-per-pointer loop.
-            banks = []
-            feedback_by_position = {}
-            owner_body_cache = {}
-            # Certified banks with no decoder substate are identical for every
-            # slot of a type in this action. Keep the trainable graph attached:
-            # all queries and feedback contribute gradients to the same bank.
-            action_banks = {}
-            for slot_index, slot in enumerate(slots):
-                if isinstance(slot, Mapping):
-                    position = int(slot["position"])
-                    feedback_position = slot.get("feedback_position")
-                    pointer_type = slot["pointer_type"]
-                    substate = slot.get("decoder_substate")
-                    target_index = slot.get("target_index")
-                    target_key = slot.get("target_key")
-                else:
-                    position, pointer_type = slot
-                    row_feedback = feedback_positions[batch_index] if batch_index < len(feedback_positions) else ()
-                    feedback_position = row_feedback[slot_index] if slot_index < len(row_feedback) else None
-                    substate = substates[slot_index] if slot_index < len(substates) else None
-                    target_index = targets[slot_index] if slot_index < len(targets) else None
-                    target_key = None
-                pointer_type = pointer_type if isinstance(pointer_type, PointerType) else PointerType(pointer_type)
-                if not 0 <= position < ids.shape[1]:
-                    raise ValueError("pointer slot position is outside action sequence")
-                reusable = (state.certified_snapshot is not None and not substate
-                            and getattr(self, "reuse_action_banks", True))
-                if reusable and pointer_type in action_banks:
-                    bank = action_banks[pointer_type]
-                else:
-                    bank = self.candidate_view(state, pointer_type, substate, native_maps=native_maps,
-                                               owner_body_cache=owner_body_cache)
-                    if reusable:
-                        action_banks[pointer_type] = bank
-                banks.append((position, pointer_type, bank))
-                if target_key is not None:
+            if numeric_feedback:
+                from .numeric_v2 import inject_numeric_feedback
+                embeddings = inject_numeric_feedback(self, embeddings, numeric_feedback[batch_index])
+            with forward_substage("candidate_banks_feedback_positions", example_index=batch_index):
+                slots = pointer_specs[batch_index]
+                substates = decoder_substates[batch_index] if batch_index < len(decoder_substates) else ()
+                targets = teacher_indices[batch_index] if batch_index < len(teacher_indices) else ()
+                # Banks and teacher feedback are known before the training forward.
+                # Build the complete causal embedding stream first, then execute the
+                # backbone once. This removes the old one-forward-per-pointer loop.
+                banks = []
+                feedback_by_position = {}
+                owner_body_cache = {}
+                # Certified banks with no decoder substate are identical for every
+                # slot of a type in this action. Keep the trainable graph attached:
+                # all queries and feedback contribute gradients to the same bank.
+                action_banks = {}
+                for slot_index, slot in enumerate(slots):
+                    if isinstance(slot, Mapping):
+                        position = int(slot["position"])
+                        feedback_position = slot.get("feedback_position")
+                        pointer_type = slot["pointer_type"]
+                        substate = slot.get("decoder_substate")
+                        target_index = slot.get("target_index")
+                        target_key = slot.get("target_key")
+                    else:
+                        position, pointer_type = slot
+                        row_feedback = feedback_positions[batch_index] if batch_index < len(feedback_positions) else ()
+                        feedback_position = row_feedback[slot_index] if slot_index < len(row_feedback) else None
+                        substate = substates[slot_index] if slot_index < len(substates) else None
+                        target_index = targets[slot_index] if slot_index < len(targets) else None
+                        target_key = None
+                    pointer_type = pointer_type if isinstance(pointer_type, PointerType) else PointerType(pointer_type)
+                    if not 0 <= position < ids.shape[1]:
+                        raise ValueError("pointer slot position is outside action sequence")
+                    reusable = (state.certified_snapshot is not None and not substate
+                                and getattr(self, "reuse_action_banks", True))
+                    if reusable and pointer_type in action_banks:
+                        bank = action_banks[pointer_type]
+                    else:
+                        bank = self.candidate_view(state, pointer_type, substate, native_maps=native_maps,
+                                                   owner_body_cache=owner_body_cache)
+                        if reusable:
+                            action_banks[pointer_type] = bank
+                    banks.append((position, pointer_type, bank))
+                    if target_key is not None:
+                        if target_index is not None:
+                            raise ValueError("pointer slot cannot specify both target_key and target_index")
+                        target_index = bank.external_to_index(target_key)
                     if target_index is not None:
-                        raise ValueError("pointer slot cannot specify both target_key and target_index")
-                    target_index = bank.external_to_index(target_key)
-                if target_index is not None:
-                    if not 0 <= int(target_index) < len(bank):
-                        raise IndexError(f"teacher target {target_index} is outside {pointer_type.value} bank")
-                    feedback = self.feedback_for(pointer_type, bank, int(target_index))
-                    if self.feedback is not None:
-                        if not isinstance(feedback_position, int) or not position < feedback_position <= ids.shape[1]:
-                            raise ValueError("teacher pointer requires explicit post-span feedback_position")
-                        feedback_by_position[feedback_position] = feedback_by_position.get(feedback_position, 0) + feedback.to(embeddings.dtype)
-            if feedback_by_position:
-                embeddings = embeddings.clone()
-            for start, feedback in feedback_by_position.items():
-                embeddings[:, start:, :] = embeddings[:, start:, :] + feedback
-            position_ids = self._vlm_position_ids(ids, mask, row_grid)
+                        if not 0 <= int(target_index) < len(bank):
+                            raise IndexError(f"teacher target {target_index} is outside {pointer_type.value} bank")
+                        feedback = self.feedback_for(pointer_type, bank, int(target_index))
+                        if self.feedback is not None:
+                            if not isinstance(feedback_position, int) or not position < feedback_position <= ids.shape[1]:
+                                raise ValueError("teacher pointer requires explicit post-span feedback_position")
+                            feedback_by_position[feedback_position] = feedback_by_position.get(feedback_position, 0) + feedback.to(embeddings.dtype)
+                if feedback_by_position:
+                    embeddings = embeddings.clone()
+                for start, feedback in feedback_by_position.items():
+                    embeddings[:, start:, :] = embeddings[:, start:, :] + feedback
+                position_ids = self._vlm_position_ids(ids, mask, row_grid)
             if batch_backbone:
                 prepared_rows.append((embeddings, position_ids, banks))
                 continue
@@ -582,30 +592,31 @@ class CRSExpandedPointerCAD(nn.Module):
             position_ids = torch.cat(positions, dim=1) if positions[0] is not None else None
             hidden = self._backbone_forward(embeddings, attention_mask, position_ids).last_hidden_state
             prepared_rows = [(hidden[i:i+1], None, row[2]) for i, row in enumerate(prepared_rows)]
-        for final_hidden, _, banks in prepared_rows:
-            example_logits, example_banks, example_hidden = [], [], []
-            final_hidden = final_hidden.to(self.grammar_head.weight.dtype)
-            for position, pointer_type, bank in banks:
-                h_j = final_hidden[:, position, :].squeeze(0)
-                example_hidden.append(h_j)
-                example_logits.append(self.query_heads.score(h_j, bank, pointer_type))
-                example_banks.append(bank)
-            hidden_rows.append(final_hidden.squeeze(0))
-            grammar_rows.append(self.grammar_head(final_hidden.squeeze(0)))
-            scalar_prediction, record_prediction = self.numeric_heads(final_hidden.squeeze(0))
-            scalar_rows.append(scalar_prediction)
-            record_rows.append(record_prediction)
-            pointer_rows.append(tuple(example_logits))
-            bank_rows.append(tuple(example_banks))
-            pointer_hidden_rows.append(tuple(example_hidden))
-        return ExpandedForward(
-            grammar_logits=torch.stack(grammar_rows), pointer_logits=tuple(logit for row in pointer_rows for logit in row),
-            candidate_banks=tuple(bank for row in bank_rows for bank in row), hidden_states=torch.stack(hidden_rows),
-            context_features=None, pointer_logits_by_example=tuple(pointer_rows),
-            candidate_banks_by_example=tuple(bank_rows), scalar_predictions=torch.stack(scalar_rows),
-            record_predictions={name: torch.stack([row[name] for row in record_rows]) for name in record_rows[0]},
-            pointer_hidden_by_example=tuple(pointer_hidden_rows),
-        )
+        with forward_substage("auxiliary_heads_and_output"):
+            for final_hidden, _, banks in prepared_rows:
+                example_logits, example_banks, example_hidden = [], [], []
+                final_hidden = final_hidden.to(self.grammar_head.weight.dtype)
+                for position, pointer_type, bank in banks:
+                    h_j = final_hidden[:, position, :].squeeze(0)
+                    example_hidden.append(h_j)
+                    example_logits.append(self.query_heads.score(h_j, bank, pointer_type))
+                    example_banks.append(bank)
+                hidden_rows.append(final_hidden.squeeze(0))
+                grammar_rows.append(self.grammar_head(final_hidden.squeeze(0)))
+                scalar_prediction, record_prediction = self.numeric_heads(final_hidden.squeeze(0))
+                scalar_rows.append(scalar_prediction)
+                record_rows.append(record_prediction)
+                pointer_rows.append(tuple(example_logits))
+                bank_rows.append(tuple(example_banks))
+                pointer_hidden_rows.append(tuple(example_hidden))
+            return ExpandedForward(
+                grammar_logits=torch.stack(grammar_rows), pointer_logits=tuple(logit for row in pointer_rows for logit in row),
+                candidate_banks=tuple(bank for row in bank_rows for bank in row), hidden_states=torch.stack(hidden_rows),
+                context_features=None, pointer_logits_by_example=tuple(pointer_rows),
+                candidate_banks_by_example=tuple(bank_rows), scalar_predictions=torch.stack(scalar_rows),
+                record_predictions={name: torch.stack([row[name] for row in record_rows]) for name in record_rows[0]},
+                pointer_hidden_by_example=tuple(pointer_hidden_rows),
+            )
 
     def feedback_for(self, pointer_type: PointerType, bank: CandidateBank, selected_index: int) -> torch.Tensor:
         original = (bank.entries[selected_index].legal_metadata.get("edge_owner_base_embedding")

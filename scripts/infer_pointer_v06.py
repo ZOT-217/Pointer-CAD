@@ -68,6 +68,13 @@ def load_model(checkpoint: Path, device: torch.device):
         raise GenerationFailure("checkpoint", "v06_contract", "checkpoint is not a trained canonical v0.6 model")
     grammar = {atom: index for index, atom in enumerate(labels)}
     model = build_v06_model(grammar, device)
+    if metadata.get("sketch_version"):
+        from models.crs_pointercad.sketch_v2 import VERSION
+        from models.crs_pointercad.numeric_v2 import enable_numeric_v2, NumericFeedbackConfig
+        if metadata["sketch_version"] != VERSION or metadata.get("numeric_output_units") != "SI":
+            raise GenerationFailure("checkpoint", "sketch_version", "unsupported Sketch numeric contract")
+        enable_numeric_v2(model, NumericFeedbackConfig(**metadata["numeric_feedback"]))
+        model.sketch_version = VERSION
     expected = {name: tensor for name, tensor in model.state_dict().items()
                 if name in metadata["trainable_shapes"] or not name.startswith("base_model.")}
     saved_state = saved.get("model")
@@ -102,7 +109,7 @@ def main() -> None:
                          help="per-action Atom bound; 0 disables this external bound")
         sub.add_argument("--max-qwen-tokens", type=int, default=8192)
         sub.add_argument("--qwen-cache", choices=("off", "action"), default="off")
-        sub.add_argument("--grammar-runtime", choices=("reference", "cached"), default="reference")
+        sub.add_argument("--grammar-runtime", choices=("reference", "cached", "sketch-v2"), default="reference")
         sub.add_argument("--numeric-feedback-format", choices=("raw", "sig6", "fixed3"), default="raw",
                          help="Scalar Head feedback text: raw=training repr(float), sig6=.6g, fixed3=.3f")
         sub.add_argument("--sample-timeout-seconds", type=float, default=0.0,
@@ -135,7 +142,10 @@ def main() -> None:
     predictor = ModelPredictorV06(model, processor, labels, max_qwen_tokens=args.max_qwen_tokens,
                                  telemetry=telemetry, use_cache=args.qwen_cache == "action",
                                  diagnose_sketch=args.diagnose_sketch,
-                                 numeric_feedback_format=args.numeric_feedback_format)
+                                 numeric_feedback_format=args.numeric_feedback_format,
+                                 sketch_version=getattr(model, "sketch_version", None))
+    if bool(getattr(model, "sketch_version", None)) != (args.grammar_runtime == "sketch-v2"):
+        raise ValueError("Sketch-v2 checkpoint and --grammar-runtime sketch-v2 must be selected together")
     arguments = dict(predictor=predictor, cad_python=args.cad_python,
                      b3_source=args.b3_source, max_actions=args.max_actions,
                      max_atoms_per_action=args.max_atoms_per_action, telemetry=telemetry,

@@ -24,6 +24,8 @@ B3_PRODUCER = "b3-causal-bplus-v1"
 def load_v06_selection(path: str | Path) -> dict[str, Any]:
     location = Path(path).resolve()
     document = json.loads(location.read_text(encoding="utf-8"))
+    from .sketch_v2 import VERSION
+    require(document.get("sketch_version") in (None, VERSION), "unsupported selection Sketch version")
     require(document.get("schema") == INDEX_SCHEMA
             and document.get("representation") == "pointer/0.3"
             and document.get("supervision") == V06
@@ -123,6 +125,8 @@ class CertifiedPointerV06Corpus(CertifiedPointerV05Corpus):
             require(overlay.get("schema") == OVERLAY_SCHEMA and overlay.get("producer_version") == B3_PRODUCER,
                     "sample does not contain a canonical B3 v0.6 overlay")
             supervision = overlay["supervision"]
+            require(selection.get("sketch_version") == overlay.get("sketch_version")
+                    == supervision.get("sketch_version"), "selection and overlay Sketch versions differ")
             self.counts.update(validate_v06_targets(supervision))
             evidence = overlay["evidence"]
             require(tuple(evidence["anchor"]["identity"]) == identity

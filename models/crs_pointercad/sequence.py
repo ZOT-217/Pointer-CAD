@@ -83,6 +83,8 @@ class Stage2Sequence:
     derived_annotations: tuple[Mapping[str, Any], ...] = ()
     record_associations: tuple[Mapping[str, Any], ...] = ()
     supervision_counts: Mapping[str, int] | None = None
+    sketch_version: str | None = None
+    numeric_feedback: tuple[Mapping[str, Any], ...] = ()
 
 
 class Stage2QwenCollator:
@@ -96,7 +98,11 @@ class Stage2QwenCollator:
 
     def __init__(self, tokenizer, *, grammar_vocabulary: Mapping[str, int],
                  max_length: int | None = None,
-                 stage2_conditioning: str = "multiview_vlm"):
+                 stage2_conditioning: str = "multiview_vlm", sketch_version: str | None = None):
+        from .sketch_v2 import VERSION
+        if sketch_version not in (None, VERSION):
+            raise ValueError("unknown Sketch representation version")
+        self.sketch_version = sketch_version
         if stage2_conditioning not in {"text_only", "multiview_vlm"}:
             raise ValueError("unknown Stage2 conditioning mode")
         if stage2_conditioning == "multiview_vlm" and not all(
@@ -263,6 +269,8 @@ class Stage2QwenCollator:
         return {"input_ids": ids, "attention_mask": mask, "position_ids": positions, "rows": tuple(rows)}
 
     def collate_one(self, record: Mapping[str, Any]) -> Stage2Sequence:
+        if record.get("sketch_version") != self.sketch_version:
+            raise ValueError("collator and Sketch representation versions differ")
         from .native_v05 import V05, V06, supervision_dispatch
         version = supervision_dispatch(record)
         if version in (V05, V06):
@@ -356,9 +364,23 @@ class Stage2QwenCollator:
         (text, source, values, pixels, grid, visual, context) = self._conditioning_prefix(record)
         prefix_end = len(values)
         spans = []
+        numeric_sites = {s["position"]: s for s in record.get("numeric_sidecar", ())}
+        if self.sketch_version:
+            from .numeric_v2 import numeric_role
+            expected_numeric = {d["position"]: d for d in command["emission_descriptors"] if d["category"] == "numeric"}
+            if len(numeric_sites) != len(record["numeric_sidecar"]) or numeric_sites.keys() != expected_numeric.keys():
+                raise ValueError("numeric sidecar must cover each numeric position exactly once")
+            for p, site in numeric_sites.items():
+                d = expected_numeric[p]
+                if (site["value"] != float(atoms[p]) or site["numeric_type"] != d["numeric_kind"]
+                        or site["numeric_role"] != numeric_role(d["numeric_kind"], d["json_path"], d.get("component"))):
+                    raise ValueError("numeric sidecar value/type/role differs from emission")
+        slot_ids = self._encode_atom(" ") if self.sketch_version else None
+        if slot_ids is not None and len(slot_ids) != 1:
+            raise ValueError("numeric slot requires a single existing space token")
         for position, atom in enumerate(atoms):
             start = len(values)
-            values.extend(self._encode_atom(atom))
+            values.extend(slot_ids if position in numeric_sites else self._encode_atom(atom))
             action_index = command["emission_descriptors"][position]["action_index"]
             spans.append(TokenSpan(position, start, len(values), atom, action_index))
         if self.max_length is not None and len(values) > self.max_length:
@@ -403,6 +425,8 @@ class Stage2QwenCollator:
             deterministic_annotations=tuple(record["deterministic_targets"]), derived_annotations=tuple(record["derived_targets"]),
             record_associations=tuple(t for t in record["record_targets"] if t["numeric_owner"] != "record"),
             supervision_counts=counts,
+            sketch_version=self.sketch_version,
+            numeric_feedback=tuple({**s, "model_position": spans[p].start} for p, s in numeric_sites.items()),
         )
         self._assert_one_to_one(result)
         return result

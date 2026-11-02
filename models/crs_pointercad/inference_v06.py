@@ -193,6 +193,7 @@ class CadWorkerClient:
         started = time.perf_counter()
         self.telemetry = telemetry
         self.b3_source = Path(b3_source).resolve()
+        self.sketch_version = "sketch-v2.1" if grammar_runtime == "sketch-v2" else None
         self.script = Path(script or Path(__file__).resolve().parents[2] /
                            "scripts/pointer_v06_cad_worker.py").resolve()
         environment = os.environ.copy()
@@ -207,6 +208,8 @@ class CadWorkerClient:
         self.last_summary: dict[str, Any] = {}
         try:
             hello = self._read()
+            if hello.get("sketch_version") != self.sketch_version:
+                raise GenerationFailure("cad_worker", "sketch_version", "worker Sketch version differs")
             if (hello.get("ok") is not True or hello.get("protocol") != PROTOCOL or
                     hello.get("representation") != "pointer/0.3" or
                     len(hello.get("grammar_labels", ())) != 121 or
@@ -325,7 +328,8 @@ class ModelPredictorV06:
     def __init__(self, model, processor, grammar_labels: Sequence[str], *,
                  max_qwen_tokens: int = 8192, max_text_subtokens: int = 96,
                  telemetry: InferenceTelemetry | None = None, use_cache: bool = False,
-                 diagnose_sketch: bool = False, numeric_feedback_format: str = "raw"):
+                 diagnose_sketch: bool = False, numeric_feedback_format: str = "raw",
+                 sketch_version: str | None = None):
         self.model = model.eval()
         self.grammar = {atom: index for index, atom in enumerate(grammar_labels)}
         if len(self.grammar) != 121 or canonical_digest(list(grammar_labels)) != V06_GRAMMAR_SHA256:
@@ -333,7 +337,10 @@ class ModelPredictorV06:
         if model.grammar_head.out_features != 121 or model.numeric_profile != "v05":
             raise GenerationFailure("model", "head_contract", "checkpoint heads are not canonical v0.6")
         self.collator = Stage2QwenCollator(processor, grammar_vocabulary=self.grammar,
-                                           stage2_conditioning="multiview_vlm")
+                                           stage2_conditioning="multiview_vlm", sketch_version=sketch_version)
+        self.sketch_version = sketch_version
+        if sketch_version and getattr(model, "numeric_encoder", None) is None:
+            raise ValueError("Sketch v2 inference requires NumericEncoder weights")
         self.tokenizer = self.collator.tokenizer
         self.device = next(model.parameters()).device
         self.max_qwen_tokens = max_qwen_tokens
@@ -602,9 +609,24 @@ class ModelPredictorV06:
         self._append_atom(atom)
         self.decisions.append({"category": "deterministic_id", "prediction": atom})
 
-    def forced_atoms(self, atoms: Sequence[str]) -> None:
-        for atom in atoms:
-            self._append_atom(atom)
+    def _append_numeric_feedback(self, atom: str, role: str) -> None:
+        slot_ids = self.collator._encode_atom(" ")
+        if len(slot_ids) != 1:
+            raise ValueError("v2 feedback requires one existing space token")
+        self._append_atom(atom, encoded_ids=slot_ids)
+        self.action_embeddings[-1] = self.model.numeric_encoder([float(atom)], [role]).unsqueeze(0).to(
+            self.action_embeddings[-1].dtype)
+
+    @torch.no_grad()
+    def forced_atoms(self, atoms: Sequence[str], *, numeric_slots=None) -> None:
+        slots = {s["position"]: s for s in numeric_slots or ()}
+        if getattr(self, "sketch_version", None) and numeric_slots is None and atoms:
+            raise ValueError("v2 candidate geometry requires causal numeric metadata")
+        for i, atom in enumerate(atoms):
+            if getattr(self, "sketch_version", None) and i in slots:
+                self._append_numeric_feedback(atom, slots[i]["numeric_role"])
+            else:
+                self._append_atom(atom)
             self.decisions.append({"category": "candidate_binding_geometry", "prediction": atom})
 
     @torch.no_grad()
@@ -633,7 +655,8 @@ class ModelPredictorV06:
 
     @torch.no_grad()
     def numeric_atom(self, kind: str, *,
-                     numeric_override: Callable[[int, str, str], Mapping[str, Any] | None] | None = None) -> str:
+                     numeric_override: Callable[[int, str, str], Mapping[str, Any] | None] | None = None,
+                     numeric_role: str | None = None) -> str:
         record_type = self.record_type
         if self.record_values:
             value = self.record_values.pop(0)
@@ -651,6 +674,16 @@ class ModelPredictorV06:
             predicted_atom = repr(float(value))
         atom_position = len(self.action_atoms)
         override = numeric_override(atom_position, kind, predicted_atom) if numeric_override else None
+        if getattr(self, "sketch_version", None):
+            from .numeric_v2 import numeric_role as role_for
+            atom = str(override.get("replacement", predicted_atom)) if override else predicted_atom
+            role = numeric_role or role_for(kind)
+            self._append_numeric_feedback(atom, role)
+            self.numeric_source = record_type or "scalar"
+            self.decisions.append({"category": "numeric", "numeric_kind": kind, "numeric_role": role,
+                "record_type": self.numeric_source, "model_value": predicted_atom, "value": atom,
+                "feedback_positions": 1, "sketch_version": self.sketch_version})
+            return atom
         atom = predicted_atom
         intervention_trace = None
         self.last_numeric_intervention = None
@@ -760,6 +793,8 @@ class CausalDecoderV06:
             raise ValueError("max_actions must be positive; max_atoms_per_action must be nonnegative (0 disables it)")
         self.worker = worker
         self.predictor = predictor
+        if getattr(worker, "sketch_version", None) != getattr(predictor, "sketch_version", None):
+            raise ValueError("worker and predictor Sketch versions differ")
         self.max_actions = max_actions
         self.max_atoms_per_action = max_atoms_per_action
         self.telemetry = telemetry
@@ -859,7 +894,9 @@ class CausalDecoderV06:
                         atom = choices[0]
                         self.predictor.deterministic_atom(atom)
                     elif category == "numeric":
-                        atom = self.predictor.numeric_atom(decision["numeric_kind"])
+                        numeric_kwargs = ({"numeric_role": decision["numeric_role"]}
+                                          if decision.get("numeric_role") else {})
+                        atom = self.predictor.numeric_atom(decision["numeric_kind"], **numeric_kwargs)
                     elif category == "text":
                         atom = self.predictor.text_atom()
                     else:
@@ -890,7 +927,10 @@ class CausalDecoderV06:
                         bound = self.worker.request("bind", kind=pending["kind"],
                                                     index=selection["index"], key=selection["key"])
                         forced = bound["forced_atoms"]
-                        self.predictor.forced_atoms(forced)
+                        if getattr(self.predictor, "sketch_version", None):
+                            self.predictor.forced_atoms(forced, numeric_slots=bound.get("forced_numeric_slots"))
+                        else:
+                            self.predictor.forced_atoms(forced)
                         action["atoms"].extend(forced)
                         pointer_trace.update(key=bound["external_key"], bound=True)
                         response = bound

@@ -530,12 +530,18 @@ def _grammar_decision(grammar: CausalGrammarV03) -> dict[str, Any] | None:
         return {"category": "pointer", "position": decision.position,
                 "kind": decision.kind.value, "role": decision.role}
     return {"category": decision.category, "choices": list(decision.choices),
-            "numeric_kind": decision.numeric_kind.value if decision.numeric_kind else None}
+            "numeric_kind": decision.numeric_kind.value if decision.numeric_kind else None,
+            **({"numeric_role": decision.numeric_role} if hasattr(decision, "numeric_role") else {})}
 
 
 class CadSession:
     def __init__(self, grammar_runtime="reference"):
+        self.sketch_v2 = grammar_runtime == "sketch-v2"
         self.grammar_class = CachedCausalGrammarV03 if grammar_runtime == "cached" else CausalGrammarV03
+        if grammar_runtime == "sketch-v2":
+            sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+            from scripts.sketch_v2_grammar import CausalSketchGrammarV2
+            self.grammar_class = CausalSketchGrammarV2
         self.temporary = tempfile.TemporaryDirectory(prefix="pointer-v06-live-")
         self.state = empty_state()
         self.execution_id = "live-pointer-v06"
@@ -646,15 +652,24 @@ class CadSession:
                 raise WorkerFailure("pointer", "candidate_missing", repr(candidate.key))
             self.selected[candidate.target.selection_id] = actual
         forced = ()
+        forced_numeric_slots = []
         # B3 selection-use productions bind a candidate without repeating its
         # geometry; ordinary resolved references still carry the inline record.
         selection_use = (pending.role == "reference_plane" or
                          re.fullmatch(r"references\[\d+\]\.source", pending.role) is not None)
         if pending.kind is RefKind.RESOLVED_GEOMETRY and not selection_use:
             forced = _inline_geometry_atoms(candidate.target.geometry)
-            for atom in forced:
+            for position, atom in enumerate(forced):
+                if self.sketch_v2:
+                    decision = _grammar_decision(self.grammar)
+                    if decision and decision["category"] == "numeric":
+                        forced_numeric_slots.append({"position": position,
+                            "numeric_role": decision.get("numeric_role") or {
+                                "LENGTH": "length", "ANGLE": "angle", "INTEGER": "integer"
+                            }.get(decision["numeric_kind"], "scalar")})
                 self.grammar.advance(atom)
         return {"decision": _grammar_decision(self.grammar), "forced_atoms": list(forced),
+                "forced_numeric_slots": forced_numeric_slots,
                 "external_key": _key_dict(candidate.key)}
 
     def commit(self, *, final: bool = False) -> dict[str, Any]:
@@ -725,7 +740,8 @@ def serve(grammar_runtime="reference") -> None:
         labels = list(GRAMMAR_INVENTORY)
         digest = hashlib.sha256(json.dumps(labels, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
         print(json.dumps({"ok": True, "protocol": PROTOCOL, "representation": "pointer/0.3",
-                          "grammar_labels": labels, "grammar_sha256": digest}), flush=True)
+                          "grammar_labels": labels, "grammar_sha256": digest,
+                          "sketch_version": "sketch-v2.1" if grammar_runtime == "sketch-v2" else None}), flush=True)
         for line in sys.stdin:
             started = time.perf_counter()
             try:
@@ -777,7 +793,7 @@ def serve(grammar_runtime="reference") -> None:
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--b3-source", type=Path, required=True)
-    parser.add_argument("--grammar-runtime", choices=("reference", "cached"), default="reference")
+    parser.add_argument("--grammar-runtime", choices=("reference", "cached", "sketch-v2"), default="reference")
     args = parser.parse_args()
     expected = (args.b3_source / "src" / "cadquery2crs" / "representation" / "parser_v03.py").is_file()
     if not expected or Path(_b3_source or "").resolve() != args.b3_source.resolve():

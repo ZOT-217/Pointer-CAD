@@ -30,7 +30,10 @@ from scripts import train_provisional_v2_vlm as legacy
 from scripts.pointer_v05_ddp import (ActionLossModule, RankConfig, action_blocks, configure_cuda,
                                      publish_checkpoint, rank_zero_call, restore_checkpoint)
 from scripts.pointer_v05_scaleup_common import MODEL, ROOT, sha
-from scripts.pointer_v06_batching import ActionBatchPolicy, action_optimizer_update
+from scripts.pointer_v06_timing import timing_for, span, start_diagnostics, gc_freeze_configuration, apply_gc_freeze
+from scripts.pointer_v06_batching import (ActionBatchPolicy, action_optimizer_update,
+    SINGLETON_EXCEPTION, load_excluded_actions, excluded_action_entry, oversized_action_entry,
+    ExclusionStatistics)
 from scripts.train_pointer_v05_vlm import gradient_report, trainable_digest
 
 
@@ -147,6 +150,10 @@ def throughput_summary(path, final_step):
 
 
 def run(args, rank, invocation_started):
+    freeze_config = gc_freeze_configuration()
+    start_diagnostics(rank.rank)
+    print(json.dumps(dict(event="gc_freeze_configuration", rank=rank.rank,
+                         configuration=freeze_config)), flush=True)
     device = configure_cuda(rank)
     if rank.world_size > 1:
         dist.init_process_group(backend="nccl", init_method="env://", timeout=timedelta(minutes=60))
@@ -181,12 +188,15 @@ def run(args, rank, invocation_started):
         corpus = CertifiedPointerV06Corpus(selection, split="train")
         evaluation_corpus = CertifiedPointerV06Corpus(selection, split="validation")
         first = corpus.records[next(iter(sorted(train_ids)))].supervision
+        sketch_version = first.get("sketch_version")
+        if sketch_version != getattr(args, "sketch_version", None):
+            raise ValueError("training flag and overlay Sketch versions differ")
         grammar = {token: i for i, token in enumerate(first["grammar_vocabulary"])}
         if len(grammar) != 121 or first["grammar_vocabulary_sha256"] != V06_GRAMMAR_SHA256:
             raise ValueError("training sample is not the canonical 121-label B3 grammar")
         processor = AutoProcessor.from_pretrained(MODEL, local_files_only=True, use_fast=False)
         collator = Stage2QwenCollator(processor, grammar_vocabulary=grammar,
-                                      stage2_conditioning="multiview_vlm")
+                                      stage2_conditioning="multiview_vlm", sketch_version=sketch_version)
         order_for = lambda epoch: owner.action_order(corpus, train_ids, epoch)
         validation_examples = owner.fixed_examples(evaluation_corpus, validation_ids)
         train_examples = owner.fixed_examples(corpus, fixed_train_ids)
@@ -197,6 +207,30 @@ def run(args, rank, invocation_started):
         if max_steps > full_updates:
             raise ValueError("max-steps exceeds the global action schedule")
         model = build_v06_model(grammar, device)
+        if sketch_version:
+            from models.crs_pointercad.numeric_v2 import enable_numeric_v2, NumericFeedbackConfig
+            enable_numeric_v2(model, NumericFeedbackConfig(length_scale=args.numeric_feedback_length_scale))
+        if getattr(args, "initialize_from", None):
+            if not sketch_version or path:
+                raise ValueError("--initialize-from is a v2 weight-only start, exclusive with resume")
+            initial = torch.load(args.initialize_from, map_location="cpu", weights_only=False, mmap=True)
+            if initial.get("format") != FORMAT or initial["metadata"].get("sketch_version"):
+                raise ValueError("v2 initialization requires the original B+ checkpoint")
+            expected = {n: t for n, t in model.state_dict().items()
+                        if not n.startswith("numeric_encoder.") and
+                        (n in initial["metadata"]["trainable_shapes"] or not n.startswith("base_model."))}
+            if set(expected) != set(initial["model"]) or any(
+                    initial["model"][n].shape != t.shape or initial["model"][n].dtype != t.dtype
+                    for n, t in expected.items()):
+                raise ValueError("B+ checkpoint tensor contract differs")
+            incompatible = model.load_state_dict(initial["model"], strict=False)
+            if incompatible.unexpected_keys:
+                raise ValueError("unexpected initialization weights")
+            missing_trainable = {n for n, p in model.named_parameters() if p.requires_grad
+                                 and not n.startswith("numeric_encoder.")} & set(incompatible.missing_keys)
+            if missing_trainable:
+                raise ValueError("initialization lacks trainable B+ weights")
+            del initial
         optimizer = torch.optim.AdamW((p for p in model.parameters() if p.requires_grad), lr=args.lr)
         scheduler = torch.optim.lr_scheduler.CosineAnnealingLR(optimizer, T_max=max_steps)
         wrapper = ActionLossModule(model, loss_fn=partial(
@@ -209,7 +243,7 @@ def run(args, rank, invocation_started):
         shards = from_rank_zero(rank, lambda: {name: sha(MODEL / name) for name in legacy.BASE_SHARDS})
         if shards != legacy.BASE_SHARDS:
             raise ValueError("Qwen backbone differs from accepted baseline")
-        source_paths = ("scripts/train_pointer_v06_ddp.py", "scripts/pointer_v05_ddp.py",
+        source_paths = ("scripts/pointer_v06_timing.py", "scripts/train_pointer_v06_ddp.py", "scripts/pointer_v05_ddp.py",
                         "scripts/pointer_v06_batching.py", "models/brep_embed.py",
                         "scripts/train_pointer_v05_scaleup.py", "scripts/pointer_v05_scaleup_common.py",
                         "scripts/train_provisional_v2_vlm.py", "scripts/train_pointer_v05_vlm.py",
@@ -243,11 +277,46 @@ def run(args, rank, invocation_started):
                                             "added_parameters": sum(p.numel() for p in model.edge_owner_context.parameters())},
                     "training_image_protocol": selection["training_image_protocol"],
                     "fixed_validation_image_protocol": selection["fixed_validation_image_protocol"]}
+        if sketch_version:
+            from dataclasses import asdict
+            metadata["sketch_version"] = sketch_version
+            metadata["numeric_feedback"] = asdict(model.numeric_encoder.config)
+            metadata["numeric_output_units"] = "SI"
+            metadata["initialization_checkpoint"] = str(args.initialize_from) if args.initialize_from else None
+            metadata["initialization"] = ("B+ SI heads/LoRA retained; fresh NumericEncoder" if args.initialize_from
+                                          else "fresh v2 model or strict v2 resume")
         if metadata["owner_state_context"]["added_parameters"] != 16384:
             raise ValueError("Owner projection parameter count differs")
+        if args.singleton_max_input_tokens is not None and args.singleton_max_input_tokens < 1:
+            raise ValueError("singleton input limit must be positive")
+        metadata["oversized_action_policy"] = {
+            "policy": "zero_loss_keep_sampler_slot_v1",
+            "input_measure": "actual_prepared_action_positions",
+            "limit": args.singleton_max_input_tokens,
+            "reason": "prepared_input_exceeds_limit"}
+        excluded_policy, excluded_actions = None, {}
+        if args.excluded_actions_json:
+            if args.omit_54578_action8:
+                raise ValueError("choose an explicit manifest or the legacy singleton flag")
+            excluded_policy, excluded_actions = load_excluded_actions(args.excluded_actions_json, corpus.records)
+            metadata["training_unit_exceptions"] = excluded_policy
+        elif args.omit_54578_action8:
+            key = tuple(SINGLETON_EXCEPTION["identity"])
+            if key not in corpus.records or corpus.records[key].supervision["command_sha256"] != SINGLETON_EXCEPTION["command_sha256"]:
+                raise ValueError("explicit singleton exception record/command identity differs")
+            # Persist in checkpoint identity so a later resume cannot accidentally
+            # re-enable the failed unit. Frozen selection/order metadata stay intact.
+            metadata["training_unit_exception"] = dict(SINGLETON_EXCEPTION)
+            excluded_actions[(key, 8)] = dict(SINGLETON_EXCEPTION)
         epoch = cursor = step = 0
         if path:
             saved = torch.load(path, map_location="cpu", weights_only=False, mmap=True)
+            if sketch_version and saved.get("metadata", {}).get("sketch_version") == sketch_version:
+                # Initialization describes the start of the experiment, not each
+                # resume invocation. All runtime/data/numeric settings still
+                # pass the existing exact metadata identity check below.
+                for key in ("initialization", "initialization_checkpoint"):
+                    metadata[key] = saved["metadata"][key]
             saved_epoch = int(saved["epoch"])
             resume_order = order_for(min(saved_epoch, args.epochs - 1))
             epoch, cursor, step = restore_checkpoint(saved, model, optimizer, scheduler,
@@ -264,6 +333,8 @@ def run(args, rank, invocation_started):
         log = args.output / "metrics.jsonl"
         if rank.rank == 0:
             repair_metrics_tail(log)
+        exclusion_statistics = from_rank_zero(rank, lambda: ExclusionStatistics.from_metrics(log, step))
+        if rank.rank == 0:
             emit(log, {"phase": "startup", "stage": metadata["stage"], "global_step": step,
                        "resume": path, "world_size": rank.world_size,
                        "local_world_size": rank.local_world_size,
@@ -274,6 +345,13 @@ def run(args, rank, invocation_started):
                        "max_steps": max_steps, "initial_trainable_sha256": trainable_digest(model) if not path else None,
                        "training_metrics": args.training_metrics,
                        "qwen_action_batching": vars(batch_policy),
+                       "gc_freeze_configuration": freeze_config,
+                       "training_unit_exception": metadata.get("training_unit_exception"),
+                       "training_unit_exceptions": excluded_policy,
+                       "excluded_action_count": len(excluded_actions),
+                       "singleton_max_input_tokens": args.singleton_max_input_tokens,
+                       "oversized_action_policy": metadata["oversized_action_policy"],
+                       **exclusion_statistics.metrics(),
                        "fixed_train_actions": len(train_examples),
                        "fixed_validation_actions": len(validation_examples)})
 
@@ -362,16 +440,46 @@ def run(args, rank, invocation_started):
         signal.signal(signal.SIGTERM, legacy.request_stop)
         signal.signal(signal.SIGINT, legacy.request_stop)
         cached_key = sequence = visual = None
+        timing = None
+        pending_exclusions = []
 
         def prepare_action(action_item):
             nonlocal cached_key, sequence, visual
             key, action = action_item
+            entry = excluded_action_entry(action_item, excluded_actions, rank=rank.rank, step=step + 1,
+                                          epoch=current_epoch + 1, limit=args.singleton_max_input_tokens)
+            if entry is not None:
+                pending_exclusions.append(entry)
+                return None
             if key != cached_key:
-                sequence = corpus.collate_record(key, collator)
-                visual = model.encode_visual(sequence.pixel_values, sequence.image_grid_thw)
+                # Returning early for an oversized new record must not leave the
+                # previous cached key pointing to this record's sequence.
+                cached_key = visual = None
+                with span(timing, "collate_images_tokenize", identity=key):
+                    sequence = corpus.collate_record(key, collator)
+            entry = oversized_action_entry(sequence, action_item, args.singleton_max_input_tokens,
+                                           rank=rank.rank, epoch=current_epoch + 1, step=step + 1)
+            if entry is not None:
+                pending_exclusions.append(entry)
+                return None
+            if key != cached_key:
+                with span(timing, "frozen_vision", identity=key):
+                    visual = model.encode_visual(sequence.pixel_values, sequence.image_grid_thw)
                 cached_key = key
-            state, brep = corpus.state_for(key, action)
+            pack_before = corpus._pack
+            before = ({n: getattr(pack_before, n, 0) for n in ("hits", "misses", "evictions", "decoded_bytes")}
+                      if timing is not None else None)
+            with span(timing, "native_state_decode", identity=key, action_index=action):
+                state, brep = corpus.state_for(key, action)
+            if timing is not None:
+                pack_after = corpus._pack
+                timing.rows[-1]["pack_counters_delta"] = {n: getattr(pack_after, n, 0) -
+                    (before[n] if pack_before is pack_after else 0) for n in before}
             return sequence, corpus.records[key].supervision, action, state, brep, visual
+
+        # All long-lived trainer objects and restored state now exist. No
+        # current training batch/autograd graph has been constructed yet.
+        apply_gc_freeze(rank.rank, step, freeze_config)
 
         for current_epoch in range(epoch, args.epochs):
             order = order_for(current_epoch)
@@ -380,22 +488,49 @@ def run(args, rank, invocation_started):
                 model.train()
                 local_actions = per_rank[rank.rank]
                 torch.cuda.synchronize(device)
+                timing = timing_for(step + 1, rank.rank, device)
                 train_started = time.perf_counter()
-                update = action_optimizer_update(train_module, model, optimizer, scheduler, local_actions,
-                    prepare=prepare_action, policy=batch_policy, world_size=rank.world_size,
-                    global_action_count=len(block), device=device)
-                torch.cuda.synchronize(device)
-                train_seconds = max_rank_seconds(time.perf_counter() - train_started, rank, device)
+                pending_exclusions.clear()
+                try:
+                    update = action_optimizer_update(train_module, model, optimizer, scheduler, local_actions,
+                        prepare=prepare_action, policy=batch_policy, world_size=rank.world_size,
+                        global_action_count=len(block), device=device, timing=timing)
+                    torch.cuda.synchronize(device)
+                except Exception:
+                    if timing is not None:
+                        timing.publish(local_actions=local_actions, status="failed",
+                            local_update_seconds=time.perf_counter() - train_started)
+                    raise
+                local_train_seconds = time.perf_counter() - train_started
+                with span(timing, "update_max_rank_collective"):
+                    train_seconds = max_rank_seconds(local_train_seconds, rank, device)
+                if timing is not None:
+                    timing.publish(local_actions=local_actions, status="complete",
+                        local_update_seconds=local_train_seconds, max_rank_update_seconds=train_seconds,
+                        local_forwards=update["local_forwards"],
+                        schedule_forwards=update["schedule_forwards"], idle_forwards=update["idle_forwards"],
+                        fallback_reasons=update["fallback_reasons"])
                 step += 1
                 cursor = next_cursor
                 gradients = gradient_report(model) if rank.rank == 0 and step % args.checkpoint_every == 0 else None
                 owner_gradient = model.edge_owner_context.projection.weight.grad
                 owner_active = int(owner_gradient is not None and bool(torch.count_nonzero(owner_gradient)))
-                loss_sum, global_count, owner_gradient_ranks, batched, fallback, singletons = global_sum(
+                loss_sum, global_count, owner_gradient_ranks, batched, fallback, singletons, excluded = global_sum(
                     (update["loss_sum"], len(local_actions), owner_active, update["batched_actions"],
-                     update["fallback_actions"], update["singleton_actions"]), rank, device)
+                     update["fallback_actions"], update["singleton_actions"], update["excluded_actions"]), rank, device)
                 if int(global_count) != len(block):
                     raise ValueError("rank action accounting differs from the global optimizer block")
+                exclusion_events = []
+                if excluded:
+                    gathered = [None] * rank.world_size
+                    if rank.world_size > 1:
+                        dist.all_gather_object(gathered, pending_exclusions)
+                    else:
+                        gathered[0] = pending_exclusions
+                    exclusion_events = [event for events in gathered for event in events]
+                    if len(exclusion_events) != int(excluded):
+                        raise ValueError("excluded Action events differ from zero-loss slot count")
+                exclusion_statistics.commit(exclusion_events)
                 stop_local = legacy._STOP or step >= max_steps or (args.max_wall_seconds and
                     time.perf_counter() - invocation_started >= args.max_wall_seconds - 900)
                 stop_flag = global_sum((int(bool(stop_local)),), rank, device)[0] > 0
@@ -408,6 +543,14 @@ def run(args, rank, invocation_started):
                                "owner_gradient_ranks": int(owner_gradient_ranks),
                                "qwen_batched_actions": int(batched), "qwen_fallback_actions": int(fallback),
                                "qwen_singleton_actions": int(singletons),
+                               "explicitly_excluded_actions": int(excluded),
+                               "automatically_excluded_actions": sum(e["reason"] == "prepared_input_exceeds_limit"
+                                                                    for e in exclusion_events),
+                               "historically_excluded_actions": sum(e["reason"] == "historical_explicit_exception"
+                                                                   for e in exclusion_events),
+                               "excluded_action_events": exclusion_events,
+                               **exclusion_statistics.metrics(),
+                               "supervised_actions": len(block) - int(excluded),
                                "qwen_schedule_forwards_per_rank": update["schedule_forwards"],
                                "training_step_seconds": train_seconds,
                                "learning_rates": [group["lr"] for group in optimizer.param_groups],
@@ -444,6 +587,9 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--selection", type=Path, required=True)
+    parser.add_argument("--sketch-version", choices=("sketch-v2.1",))
+    parser.add_argument("--numeric-feedback-length-scale", type=float, default=0.1)
+    parser.add_argument("--initialize-from", type=Path, help="v2 weight-only initialization; fresh optimizer/schedule")
     parser.add_argument("--require-full-selection", action="store_true")
     parser.add_argument("--epochs", type=int, default=2)
     parser.add_argument("--max-steps", type=int)
@@ -462,6 +608,12 @@ def main():
                         help="pair size 2*max(action Qwen positions); oversized pairs run sequentially")
     parser.add_argument("--batch-max-native-entities", type=int, default=1024,
                         help="pair sum of faces+edges+loose edges; a guard, not a full-dataset memory guarantee")
+    parser.add_argument("--omit-54578-action8", action="store_true",
+                        help="explicit zero-loss slot for the certified 329808-token Sketch; order/denominator preserved")
+    parser.add_argument("--excluded-actions-json", type=Path,
+                        help="explicit frozen Action allowlist; zero loss with unchanged sampler slots/denominator")
+    parser.add_argument("--singleton-max-input-tokens", type=int, default=128000,
+                        help="exclude only measured over-limit Actions before forward; keep zero-loss sampler slots")
     args = parser.parse_args()
     run(args, RankConfig.from_env(), time.perf_counter())
 

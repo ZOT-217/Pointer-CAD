@@ -4,6 +4,7 @@ from __future__ import annotations
 from collections import Counter
 import hashlib
 import json
+import os
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -14,7 +15,7 @@ B3_SOURCE = Path("/mnt/afs/L202500475/cadquery2crs-pointer-v02")
 IMAGE_INDEX = ROOT / "config/stage2_expanded9k_zero2cad_arrow_index.json"
 IMAGE_CERTIFICATION = ROOT / "docs/audits/2026-10-07-stage2-expanded9k-vlm-pilot-handoff/image_mapping_9087.json"
 ARROW = Path("/mnt/afs/L202500475/hf-data/datasets/Zero-To-CAD-100k")
-MODEL = Path("/mnt/afs/L202500475/hf-data/models/Qwen2.5-VL-3B-Instruct")
+MODEL = Path(os.environ.get("B4_V06_MODEL_DIR", "/mnt/afs/L202500475/hf-data/models/Qwen2.5-VL-3B-Instruct"))
 VERIFIER = Path("/root/miniconda/envs/cadquery2crs/bin/python")
 
 
