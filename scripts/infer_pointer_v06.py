@@ -78,6 +78,10 @@ def load_model(checkpoint: Path, device: torch.device):
             raise GenerationFailure("checkpoint", "sketch_version", "unsupported Sketch numeric contract")
         enable_numeric_v2(model, NumericFeedbackConfig(**metadata["numeric_feedback"]))
         model.sketch_version = VERSION
+    from models.crs_pointercad.selection import configure_pointer
+    options = metadata.get("pointer_selection", {})
+    configure_pointer(model, options.get("mode", "P0"))
+    model.gnn_candidate_context = options.get("gnn_candidate_context", False)
     expected = {name: tensor for name, tensor in model.state_dict().items()
                 if name in metadata["trainable_shapes"] or not name.startswith("base_model.")}
     saved_state = saved.get("model")
@@ -105,6 +109,7 @@ def main() -> None:
                          metavar="RGB", help="eight ordered canonical target RGB images")
         sub.add_argument("--output-dir", type=Path, required=True)
         sub.add_argument("--device", default="cuda:0")
+        sub.add_argument("--pointer-mode", choices=("P0", "P1", "P2", "P3"))
         sub.add_argument("--cad-python", type=Path, default=DEFAULT_CAD_PYTHON)
         sub.add_argument("--b3-source", type=Path, default=DEFAULT_B3)
         sub.add_argument("--max-actions", type=int, default=64)
@@ -138,6 +143,9 @@ def main() -> None:
         torch.cuda.reset_peak_memory_stats(device) if device.type == "cuda" else None
     load_started = time.perf_counter()
     model, labels, step = load_model(args.checkpoint, device)
+    if args.pointer_mode is not None:
+        from models.crs_pointercad.selection import configure_pointer
+        configure_pointer(model, args.pointer_mode)
     if model.qwen35_backbone:
         from models.crs_pointercad.backbone_qwen35 import load_processor
         processor = load_processor(model.configured_base_model)

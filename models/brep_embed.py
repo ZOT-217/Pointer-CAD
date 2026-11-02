@@ -486,7 +486,7 @@ class UVNetEmbedder(nn.Module):
             torch.arange(graph.num_edges(), device=reverse_eids.device) < reverse_eids
         )
 
-    def forward(self, batched_graph):
+    def forward(self, batched_graph, *, return_pointer_context=False):
         """
         Forward pass
 
@@ -504,7 +504,8 @@ class UVNetEmbedder(nn.Module):
                 and self.surf_encoder.fc[1].training):
             import dgl
             count = len(batched_graph.batch_num_nodes())
-            outputs = self.forward(dgl.batch([batched_graph, batched_graph]))
+            outputs = self.forward(dgl.batch([batched_graph, batched_graph]),
+                                   return_pointer_context=return_pointer_context)
             return tuple(group[:count] for group in outputs)
 
         input_crv_feat = batched_graph.edata["x"]
@@ -518,6 +519,16 @@ class UVNetEmbedder(nn.Module):
             crv_pointer = self.edge_fuse(batched_graph, crv_pointer)
 
         crv_emb, srf_emb = self.graph_encoder(batched_graph, srf_pointer, crv_pointer)
+
+        if return_pointer_context:
+            # Raw GNN tensors are already 128-D and retain Native row order.
+            # Use the exact same reverse-edge deduplication as raw pointers.
+            mask_rows = torch.split(self.unique(batched_graph), batched_graph.batch_num_edges().tolist())
+            edge_sizes = batched_graph.batch_num_edges().tolist()
+            face_sizes = batched_graph.batch_num_nodes().tolist()
+            def edges(value):
+                return tuple(row[mask] for row, mask in zip(torch.split(value, edge_sizes), mask_rows))
+            return edges(crv_pointer), torch.split(srf_pointer, face_sizes), edges(crv_emb), torch.split(srf_emb, face_sizes)
 
         out_crv = (self.output_fuse(batched_graph, self.crv_decoder(crv_emb)) if has_edges else
                    srf_emb.new_empty((0, self.output_dim)))

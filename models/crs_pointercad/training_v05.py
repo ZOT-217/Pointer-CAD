@@ -9,6 +9,7 @@ import torch.nn.functional as F
 
 from .brep_bridge import FrozenCandidateKey
 from .contracts import PointerType
+from .selection import selection_role, teacher_masks, remaining_set_loss
 from .native_v05 import V05, V06, V06_POINTER_MARKERS, canonical_digest, require
 
 
@@ -105,10 +106,11 @@ def pointer_ranking_stats(logits_by_slot, sources):
         scores = logits.detach().float()
         rank = int((scores.argsort(descending=True) == index).nonzero()[0]) + 1
         other = torch.cat((scores[:index], scores[index + 1:]))
+        other = other[torch.isfinite(other)]
         margin = float(scores[index] - other.max()) if other.numel() else None
         positive = torch.zeros_like(scores)
         positive[index] = 1
-        bce = float(F.binary_cross_entropy_with_logits(scores, positive, reduction="mean"))
+        bce = float(F.binary_cross_entropy_with_logits(scores[torch.isfinite(scores)], positive[torch.isfinite(scores)], reduction="mean"))
         ce = float(F.cross_entropy(scores.unsqueeze(0), torch.tensor([index], device=scores.device)))
         probability = float(scores.softmax(0)[index])
         kind = source["kind"]
@@ -136,6 +138,8 @@ def _training_action_loss_certified(model, sequence, supervision, action_index, 
     ids, mask, local = action_inputs_v05(sequence, action_index, device=device)
     pointers = [(i, t) for i, t in enumerate(sequence.pointer_positions) if t.action_index == action_index]
     specs = []
+    boundary = next(a for a in supervision["command"]["action_boundaries"] if a["action_index"] == action_index)
+    operation = supervision["command"]["tokens"][boundary["start"]]
     for i, target in pointers:
         source = supervision["pointer_targets"][target.source_index]
         verified_source = supervision.get("legacy_pointer_targets", supervision["pointer_targets"])[target.source_index]
@@ -165,7 +169,10 @@ def _training_action_loss_certified(model, sequence, supervision, action_index, 
         else:
             pointer_type = PointerType("PTR_" + source["kind"])
         specs.append({"position": position, "feedback_position": feedback,
-                      "pointer_type": pointer_type, "target_index": index})
+                      "pointer_type": pointer_type, "target_index": index,
+                      "teacher_candidate_key": FrozenCandidateKey.from_dict(source["target_candidate"]),
+                      "logical_slot": (source["field"], source.get("subposition")),
+                      "selection_role": source.get("selection_role") or selection_role(operation, source["field"], source["kind"], action_index)})
     forward_inputs = dict(input_ids=ids, attention_mask=mask, states=[state], pointer_specs=[specs],
                                   breps=[prepared_brep] if prepared_brep is not None else None,
                                   pixel_values=sequence.pixel_values, image_grid_thw=sequence.image_grid_thw,
@@ -178,15 +185,15 @@ def _training_action_loss_certified(model, sequence, supervision, action_index, 
         return forward_inputs
     output = forward_output if forward_output is not None else model.forward_ragged(**forward_inputs)
     with forward_substage("loss_pointer_scalar_record_text"):
-        positives = []
+        specs = output.pointer_specs_by_example[0] if output.pointer_specs_by_example else specs
         for (_, target), bank in zip(pointers, output.candidate_banks_by_example[0]):
             source = supervision["pointer_targets"][target.source_index]
             expected_keys = tuple(FrozenCandidateKey.from_dict(c["key"]) for c in supervision["candidate_banks"][source["candidate_bank"]]["candidates"])
             require(tuple(entry.external_key for entry in bank) == expected_keys, "scored bank differs from certified Native order")
             require(bank.index_to_external(source["target_index"]) == FrozenCandidateKey.from_dict(source["target_candidate"]), "scored target CandidateKey differs")
-            positive = torch.zeros(len(bank), device=device, dtype=torch.bool)
-            positive[source["target_index"]] = True
-            positives.append(positive)
+        valid_masks, positives, multi_slots = teacher_masks(
+            specs, output.candidate_banks_by_example[0],
+            no_repeat=model.pointer_no_repeat, remaining_set=model.pointer_remaining_set)
         grammar_indices = [i for i, t in enumerate(sequence.grammar_positions) if t.action_index == action_index]
         grammar_logits = torch.stack([output.grammar_logits[0, local(sequence.grammar_positions[i].model_position)] for i in grammar_indices])
         grammar_targets = sequence.grammar_targets[grammar_indices].to(device)
@@ -219,9 +226,13 @@ def _training_action_loss_certified(model, sequence, supervision, action_index, 
         record_targets = {k: torch.tensor(v, device=device, dtype=torch.float32) for k, v in record_targets.items()}
         record_loss = torch.stack([F.mse_loss(v.float(), record_targets[k]) for k, v in record_predictions.items()]).mean() if record_predictions else output.hidden_states.sum() * 0.0
         loss, metrics = model.loss(grammar_logits=grammar_logits, grammar_targets=grammar_targets,
-                                   pointer_logits=output.pointer_logits_by_example[0], pointer_positive=positives,
+                                   pointer_logits=(), pointer_positive=(),
                                    scalar_loss=scalar_loss, record_loss=record_loss,
                                    pointer_objective="single_positive_ce")
+        pointer_loss, pointer_slots = remaining_set_loss(output.pointer_logits_by_example[0], positives, valid_masks, multi_slots)
+        pointer_loss = pointer_loss.to(loss.device)
+        loss = loss + model.loss_fn.weights[1] * pointer_loss
+        metrics["pointer"], metrics["valid_pointer_slots"] = pointer_loss, pointer_slots
         text_indices = [i for i, t in enumerate(sequence.text_positions) if t.action_index == action_index]
         if text_indices:
             text_hidden = torch.stack([output.hidden_states[0, local(sequence.text_positions[i].model_position)] for i in text_indices])
@@ -243,6 +254,7 @@ def _training_action_loss_certified(model, sequence, supervision, action_index, 
             return loss, metrics
         text_correct = int((logits.argmax(-1) == labels).sum()) if text_indices else 0
         pointer_sources = [supervision["pointer_targets"][target.source_index] for _, target in pointers]
+        pointer_sources = [{**source, "target_index": spec["target_index"]} for source, spec in zip(pointer_sources, specs)]
         metrics["pointer_stats"] = pointer_ranking_stats(output.pointer_logits_by_example[0], pointer_sources)
         metrics["grammar_stats"] = {"tokens": len(grammar_indices), "correct": int((grammar_logits.argmax(-1) == grammar_targets).sum())}
         metrics["scalar_stats"] = _regression_stats(scalar_predictions, scalar_targets, [sequence.scalar_sources[i] for i in scalar_indices])
@@ -331,7 +343,8 @@ def training_action_losses_v06(model, actions):
             hidden_states=output.hidden_states[i:i+1,:n], scalar_predictions=output.scalar_predictions[i:i+1,:n],
             record_predictions={k:v[i:i+1,:n] for k,v in output.record_predictions.items()},
             pointer_logits_by_example=(output.pointer_logits_by_example[i],),
-            candidate_banks_by_example=(output.candidate_banks_by_example[i],))
+            candidate_banks_by_example=(output.candidate_banks_by_example[i],),
+            pointer_specs_by_example=(output.pointer_specs_by_example[i],))
         loss,_ = _training_action_loss_certified(model,*item[:5], expected_version=V06,
                    visual_features=item[5],collect_metrics=False,forward_output=row)
         losses.append(loss)

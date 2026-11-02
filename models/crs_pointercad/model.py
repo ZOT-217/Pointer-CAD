@@ -1,7 +1,7 @@
 """CRS-native Pointer-CAD model integrated with the real decoder path."""
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from contextlib import contextmanager, nullcontext
 from types import SimpleNamespace
 from typing import Any, Mapping, Sequence
@@ -15,6 +15,7 @@ from .candidates import CandidateBank, CandidateView, ContextView
 from .contracts import ExecutionState, ExternalKey, ModelMode, PointerType
 from .encoders import BodyCandidateEncoder, RegistryContextEncoder, default_encoders
 from .edge_owner_context import EdgeOwnerContext
+from .selection import SelectionState, role_from_spec, teacher_order, teacher_masks, remaining_set_loss
 from .grammar import ActionAST
 from .heads import ExpandedLoss, NumericHeads, PointerFeedback, TypedPointerHeads
 
@@ -73,6 +74,7 @@ class ExpandedForward:
     scalar_predictions: torch.Tensor | None = None
     record_predictions: Mapping[str, torch.Tensor] | None = None
     pointer_hidden_by_example: tuple[tuple[torch.Tensor, ...], ...] = ()
+    pointer_specs_by_example: tuple[tuple[Any, ...], ...] = ()
 
 
 class CRSExpandedPointerCAD(nn.Module):
@@ -93,8 +95,16 @@ class CRSExpandedPointerCAD(nn.Module):
                  native_activation_checkpoint: bool = False,
                  native_efficient_attention: bool = False,
                  native_bf16_autocast: bool = False, edge_owner_context: bool = False,
-                 attention_implementation: str | None = None, vision_lora: bool = False):
+                 attention_implementation: str | None = None, vision_lora: bool = False,
+                 pointer_no_repeat: bool = False, pointer_remaining_set: bool = False,
+                 pointer_random_order: bool = False, gnn_candidate_context: bool = False,
+                 gnn_context_scale: float = 0.1):
         super().__init__()
+        self.gnn_candidate_context = gnn_candidate_context
+        self.gnn_context_scale = gnn_context_scale
+        self.pointer_no_repeat = pointer_no_repeat
+        self.pointer_remaining_set = pointer_remaining_set
+        self.pointer_random_order = pointer_random_order
         self.configured_base_model = qwen_model
         self.vlm_backbone = False
         self.qwen35_backbone = False
@@ -208,6 +218,11 @@ class CRSExpandedPointerCAD(nn.Module):
 
     def training_config(self) -> dict[str, Any]:
         config = {
+            "gnn_candidate_context": self.gnn_candidate_context,
+            "gnn_context_scale": self.gnn_context_scale,
+            "pointer_no_repeat": self.pointer_no_repeat,
+            "pointer_remaining_set": self.pointer_remaining_set,
+            "pointer_random_order": self.pointer_random_order,
             "dtype": self.base_model_dtype,
             "peft_lora": self.peft_lora,
             "trainable_parameters": sum(parameter.numel() for parameter in self.parameters() if parameter.requires_grad),
@@ -255,7 +270,15 @@ class CRSExpandedPointerCAD(nn.Module):
             import dgl
             device = next(self.brep.parameters()).device
             graphs = [item.graph.to(device) for item in prepared]
-            pointer_edge, pointer_face, _, _ = self.brep(dgl.batch(graphs))
+            if self.gnn_candidate_context:
+                pointer_edge, pointer_face, graph_edge, graph_face = self.brep(
+                    dgl.batch(graphs), return_pointer_context=True)
+                maps = [(*row, {}) for row in maps]
+                for i, item in enumerate(prepared):
+                    maps[i][3].update(zip(item.edge_keys, graph_edge[i]))
+                    maps[i][3].update(zip(item.face_keys, graph_face[i]))
+            else:
+                pointer_edge, pointer_face, _, _ = self.brep(dgl.batch(graphs))
             for batch_index, (state, item) in enumerate(zip(states, prepared)):
                 if len(item.face_keys) != len(pointer_face[batch_index]) or len(item.edge_keys) != len(pointer_edge[batch_index]):
                     raise ValueError("prepared BRep rows do not match UV-Net output rows")
@@ -358,7 +381,7 @@ class CRSExpandedPointerCAD(nn.Module):
                        owner_body_cache=None) -> CandidateBank:
         encoders = {ptype: self.encoders[ptype.value] for ptype in PointerType}
         if native_maps is not None:
-            face_map, edge_map, body_face_map = native_maps
+            face_map, edge_map, body_face_map = native_maps[:3]
             state = state.clone()
             state.native_face_embeddings = face_map
             state.native_edge_embeddings = edge_map
@@ -377,6 +400,20 @@ class CRSExpandedPointerCAD(nn.Module):
                     owner_body_cache["bank"] = view.bank(PointerType.BODY)
                 body_bank = owner_body_cache["bank"]
             bank = self.edge_owner_context(state, bank, body_bank)
+        if self.gnn_candidate_context and pointer_type in {PointerType.EDGE, PointerType.FACE}:
+            if native_maps is None or len(native_maps) != 4:
+                raise ValueError("GNN scoring requires prepared Native adjacency/context")
+            entries = []
+            for entry in bank:
+                context = native_maps[3].get(entry.external_key)
+                # Loose curves have no adjacency/GNN row; preserve their raw embedding.
+                if context is None:
+                    entries.append(entry)
+                    continue
+                base_feedback = entry.legal_metadata.get("edge_owner_base_embedding", entry.embedding)
+                entries.append(replace(entry, embedding=entry.embedding + self.gnn_context_scale * context,
+                    legal_metadata={**entry.legal_metadata, "selection_base_feedback": base_feedback}))
+            bank = CandidateBank.build(pointer_type, entries)
         return bank
 
     def _banks(self, state: ExecutionState, pointer_slots, decoder_substates=(), native_maps=None):
@@ -389,7 +426,7 @@ class CRSExpandedPointerCAD(nn.Module):
         encoders = {ptype: self.encoders[ptype.value] for ptype in PointerType}
         view_state = state
         if native_maps is not None:
-            face_map, edge_map, body_face_map = native_maps
+            face_map, edge_map, body_face_map = native_maps[:3]
             view_state = state.clone()
             view_state.native_face_embeddings = face_map
             view_state.native_edge_embeddings = edge_map
@@ -542,6 +579,7 @@ class CRSExpandedPointerCAD(nn.Module):
         record_rows = []
         pointer_rows, bank_rows, pointer_hidden_rows = [], [], []
         prepared_rows = []
+        effective_specs = []
         for batch_index, state in enumerate(states):
             ids = input_ids[batch_index:batch_index + 1]
             mask = attention_mask[batch_index:batch_index + 1] if attention_mask is not None else None
@@ -571,7 +609,13 @@ class CRSExpandedPointerCAD(nn.Module):
                 from .numeric_v2 import inject_numeric_feedback
                 embeddings = inject_numeric_feedback(self, embeddings, numeric_feedback[batch_index])
             with forward_substage("candidate_banks_feedback_positions", example_index=batch_index):
-                slots = pointer_specs[batch_index]
+                slots = teacher_order(pointer_specs[batch_index],
+                                      randomize=self.training and self.pointer_random_order)
+                if self.pointer_no_repeat or self.pointer_remaining_set or self.pointer_random_order:
+                    if any(not isinstance(slot, Mapping) or "selection_role" not in slot for slot in slots):
+                        raise ValueError("A/A+ requires explicit selection_role metadata on every logical slot")
+                effective_specs.append(tuple(slots))
+                selection_state = SelectionState()
                 substates = decoder_substates[batch_index] if batch_index < len(decoder_substates) else ()
                 targets = teacher_indices[batch_index] if batch_index < len(teacher_indices) else ()
                 # Banks and teacher feedback are known before the training forward.
@@ -611,14 +655,21 @@ class CRSExpandedPointerCAD(nn.Module):
                                                    owner_body_cache=owner_body_cache)
                         if reusable:
                             action_banks[pointer_type] = bank
-                    banks.append((position, pointer_type, bank))
+                    role = role_from_spec(slot) if isinstance(slot, Mapping) else role_from_spec({})
+                    valid = selection_state.valid_mask(bank, role, enabled=self.pointer_no_repeat)
+                    banks.append((position, pointer_type, bank, valid))
                     if target_key is not None:
                         if target_index is not None:
                             raise ValueError("pointer slot cannot specify both target_key and target_index")
                         target_index = bank.external_to_index(target_key)
+                    if isinstance(slot, Mapping) and slot.get("teacher_candidate_key") is not None:
+                        # A compiler/storage remap may change rows; CandidateKey is authoritative.
+                        target_index = bank.external_to_index(slot["teacher_candidate_key"])
+                        slot["target_index"] = target_index
                     if target_index is not None:
                         if not 0 <= int(target_index) < len(bank):
                             raise IndexError(f"teacher target {target_index} is outside {pointer_type.value} bank")
+                        selection_state.observe(bank, role, int(target_index), enforce=self.pointer_no_repeat)
                         feedback = self.feedback_for(pointer_type, bank, int(target_index))
                         if self.feedback is not None:
                             if not isinstance(feedback_position, int) or not position < feedback_position <= ids.shape[1]:
@@ -643,10 +694,11 @@ class CRSExpandedPointerCAD(nn.Module):
             for final_hidden, _, banks in prepared_rows:
                 example_logits, example_banks, example_hidden = [], [], []
                 final_hidden = final_hidden.to(self.grammar_head.weight.dtype)
-                for position, pointer_type, bank in banks:
+                for position, pointer_type, bank, valid in banks:
                     h_j = final_hidden[:, position, :].squeeze(0)
                     example_hidden.append(h_j)
-                    example_logits.append(self.query_heads.score(h_j, bank, pointer_type))
+                    scores = self.query_heads.score(h_j, bank, pointer_type)
+                    example_logits.append(scores.masked_fill(~valid.to(scores.device), -torch.inf))
                     example_banks.append(bank)
                 hidden_rows.append(final_hidden.squeeze(0))
                 grammar_rows.append(self.grammar_head(final_hidden.squeeze(0)))
@@ -663,12 +715,14 @@ class CRSExpandedPointerCAD(nn.Module):
                 candidate_banks_by_example=tuple(bank_rows), scalar_predictions=torch.stack(scalar_rows),
                 record_predictions={name: torch.stack([row[name] for row in record_rows]) for name in record_rows[0]},
                 pointer_hidden_by_example=tuple(pointer_hidden_rows),
+                pointer_specs_by_example=tuple(effective_specs),
             )
 
     def feedback_for(self, pointer_type: PointerType, bank: CandidateBank, selected_index: int) -> torch.Tensor:
         original = (bank.entries[selected_index].legal_metadata.get("edge_owner_base_embedding")
                     if pointer_type is PointerType.EDGE else None)
-        embedding = original if original is not None else bank.embeddings()[selected_index]
+        original = bank.entries[selected_index].legal_metadata.get("selection_base_feedback", original)
+        embedding = original if original is not None else bank.entries[selected_index].embedding
         return embedding.new_zeros(self.hidden_dim) if self.feedback is None else self.feedback(pointer_type, embedding)
 
     def teacher_forced_decode(self, input_ids, attention_mask, state: ExecutionState, pointer_positions: Sequence[int], pointer_types: Sequence[PointerType], recorded_indices: Sequence[int], feedback_positions: Sequence[int], decoder_substates=(), breps=None):
@@ -697,7 +751,7 @@ class CRSExpandedPointerCAD(nn.Module):
         return {"hidden_before": before, "hidden_after": after, "feedback": tuple(selected)}
 
     @torch.no_grad()
-    def inference_pointer_decode(self, input_ids, attention_mask, state: ExecutionState, pointer_positions: Sequence[int], pointer_types: Sequence[PointerType], decoder_substates=(), breps=None, *, feedback_positions: Sequence[int], use_cache: bool | None = None, return_logits: bool = False, pixel_values=None, image_grid_thw=None, context_position: int = 0, visual_token_positions: Sequence[int] = (), visual_features=None):
+    def inference_pointer_decode(self, input_ids, attention_mask, state: ExecutionState, pointer_positions: Sequence[int], pointer_types: Sequence[PointerType], decoder_substates=(), breps=None, *, feedback_positions: Sequence[int], use_cache: bool | None = None, return_logits: bool = False, pixel_values=None, image_grid_thw=None, context_position: int = 0, visual_token_positions: Sequence[int] = (), visual_features=None, selection_roles=()):
         """Incremental inference using ``past_key_values`` when available."""
         native_maps = self._native_maps((state,), breps)[0]
         owner_body_cache = {}
@@ -709,6 +763,9 @@ class CRSExpandedPointerCAD(nn.Module):
         position_ids = self._vlm_position_ids(input_ids, attention_mask, image_grid_thw)
         selections = []
         logit_rows = []
+        selection_state = SelectionState()
+        if self.pointer_no_repeat and len(selection_roles) != len(pointer_positions):
+            raise ValueError("A decoding requires a semantic role for every logical pointer slot")
         if len(pointer_positions) != len(pointer_types) or len(set(pointer_positions)) != len(pointer_positions):
             raise ValueError("pointer positions/types must be unique and aligned")
         if tuple(pointer_positions) != tuple(sorted(pointer_positions)):
@@ -722,69 +779,53 @@ class CRSExpandedPointerCAD(nn.Module):
             raise ValueError("predicted feedback must follow its complete pointer span")
         if any(boundary > next_position for boundary, next_position in zip(feedback_positions, pointer_positions[1:])):
             raise ValueError("pointer spans overlap or are out of causal order")
-        pointer_by_position = {int(position): (index, pointer_type) for index, (position, pointer_type) in enumerate(zip(pointer_positions, pointer_types))}
-        past = None
-        running_feedback = None
-        scheduled_feedback = {}
+        past, start = None, 0
         cached = bool(getattr(self.base_model.config, "use_cache", True)) and not isinstance(self.base_model, _TinyBackbone) if use_cache is None else use_cache
         if cached and isinstance(self.base_model, _TinyBackbone):
             raise ValueError("tiny smoke backbone does not support KV cache")
-        uncached_embeddings = embeddings.clone() if not cached else None
-        for position in range(input_ids.shape[1]):
-            if position in scheduled_feedback:
-                feedback = scheduled_feedback[position]
-                running_feedback = feedback if running_feedback is None else running_feedback + feedback
-            current = embeddings[:, position:position + 1, :]
-            if running_feedback is not None:
-                current = current + running_feedback.to(current.dtype)
+        embeddings = embeddings.clone()
+        # Prefill up to each actual pointer decision in one call. Feedback is
+        # added only beyond its span, so previously cached tokens never change.
+        for slot_index, (position, pointer_type) in enumerate(zip(pointer_positions, pointer_types)):
+            end = int(position) + 1
+            chunk_start = start if cached else 0
+            kwargs = {"past_key_values": past, "use_cache": True} if cached else {}
             if cached:
-                kwargs = {"inputs_embeds": current, "past_key_values": past, "use_cache": True}
-                try:
-                    kwargs["cache_position"] = torch.tensor([position], device=current.device)
-                    outputs = self._backbone_forward(current, None,
-                        position_ids[..., position:position + 1] if position_ids is not None else None,
-                        past_key_values=past, use_cache=True, cache_position=kwargs["cache_position"])
-                except TypeError:
-                    outputs = self._backbone_forward(current, None,
-                        position_ids[..., position:position + 1] if position_ids is not None else None,
-                        past_key_values=past, use_cache=True)
-                hidden = outputs.last_hidden_state[:, -1, :]
+                kwargs["cache_position"] = torch.arange(chunk_start, end, device=embeddings.device)
+            outputs = self._backbone_forward(
+                embeddings[:, chunk_start:end], attention_mask[:, :end] if attention_mask is not None else None,
+                position_ids[..., chunk_start:end] if position_ids is not None else None, **kwargs)
+            if cached:
                 past = getattr(outputs, "past_key_values", None)
-            else:
-                uncached_embeddings[:, position:position + 1, :] = current
-                if position not in pointer_by_position:
-                    continue
-                prefix_mask = attention_mask[:, :position + 1] if attention_mask is not None else None
-                reference = self._backbone_forward(
-                    uncached_embeddings[:, :position + 1, :], prefix_mask,
-                    position_ids[..., :position + 1] if position_ids is not None else None).last_hidden_state
-                hidden = reference[:, -1, :]
-            if position not in pointer_by_position:
-                continue
-            slot_index, pointer_type = pointer_by_position[position]
+                if past is None:
+                    raise ValueError("backbone did not return requested KV cache")
+            hidden = outputs.last_hidden_state[:, -1]
+            start = end
             substate = decoder_substates[slot_index] if slot_index < len(decoder_substates) else None
             bank = self.candidate_view(state, pointer_type, substate, native_maps=native_maps,
                                        owner_body_cache=owner_body_cache)
             logits = self.query_heads.score(hidden.squeeze(0), bank, pointer_type)
+            role = selection_roles[slot_index] if selection_roles else role_from_spec({})
+            logits, _ = selection_state.mask_scores(logits, bank, role, enabled=self.pointer_no_repeat)
             logit_rows.append(logits)
             selected_index = int(logits.argmax())
+            selection_state.observe(bank, role, selected_index, enforce=self.pointer_no_repeat)
             selections.append((pointer_type, selected_index, bank.index_to_external(selected_index)))
             if self.feedback is not None:
                 feedback = self.feedback_for(pointer_type, bank, selected_index)
-                boundary = feedback_positions[slot_index]
-                scheduled_feedback[boundary] = scheduled_feedback.get(boundary, 0) + feedback
+                embeddings[:, feedback_positions[slot_index]:] += feedback.to(embeddings.dtype)
         return (selections, tuple(logit_rows)) if return_logits else selections
 
     @torch.no_grad()
     def bounded_decode_and_execute(self, input_ids, attention_mask, state: ExecutionState,
                                    pointer_positions: Sequence[int], pointer_types: Sequence[PointerType],
                                    operation: str, fields_builder, executor, decoder_substates=(), breps=None,
-                                   *, feedback_positions: Sequence[int]):
+                                   *, feedback_positions: Sequence[int], selection_roles=()):
         """Inference smoke boundary: predicted pointers -> AST -> causal executor."""
         selections = self.inference_pointer_decode(
             input_ids, attention_mask, state, pointer_positions, pointer_types,
             decoder_substates=decoder_substates, breps=breps,
-            feedback_positions=feedback_positions,
+            feedback_positions=feedback_positions, selection_roles=selection_roles,
         )
         action = self.decode_action(operation, fields_builder(selections))
         execution = self.execute_decoded(executor, state, action)
@@ -810,16 +851,31 @@ class CRSExpandedPointerCAD(nn.Module):
                       scalar_targets=None, record_targets=None):
         """Canonical loss entry point for a model forward result."""
         logits = output.pointer_logits_by_example or (output.pointer_logits,)
-        return self.loss(
+        selection_objective = self.pointer_no_repeat or self.pointer_remaining_set or self.pointer_random_order
+        if selection_objective:
+            if not output.pointer_specs_by_example:
+                raise ValueError("A/A+ training_loss requires forward_ragged logical pointer specs")
+            valid, positives, multi = [], [], []
+            for specs, banks in zip(output.pointer_specs_by_example, output.candidate_banks_by_example):
+                row_valid, row_positive, row_multi = teacher_masks(specs, banks,
+                    no_repeat=self.pointer_no_repeat, remaining_set=self.pointer_remaining_set)
+                valid.extend(row_valid); positives.extend(row_positive); multi.extend(row_multi)
+            pointer, slots = remaining_set_loss(output.pointer_logits, positives, valid, multi)
+        loss, metrics = self.loss(
             grammar_logits=output.grammar_logits,
             grammar_targets=grammar_targets,
-            pointer_logits=logits,
-            pointer_positive=pointer_positive,
+            pointer_logits=() if selection_objective else logits,
+            pointer_positive=() if selection_objective else pointer_positive,
             scalar_predictions=output.scalar_predictions,
             scalar_targets=scalar_targets,
             record_predictions=output.record_predictions,
             record_targets=record_targets,
         )
+        if selection_objective:
+            pointer = pointer.to(loss.device)
+            loss = loss + self.loss_fn.weights[1] * pointer
+            metrics["pointer"], metrics["valid_pointer_slots"] = pointer, slots
+        return loss, metrics
 
 
 def build_pointercad(mode: str = ModelMode.LEGACY_POINTERCAD, **kwargs):

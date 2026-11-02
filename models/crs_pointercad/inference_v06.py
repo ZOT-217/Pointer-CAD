@@ -322,6 +322,9 @@ def _project_frame3(values: Sequence[float]) -> list[float]:
     return [*values[:3], *x.tolist(), *y.tolist(), *z.tolist()]
 
 
+from .selection import SelectionState, selection_role
+
+
 class ModelPredictorV06:
     """Qwen decoding with request-local vision and optional action-local KV state."""
 
@@ -331,6 +334,7 @@ class ModelPredictorV06:
                  diagnose_sketch: bool = False, numeric_feedback_format: str = "raw",
                  sketch_version: str | None = None):
         self.model = model.eval()
+        self.selection_state = SelectionState()
         self.grammar = {atom: index for index, atom in enumerate(grammar_labels)}
         if len(self.grammar) != 121 or canonical_digest(list(grammar_labels)) != V06_GRAMMAR_SHA256:
             raise GenerationFailure("model", "grammar_vocabulary", "model needs the ordered 121-label v0.6 grammar")
@@ -432,6 +436,7 @@ class ModelPredictorV06:
         self.last_numeric_intervention = None
         self.decisions = []
         self.banks: dict[str, Any] = {}
+        self.selection_state = SelectionState()
 
     def _reset_cache(self) -> None:
         # Native conditioning changes at each commit. Never reuse KV across actions.
@@ -642,10 +647,20 @@ class ModelPredictorV06:
         scores = self.model.query_heads.score(hidden, bank, pointer_type).float()
         if len(scores) != len(bank) or not bool(torch.isfinite(scores).all()):
             raise GenerationFailure("model", "nonfinite_pointer", kind)
+        semantic_role = selection_role(self.action_atoms[0], role, kind, getattr(self.state, "action_index", 0))
+        valid = torch.ones_like(scores, dtype=torch.bool)
+        if getattr(self.model, "pointer_no_repeat", False):
+            try:
+                scores, valid = self.selection_state.mask_scores(scores, bank, semantic_role)
+            except ValueError as exc:
+                raise GenerationFailure("pointer", "selection_exhausted", str(exc)) from exc
         index = int(scores.argmax().item())
+        if getattr(self.model, "pointer_no_repeat", False):
+            self.selection_state.observe(bank, semantic_role, index, enforce=True)
         key = _external_key_dict(bank.index_to_external(index), kind)
         self.decisions.append({"category": "typed_pointer", "kind": kind, "role": role,
-                               "candidate_index": index, "candidate_count": len(bank), "key": key})
+                               "candidate_index": index, "candidate_count": len(bank), "key": key,
+                               "selection_scope": semantic_role.scope, "legal_count": int(valid.sum())})
         if self.model.feedback is not None:
             boundary = len(self._all_ids())  # after the marker's final Qwen subtoken
             if self.use_cache and boundary < self._cache_length:

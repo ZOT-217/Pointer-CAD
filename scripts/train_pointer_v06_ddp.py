@@ -231,6 +231,10 @@ def run(args, rank, invocation_started):
             if missing_trainable:
                 raise ValueError("initialization lacks trainable B+ weights")
             del initial
+        from models.crs_pointercad.selection import configure_pointer
+        configure_pointer(model, getattr(args, "pointer_mode", "P0"),
+                          random_order=getattr(args, "pointer_random_order", False))
+        model.gnn_candidate_context = getattr(args, "gnn_candidate_context", False)
         optimizer = torch.optim.AdamW((p for p in model.parameters() if p.requires_grad), lr=args.lr)
         scheduler = torch.optim.lr_scheduler.CosineAnnealingLR(optimizer, T_max=max_steps)
         wrapper = ActionLossModule(model, loss_fn=partial(
@@ -285,6 +289,11 @@ def run(args, rank, invocation_started):
             metadata["initialization_checkpoint"] = str(args.initialize_from) if args.initialize_from else None
             metadata["initialization"] = ("B+ SI heads/LoRA retained; fresh NumericEncoder" if args.initialize_from
                                           else "fresh v2 model or strict v2 resume")
+        if getattr(args, "pointer_mode", "P0") != "P0" or getattr(args, "pointer_random_order", False) or model.gnn_candidate_context:
+            metadata["pointer_selection"] = {"mode": args.pointer_mode, "random_order": args.pointer_random_order,
+                                             "gnn_candidate_context": model.gnn_candidate_context}
+            if model.pointer_remaining_set:
+                metadata["pointer_objective"] = "remaining_set_balanced_bce_with_single_ce"
         if metadata["owner_state_context"]["added_parameters"] != 16384:
             raise ValueError("Owner projection parameter count differs")
         if args.singleton_max_input_tokens is not None and args.singleton_max_input_tokens < 1:
@@ -591,6 +600,9 @@ def main():
     parser.add_argument("--numeric-feedback-length-scale", type=float, default=0.1)
     parser.add_argument("--initialize-from", type=Path, help="v2 weight-only initialization; fresh optimizer/schedule")
     parser.add_argument("--require-full-selection", action="store_true")
+    parser.add_argument("--pointer-mode", choices=("P0", "P1", "P2", "P3"), default="P0")
+    parser.add_argument("--pointer-random-order", action="store_true")
+    parser.add_argument("--gnn-candidate-context", action="store_true")
     parser.add_argument("--epochs", type=int, default=2)
     parser.add_argument("--max-steps", type=int)
     parser.add_argument("--global-actions-per-update", type=int, required=True)
