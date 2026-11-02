@@ -29,12 +29,14 @@ VARIANTS={
  'P3-BCE':dict(mode='P3',random_order=False,objective='bce',gnn=False,scale=.1),
  'P3-BCE-R':dict(mode='P3',random_order=True,objective='bce',gnn=False,scale=.1),
  'P3-Softmax-R':dict(mode='P3',random_order=True,objective='softmax',gnn=False,scale=.1),
- 'G1':dict(mode='P1',random_order=False,objective='bce',gnn=True,scale=.1),
- 'G2':dict(mode='P1',random_order=False,objective='bce',gnn=True,scale=.01),
+ 'P1-GNN-0.1':dict(mode='P1',random_order=False,objective='bce',gnn=True,scale=.1),
+ 'P1-GNN-0.01':dict(mode='P1',random_order=False,objective='bce',gnn=True,scale=.01),
 }
 
+VARIANTS['P1-GNN-feedback'] = dict(mode='P1',random_order=False,objective='bce',gnn=True,scale=.1,feedback='raw')
+
 def setup(model,c):
-    configure_pointer(model,c['mode'],random_order=c['random_order'],objective=c['objective']);model.gnn_candidate_context=c['gnn'];model.gnn_context_scale=c['scale']
+    configure_pointer(model,c['mode'],random_order=c['random_order'],objective=c['objective']);model.gnn_candidate_context=c['gnn'];model.gnn_context_scale=c['scale'];model.gnn_feedback_mode=c.get('feedback','graph_enriched' if c['gnn'] else 'raw')
 
 def ranking(scores,positive,valid):
     pos=positive.to(scores.device)&valid.to(scores.device);n=int(pos.sum());legal=int(valid.sum())
@@ -45,7 +47,7 @@ def ranking(scores,positive,valid):
 class Study:
     def __init__(self,args,model,processor,grammar):
         self.args=args;self.model=model;self.log=args.output/'metrics.jsonl';self.grammar=grammar
-        self.collator=Stage2QwenCollator(processor,grammar_vocabulary=grammar,stage2_conditioning='multiview_vlm')
+        self.collator=Stage2QwenCollator(processor,grammar_vocabulary=grammar,stage2_conditioning='multiview_vlm',sketch_version=getattr(model,'sketch_version',None))
         self.selection=json.loads((args.cohort/'selection.json').read_text());self.manifest=json.loads((args.cohort/'manifest.json').read_text());self.cache=OrderedDict()
         self.rows={tuple(r['identity']):r for f in ['records','development_records'] for r in self.selection[f]}
     def emit(self,value):
@@ -55,7 +57,12 @@ class Study:
         key=tuple(row['identity'])
         if key not in self.cache:
             selection=dict(self.selection,records=[self.rows[key]])
-            corpus=CertifiedPointerV06Corpus(selection,split='train');seq=corpus.collate_record(key,self.collator)
+            corpus=CertifiedPointerV06Corpus(selection,split='train')
+            if getattr(self.model,'sketch_version',None):
+                from models.crs_pointercad.sketch_v2 import compile_sketch_v2
+                from dataclasses import replace
+                corpus.records[key]=replace(corpus.records[key],supervision=compile_sketch_v2(corpus.records[key].supervision))
+            seq=corpus.collate_record(key,self.collator)
             with torch.no_grad():visual=self.model.encode_visual(seq.pixel_values,seq.image_grid_thw).detach()
             self.cache[key]=(corpus,seq,visual)
             if len(self.cache)>3:
@@ -97,7 +104,7 @@ class Study:
                                 prefixstate.observe(bank,role,spec['target_index'],enforce=True)
                         else:
                             with torch.no_grad(),uvnet_bn_batch_stats(self.model,True):
-                                choices,logits=self.model.inference_pointer_decode(kw['input_ids'],kw['attention_mask'],it[3],[s['position'] for s in ss],[s['pointer_type'] for s in ss],breps=[it[4]],feedback_positions=[s['feedback_position'] for s in ss],selection_roles=[s['selection_role'] for s in ss],use_cache=True,return_logits=True,image_grid_thw=kw['image_grid_thw'],visual_token_positions=kw['visual_token_positions'][0],context_position=kw['context_positions'][0],visual_features=it[5],eligibility_mode=mode)
+                                choices,logits=self.model.inference_pointer_decode(kw['input_ids'],kw['attention_mask'],it[3],[s['position'] for s in ss],[s['pointer_type'] for s in ss],breps=[it[4]],feedback_positions=[s['feedback_position'] for s in ss],selection_roles=[s['selection_role'] for s in ss],use_cache=True,return_logits=True,image_grid_thw=kw['image_grid_thw'],visual_token_positions=kw['visual_token_positions'][0],context_position=kw['context_positions'][0],visual_features=it[5],eligibility_mode=mode,numeric_feedback=kw.get('numeric_feedback',[()])[0])
                             masks=[torch.isfinite(x).cpu() for x in logits]
                             initial_valid=masks[0].to(logits[0].device)
                             self.emit(dict(phase='prefix_parity',identity=row['identity'],action=row['action'],filter=mode,first_argmax_equal=int(logits[0].argmax())==int(out.pointer_logits[0].masked_fill(~initial_valid,-torch.inf).argmax()),first_logit_max_delta=float((logits[0][initial_valid]-out.pointer_logits[0][initial_valid]).abs().max())))
@@ -122,8 +129,12 @@ class Study:
 def main():
     p=argparse.ArgumentParser();p.add_argument('--cohort',type=Path,required=True);p.add_argument('--output',type=Path,required=True)
     p.add_argument('--factory',help='Session 1 integration module:function');p.add_argument('--initialization',type=Path)
-    p.add_argument('--legacy-checkpoint',type=Path);p.add_argument('--variants',nargs='+',choices=list(VARIANTS),default=list(VARIANTS));p.add_argument('--updates',type=int,default=50);p.add_argument('--actions-per-update',type=int,default=4);p.add_argument('--lr',type=float,default=1e-4);p.add_argument('--seed',type=int,default=173);p.add_argument('--device',default='cuda:0');p.add_argument('--stress-only',action='store_true');p.add_argument('--stress-samples',nargs='*');p.add_argument('--filters',nargs='+',choices=['off','owner','active_counterfactual'],default=['off','owner','active_counterfactual'])
-    a=p.parse_args();a.output.mkdir(parents=True,exist_ok=True)
+    p.add_argument('--legacy-checkpoint',type=Path);p.add_argument('--variants',nargs='+',choices=list(VARIANTS),default=['P1-GNN-0.1','P1-GNN-0.01','P1-GNN-feedback','P1']);p.add_argument('--updates',type=int,default=50);p.add_argument('--actions-per-update',type=int,default=4);p.add_argument('--lr',type=float,default=1e-4);p.add_argument('--seed',type=int,default=173);p.add_argument('--device',default='cuda:0');p.add_argument('--stress-only',action='store_true');p.add_argument('--stress-samples',nargs='*');p.add_argument('--filters',nargs='+',choices=['off','owner','active_counterfactual'],default=['off','owner','active_counterfactual'])
+    p.add_argument('--shared-budget',type=int,default=350)
+    p.add_argument('--role-overrides',type=Path)
+    a=p.parse_args();
+    if a.updates*len(a.variants)>a.shared_budget:raise ValueError('requested arms exceed shared update budget')
+    a.output.mkdir(parents=True,exist_ok=True)
     if (a.output/'metrics.jsonl').exists():raise ValueError('use a fresh invocation directory; preserve prior evidence')
     torch.set_num_threads(1);torch.manual_seed(a.seed);random.seed(a.seed);np.random.seed(a.seed);device=torch.device(a.device)
     if device.type=='cuda':
@@ -143,6 +154,9 @@ def main():
         module,function=a.factory.split(':');bundle=getattr(importlib.import_module(module),function)(a,device)
         model,processor,grammar,metadata=(bundle[k] for k in ['model','processor','grammar','metadata'])
         if metadata.get('model_family')!='Qwen3.5-2B' or not all(metadata.get(k) for k in ['initialization_id','code_commit']):raise ValueError('factory lacks verified unified initialization provenance')
+    if a.role_overrides:
+        from scripts.validate_unified import apply_role_overrides
+        apply_role_overrides(model,json.loads(a.role_overrides.read_text()))
     study=Study(a,model,processor,grammar);study.emit(dict(phase='startup',metadata=metadata,args={k:str(v) if isinstance(v,Path) else v for k,v in vars(a).items()}))
     try:
         stress=study.manifest['stress']

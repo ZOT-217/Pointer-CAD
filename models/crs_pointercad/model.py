@@ -99,10 +99,13 @@ class CRSExpandedPointerCAD(nn.Module):
                  pointer_no_repeat: bool = False, pointer_remaining_set: bool = False,
                  pointer_random_order: bool = False, pointer_set_objective: str = "bce",
                  gnn_candidate_context: bool = False,
-                 gnn_context_scale: float = 0.1):
+                 gnn_context_scale: float = 0.1, gnn_feedback_mode: str = "raw"):
         super().__init__()
         self.gnn_candidate_context = gnn_candidate_context
         self.gnn_context_scale = gnn_context_scale
+        if gnn_feedback_mode not in ("raw", "graph_enriched"):
+            raise ValueError("invalid graph feedback mode")
+        self.gnn_feedback_mode = gnn_feedback_mode
         self.pointer_no_repeat = pointer_no_repeat
         self.pointer_remaining_set = pointer_remaining_set
         self.pointer_random_order = pointer_random_order
@@ -222,6 +225,7 @@ class CRSExpandedPointerCAD(nn.Module):
         config = {
             "gnn_candidate_context": self.gnn_candidate_context,
             "gnn_context_scale": self.gnn_context_scale,
+            "gnn_feedback_mode": self.gnn_feedback_mode,
             "pointer_no_repeat": self.pointer_no_repeat,
             "pointer_remaining_set": self.pointer_remaining_set,
             "pointer_random_order": self.pointer_random_order,
@@ -415,7 +419,8 @@ class CRSExpandedPointerCAD(nn.Module):
                     continue
                 base_feedback = entry.legal_metadata.get("edge_owner_base_embedding", entry.embedding)
                 entries.append(replace(entry, embedding=entry.embedding + self.gnn_context_scale * context,
-                    legal_metadata={**entry.legal_metadata, "selection_base_feedback": base_feedback}))
+                    legal_metadata={**entry.legal_metadata, "selection_base_feedback": base_feedback,
+                        "selection_graph_feedback": base_feedback + self.gnn_context_scale * context}))
             bank = CandidateBank.build(pointer_type, entries)
         return bank
 
@@ -726,6 +731,8 @@ class CRSExpandedPointerCAD(nn.Module):
         original = (bank.entries[selected_index].legal_metadata.get("edge_owner_base_embedding")
                     if pointer_type is PointerType.EDGE else None)
         original = bank.entries[selected_index].legal_metadata.get("selection_base_feedback", original)
+        if self.gnn_feedback_mode == "graph_enriched":
+            original = bank.entries[selected_index].legal_metadata.get("selection_graph_feedback", original)
         embedding = original if original is not None else bank.entries[selected_index].embedding
         return embedding.new_zeros(self.hidden_dim) if self.feedback is None else self.feedback(pointer_type, embedding)
 
@@ -755,7 +762,7 @@ class CRSExpandedPointerCAD(nn.Module):
         return {"hidden_before": before, "hidden_after": after, "feedback": tuple(selected)}
 
     @torch.no_grad()
-    def inference_pointer_decode(self, input_ids, attention_mask, state: ExecutionState, pointer_positions: Sequence[int], pointer_types: Sequence[PointerType], decoder_substates=(), breps=None, *, feedback_positions: Sequence[int], use_cache: bool | None = None, return_logits: bool = False, pixel_values=None, image_grid_thw=None, context_position: int = 0, visual_token_positions: Sequence[int] = (), visual_features=None, selection_roles=(), eligibility_mode="off"):
+    def inference_pointer_decode(self, input_ids, attention_mask, state: ExecutionState, pointer_positions: Sequence[int], pointer_types: Sequence[PointerType], decoder_substates=(), breps=None, *, feedback_positions: Sequence[int], use_cache: bool | None = None, return_logits: bool = False, pixel_values=None, image_grid_thw=None, context_position: int = 0, visual_token_positions: Sequence[int] = (), visual_features=None, selection_roles=(), eligibility_mode="off", numeric_feedback=()):
         """Incremental inference using ``past_key_values`` when available."""
         # Match forward_ragged and the live decoder Native precision so prefix
         # comparisons do not confound feedback with a different candidate bank.
@@ -769,6 +776,9 @@ class CRSExpandedPointerCAD(nn.Module):
             context_position=context_position, visual_token_positions=visual_token_positions,
             visual_features=visual_features)
         position_ids = self._vlm_position_ids(input_ids, attention_mask, image_grid_thw)
+        if numeric_feedback:
+            from .numeric_v2 import inject_numeric_feedback
+            embeddings = inject_numeric_feedback(self, embeddings, numeric_feedback)
         selections = []
         logit_rows = []
         selection_state = SelectionState()

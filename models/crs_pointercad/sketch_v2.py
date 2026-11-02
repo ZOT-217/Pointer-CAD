@@ -7,8 +7,22 @@ Raw SI values remain in atoms/sidecars; the collator owns numeric slots.
 """
 from copy import deepcopy
 import re
+import math
 
 VERSION = "sketch-v2.1"
+
+
+def same_loop_endpoint(a, b):
+    """Only adjacent/closure references, never global coordinate deduplication.
+
+    8 double-precision ULPs at the local point magnitude cover independently
+    evaluated coordinates. Floor 1e-18 m handles arithmetic near zero; unlike
+    executor 1e-6 m this does not join geometrically distinct small features.
+    Original coordinates remain verbatim in vertex_topology.value_si.
+    """
+    magnitude = max(*(abs(v) for v in a), *(abs(v) for v in b))
+    tolerance = max(1e-18, 8 * math.ulp(magnitude))
+    return max(abs(x-y) for x,y in zip(a,b)) <= tolerance
 
 
 class PositionMap:
@@ -105,7 +119,7 @@ def compile_sketch_v2(record):
                 raise ValueError("local point does not have the retained <lv>x<lv>y layout")
             value = (float(tokens[p + 1]), float(tokens[p + 3]))
             reference = registry["previous"] if endpoint_index == 0 else (0 if registry["vertices"] else None)
-            new = reference is None or registry["vertices"][reference] != value
+            new = reference is None or not same_loop_endpoint(registry["vertices"][reference], value)
             if new:
                 index = len(registry["vertices"])
                 registry["vertices"].append(value)

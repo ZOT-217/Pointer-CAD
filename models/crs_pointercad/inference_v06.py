@@ -603,6 +603,9 @@ class ModelPredictorV06:
             values = self.model.numeric_heads.records[record_type](hidden).float().tolist()
             if not all(math.isfinite(value) for value in values):
                 raise GenerationFailure("model", "nonfinite_record", record_type)
+            if getattr(self.model, "numeric_target_config", None):
+                from .numeric_v2 import record_roles
+                values = self.model.numeric_target_config.decode(torch.tensor(values), record_roles(record_type)).tolist()
             if record_type == "FRAME3":
                 values = _project_frame3(values)
             self.record_values = values
@@ -679,12 +682,16 @@ class ModelPredictorV06:
                 self.record_type = None
         else:
             hidden = self._hidden().to(self.model.numeric_heads.scalar.weight.dtype)
-            value = float(self.model.numeric_heads.scalar(hidden).float().item())
+            prediction = self.model.numeric_heads.scalar(hidden).float().reshape(1)
+            if getattr(self.model, "numeric_target_config", None):
+                from .numeric_v2 import numeric_role as role_for
+                prediction = self.model.numeric_target_config.decode(prediction, [numeric_role or role_for(kind)])
+            value = float(prediction.item())
         if not math.isfinite(value):
             raise GenerationFailure("model", "nonfinite_scalar", kind)
         if kind == "INTEGER":
             minimum = 1 if "<result_bodies>" in self.action_atoms else 0
-            predicted_atom = str(max(minimum, round(value)))
+            predicted_atom = str(round(value)) if getattr(self.model, "numeric_target_config", None) else str(max(minimum, round(value)))
         else:
             predicted_atom = repr(float(value))
         atom_position = len(self.action_atoms)

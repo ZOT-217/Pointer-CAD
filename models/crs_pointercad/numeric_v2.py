@@ -1,5 +1,5 @@
 """Fixed causal numeric slots. Outputs/sidecars remain in physical SI units."""
-from dataclasses import dataclass, asdict
+from dataclasses import dataclass, asdict, field
 import math
 import torch
 from torch import nn
@@ -30,6 +30,7 @@ class NumericFeedbackConfig:
     version: str = "sketch-v2-numeric-v1"
     length_scale: float = 0.1
     angle_scale: float = math.pi
+    role_scales: dict = field(default_factory=dict)
 
     def __post_init__(self):
         if self.version != "sketch-v2-numeric-v1":
@@ -40,7 +41,10 @@ class NumericFeedbackConfig:
     def scale(self, role):
         if role not in ROLES:
             raise ValueError(f"unknown numeric role {role}")
-        return {"length": self.length_scale, "angle": self.angle_scale}.get(role, 1.0)
+        value = self.role_scales.get(role, {"length": self.length_scale, "angle": self.angle_scale}.get(role, 1.0))
+        if value is None or not math.isfinite(value) or value <= 0:
+            raise ValueError(f"uncalibrated numeric feedback role: {role}")
+        return value
 
     def normalize(self, value, role):
         return value / self.scale(role)
@@ -67,6 +71,8 @@ class NumericEncoder(nn.Module):
         values = torch.as_tensor(values, device=device, dtype=torch.float32)
         ids = torch.tensor([ROLES.index(r) for r in roles], device=device)
         scales = self.feedback_scales[ids].to(values.dtype)
+        if not torch.isfinite(scales).all() or (scales <= 0).any():
+            raise ValueError("uncalibrated required numeric feedback role; explicit override required")
         if values.ndim != 1 or len(roles) != len(values) or not torch.isfinite(values).all():
             raise ValueError("numeric feedback must be aligned finite scalars")
         features = torch.cat((torch.asinh(values / scales).unsqueeze(-1),
@@ -85,7 +91,9 @@ class NumericEncoder(nn.Module):
     def _load_from_state_dict(self, state_dict, prefix, *args, **kwargs):
         super()._load_from_state_dict(state_dict, prefix, *args, **kwargs)
         self._config = NumericFeedbackConfig(length_scale=float(self.feedback_scales[0]),
-                                             angle_scale=float(self.feedback_scales[1]))
+                                             angle_scale=float(self.feedback_scales[1]),
+                                             role_scales={r: float(self.feedback_scales[i]) for i,r in enumerate(ROLES)
+                                                          if i > 1 and float(self.feedback_scales[i]) != 1.})
 
 
 def enable_numeric_v2(model, config=None):
@@ -115,3 +123,67 @@ def calibrated_mse(prediction, target, *, residual_scale=1.0, coefficient=1.0):
     if residual_scale <= 0 or coefficient < 0:
         raise ValueError("invalid regression calibration")
     return coefficient * ((prediction.float() - target.float()) / residual_scale).square().mean()
+
+
+class ResidualNumericEncoder(NumericEncoder):
+    """N1: frozen actual Qwen space embedding + gated, training-calibrated N0."""
+    def __init__(self, anchor, config=None, gate=.05):
+        super().__init__(anchor.numel(), config)
+        self.register_buffer("anchor", anchor.detach().float().clone())
+        self.register_buffer("residual_gain", torch.ones(()))
+        self.gate = nn.Parameter(torch.tensor(float(gate)))
+
+    @torch.no_grad()
+    def calibrate(self, values, roles):
+        if not values:
+            raise ValueError("N1 gain requires nonempty training values")
+        raw = super().forward(values, roles).float().norm(dim=-1).median()
+        if not torch.isfinite(raw) or raw <= 0 or self.anchor.norm() <= 0:
+            raise ValueError("invalid N1 calibration norms")
+        self.residual_gain.copy_(self.anchor.norm() / raw)
+
+    def forward(self, values, roles):
+        return self.anchor + self.gate * self.residual_gain * super().forward(values, roles)
+
+
+@dataclass(frozen=True)
+class NumericTargetConfig:
+    mode: str = "T1"
+    role_scales: dict = field(default_factory=lambda: dict(length=.1, angle=math.pi,
+        direction=1., scalar=1., knot=None, weight=None, integer=None))
+
+    def __post_init__(self):
+        if self.mode not in ("T0", "T1") or set(self.role_scales) != set(ROLES):
+            raise ValueError("target mode/role registry mismatch")
+        for role, value in self.role_scales.items():
+            if value is not None and (not math.isfinite(value) or value <= 0):
+                raise ValueError(f"invalid target scale for {role}")
+
+    def scales(self, roles, device=None):
+        values = []
+        for role in roles:
+            if role not in ROLES:
+                raise ValueError(f"unknown numeric role {role}")
+            value = 1. if self.mode == "T0" else self.role_scales[role]
+            if value is None:
+                raise ValueError(f"uncalibrated required numeric target role: {role}; explicit role override required")
+            values.append(value)
+        return torch.tensor(values, device=device, dtype=torch.float32)
+
+    def encode(self, values, roles):
+        return values.float() / self.scales(roles, values.device).reshape(values.shape)
+
+    def decode(self, values, roles):
+        return values.float() * self.scales(roles, values.device).reshape(values.shape)
+
+
+def source_role(source):
+    return numeric_role(source.get("numeric_kind", source.get("kind", "SCALAR")),
+                        source.get("json_path", source.get("field", "")), source.get("component", ""))
+
+
+def record_roles(kind):
+    if kind == "FRAME3": return ["length"] * 3 + ["direction"] * 9
+    if kind == "VECTOR3": return ["length"] * 3
+    if kind == "ROTATION3": return ["angle"] * 3
+    raise ValueError(f"unconfigured structured numeric target: {kind}")

@@ -211,13 +211,19 @@ def checkpoint_payload(model, grammar_labels, *, global_step):
     trainable = {n for n,p in model.named_parameters() if p.requires_grad}
     state = {n:t.detach().cpu() for n,t in model.state_dict().items()
              if n in trainable or not n.startswith('base_model.')}
-    return {'format': CHECKPOINT_FORMAT, 'global_step': int(global_step), 'model': state,
+    payload = {'format': CHECKPOINT_FORMAT, 'global_step': int(global_step), 'model': state,
             'metadata': {'backbone_model_type': 'qwen3_5', 'model_path': model.configured_base_model,
                          'hidden_size': model.hidden_dim, 'grammar_classes': list(grammar_labels),
                          'grammar_vocabulary_sha256': V06_GRAMMAR_SHA256,
                          'vision_lora': model.vision_lora, 'numeric_profile': model.numeric_profile,
                          'lora_rank': 8, 'lora_alpha': 32,
                          'trainable_shapes': {n:list(t.shape) for n,t in state.items()}}}
+    if hasattr(model, 'unified_config'):
+        payload['metadata'].update(unified_config=model.unified_config,
+            sketch_version=model.sketch_version, numeric_role_registry=list(__import__(
+                'models.crs_pointercad.numeric_v2', fromlist=['ROLES']).ROLES), numeric_output_units='SI')
+        payload['metadata'].update(getattr(model, 'initialization_metadata', {}))
+    return payload
 
 
 def load_checkpoint(saved, device, *, model_path=None):
@@ -233,6 +239,11 @@ def load_checkpoint(saved, device, *, model_path=None):
         raise ValueError('checkpoint is not the explicit Qwen3.5 B+ schema')
     model = build_model({v:i for i,v in enumerate(labels)}, device,
                         model_path=model_path or meta['model_path'], vision_lora=meta['vision_lora'])
+    if 'unified_config' in meta:
+        from .unified import attach_contract
+        attach_contract(model, meta['unified_config'], restoring=True)
+        model.initialization_metadata = {k:meta[k] for k in ('initialization_id','code_commit','model_revision',
+            'tokenizer_revision','initialization_seed','numeric_anchor_token_id','calibration') if k in meta}
     trainable = {n for n,p in model.named_parameters() if p.requires_grad}
     expected = {n:t for n,t in model.state_dict().items() if n in trainable or not n.startswith('base_model.')}
     state = saved['model']

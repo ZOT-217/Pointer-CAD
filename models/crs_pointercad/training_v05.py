@@ -200,14 +200,18 @@ def _training_action_loss_certified(model, sequence, supervision, action_index, 
         scalar_indices = [i for i, t in enumerate(sequence.scalar_positions) if t.action_index == action_index]
         scalar_predictions = torch.stack([output.scalar_predictions[0, local(sequence.scalar_positions[i].model_position)] for i in scalar_indices]) if scalar_indices else output.hidden_states.new_empty((0,))
         scalar_targets = torch.tensor([sequence.scalar_targets[i] for i in scalar_indices], device=device, dtype=torch.float32)
+        from .numeric_v2 import source_role
+        target_config = getattr(model, "numeric_target_config", None)
+        scalar_roles = [source_role(sequence.scalar_sources[i]) for i in scalar_indices]
+        normalized_targets = target_config.encode(scalar_targets, scalar_roles) if target_config else scalar_targets
         root_offsets = [j for j, i in enumerate(scalar_indices)
                         if sequence.scalar_sources[i].get("role") == "ResultBodyOrdinal"]
         if scalar_indices:
-            per_scalar = F.mse_loss(scalar_predictions.float(), scalar_targets, reduction="none")
+            per_scalar = F.mse_loss(scalar_predictions.float(), normalized_targets, reduction="none")
             if expected_version == V06 and root_offsets:
                 root_mask = torch.zeros(len(scalar_indices), device=device, dtype=torch.bool)
                 root_mask[root_offsets] = True
-                robust_root = F.smooth_l1_loss(scalar_predictions.float(), scalar_targets,
+                robust_root = F.smooth_l1_loss(scalar_predictions.float(), normalized_targets,
                                                beta=1.0, reduction="none")
                 per_scalar = torch.where(root_mask, robust_root, per_scalar)
             scalar_loss = per_scalar.mean()
@@ -224,7 +228,14 @@ def _training_action_loss_certified(model, sequence, supervision, action_index, 
             record_sources.setdefault(kind, []).extend(source["components"])
         record_predictions = {k: torch.stack(v) for k, v in record_predictions.items()}
         record_targets = {k: torch.tensor(v, device=device, dtype=torch.float32) for k, v in record_targets.items()}
-        record_loss = torch.stack([F.mse_loss(v.float(), record_targets[k]) for k, v in record_predictions.items()]).mean() if record_predictions else output.hidden_states.sum() * 0.0
+        normalized_records = {k: target_config.encode(v, [source_role(c) for c in record_sources[k]])
+                              if target_config else v for k, v in record_targets.items()}
+        record_loss = torch.stack([F.mse_loss(v.float(), normalized_records[k]) for k, v in record_predictions.items()]).mean() if record_predictions else output.hidden_states.sum() * 0.0
+        # All diagnostics/public details remain SI, while the objective uses T1.
+        if target_config:
+            scalar_predictions = target_config.decode(scalar_predictions, scalar_roles)
+            record_predictions = {k: target_config.decode(v, [source_role(c) for c in record_sources[k]])
+                                  for k,v in record_predictions.items()}
         loss, metrics = model.loss(grammar_logits=grammar_logits, grammar_targets=grammar_targets,
                                    pointer_logits=(), pointer_positive=(),
                                    scalar_loss=scalar_loss, record_loss=record_loss,
