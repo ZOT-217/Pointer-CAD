@@ -62,7 +62,7 @@ class NumericEncoder(nn.Module):
     def __init__(self, hidden_dim, config=None):
         super().__init__()
         self._config = config or NumericFeedbackConfig()
-        self.register_buffer("feedback_scales", torch.tensor([self.config.scale(r) for r in ROLES], dtype=torch.float64))
+        self.register_buffer("feedback_scales", torch.tensor([float("nan") if self.config.role_scales.get(r,1.) is None else self.config.scale(r) for r in ROLES], dtype=torch.float64))
         self.role_embedding = nn.Embedding(len(ROLES), 32)
         self.projection = nn.Sequential(nn.Linear(33, 128), nn.SiLU(), nn.Linear(128, hidden_dim))
 
@@ -86,13 +86,13 @@ class NumericEncoder(nn.Module):
     @config.setter
     def config(self, value):
         self._config = value
-        self.feedback_scales.copy_(self.feedback_scales.new_tensor([value.scale(r) for r in ROLES]))
+        self.feedback_scales.copy_(self.feedback_scales.new_tensor([float("nan") if value.role_scales.get(r,1.) is None else value.scale(r) for r in ROLES]))
 
     def _load_from_state_dict(self, state_dict, prefix, *args, **kwargs):
         super()._load_from_state_dict(state_dict, prefix, *args, **kwargs)
         self._config = NumericFeedbackConfig(length_scale=float(self.feedback_scales[0]),
                                              angle_scale=float(self.feedback_scales[1]),
-                                             role_scales={r: float(self.feedback_scales[i]) for i,r in enumerate(ROLES)
+                                             role_scales={r: (float(self.feedback_scales[i]) if math.isfinite(float(self.feedback_scales[i])) else None) for i,r in enumerate(ROLES)
                                                           if i > 1 and float(self.feedback_scales[i]) != 1.})
 
 
@@ -183,7 +183,10 @@ def source_role(source):
 
 
 def record_roles(kind):
-    if kind == "FRAME3": return ["length"] * 3 + ["direction"] * 9
+    if kind in ("FRAME3", "PLANE3"): return ["length"] * 3 + ["direction"] * 9
+    if kind == "AXIS3": return ["length"] * 3 + ["direction"] * 3
+    if kind == "POINT3": return ["length"] * 3
+    if kind == "DIRECTION3": return ["direction"] * 3
     if kind == "VECTOR3": return ["length"] * 3
     if kind == "ROTATION3": return ["angle"] * 3
     raise ValueError(f"unconfigured structured numeric target: {kind}")

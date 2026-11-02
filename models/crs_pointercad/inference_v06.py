@@ -333,6 +333,7 @@ class ModelPredictorV06:
                  telemetry: InferenceTelemetry | None = None, use_cache: bool = False,
                  diagnose_sketch: bool = False, numeric_feedback_format: str = "raw",
                  sketch_version: str | None = None):
+        sketch_version = sketch_version or getattr(model,"sketch_version",None)
         self.model = model.eval()
         self.selection_state = SelectionState()
         self.grammar = {atom: index for index, atom in enumerate(grammar_labels)}

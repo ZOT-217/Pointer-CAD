@@ -38,10 +38,6 @@ def attach_contract(model, config, *, processor=None, calibration=None, restorin
     """Attach topology before loading checkpoint tensors. Never calibrate on load."""
     feedback,target=validate_config(config)
     s,p=config['sketch'],config['pointer']
-    # Null roles are rejected at use time. Encoder buffer slots are NaN until
-    # explicitly overridden; no scale=1 fallback for unresolved feedback roles.
-    encoder_feedback=NumericFeedbackConfig(length_scale=feedback.length_scale,angle_scale=feedback.angle_scale,
-        role_scales={r:(v if v is not None else 1.) for r,v in feedback.role_scales.items()})
     device=next(model.parameters()).device
     if s['numeric_encoder']=='N1':
         if restoring:
@@ -51,11 +47,11 @@ def attach_contract(model, config, *, processor=None, calibration=None, restorin
             if len(ids)!=1:raise ValueError('actual Qwen tokenizer space is not one token')
             anchor=model.base_model.get_input_embeddings().weight[ids[0]].detach()
             model.numeric_anchor_token_id=ids[0]
-        encoder=ResidualNumericEncoder(anchor,encoder_feedback).to(device)
+        encoder=ResidualNumericEncoder(anchor,feedback).to(device)
         if not restoring:
             if calibration is None:raise ValueError('N1 requires training-only calibration')
             encoder.calibrate(*calibration)
-    else:encoder=NumericEncoder(model.hidden_dim,encoder_feedback).to(device)
+    else:encoder=NumericEncoder(model.hidden_dim,feedback).to(device)
     for i,r in enumerate(ROLES):
         if feedback.role_scales.get(r,1.) is None:encoder.feedback_scales[i]=float('nan')
     model.numeric_encoder=encoder

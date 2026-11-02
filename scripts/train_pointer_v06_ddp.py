@@ -194,7 +194,38 @@ def run(args, rank, invocation_started):
         grammar = {token: i for i, token in enumerate(first["grammar_vocabulary"])}
         if len(grammar) != 121 or first["grammar_vocabulary_sha256"] != V06_GRAMMAR_SHA256:
             raise ValueError("training sample is not the canonical 121-label B3 grammar")
-        processor = AutoProcessor.from_pretrained(MODEL, local_files_only=True, use_fast=False)
+        unified = getattr(args, "unified_initialization", None)
+        if unified:
+            from models.crs_pointercad.unified import factory
+            from types import SimpleNamespace
+            bundle = factory(SimpleNamespace(initialization=unified), device)
+            model, processor = bundle["model"], bundle["processor"]
+            if list(bundle["grammar"]) != list(grammar):
+                raise ValueError("unified initialization grammar differs")
+            if args.initialize_from or args.pointer_mode != "P0" or args.pointer_random_order or args.gnn_candidate_context:
+                raise ValueError("unified config owns Pointer/Numeric options; use a config control")
+            if args.unified_config:
+                from models.crs_pointercad.unified import attach_contract
+                config = json.loads(args.unified_config.read_text())
+                if config["sketch"] != model.unified_config["sketch"] or config["backbone"] != model.unified_config["backbone"]:
+                    raise ValueError("control config must preserve shared initialization numeric/backbone contract")
+                tensors = {n:v.detach().clone() for n,v in model.numeric_encoder.state_dict().items()}
+                attach_contract(model, config, restoring=True)
+                model.numeric_encoder.load_state_dict(tensors)
+            if args.numeric_role_overrides:
+                from scripts.validate_unified import apply_role_overrides
+                apply_role_overrides(model, json.loads(args.numeric_role_overrides.read_text()))
+            if not sketch_version or model.sketch_version != sketch_version:
+                raise ValueError("unified trainer requires published Sketch2.1 overlays")
+            # Validate actual required roles up front; never silently admit NURBS defaults.
+            from models.crs_pointercad.unified import validate_config
+            roles = {site["numeric_role"] for c in (corpus,evaluation_corpus)
+                     for r in c.records.values() for site in r.supervision["numeric_sidecar"]}
+            validate_config(model.unified_config, roles)
+            model.language_model.gradient_checkpointing_enable(gradient_checkpointing_kwargs={"use_reentrant":False})
+            model.native_activation_checkpoint = True
+        else:
+            processor = AutoProcessor.from_pretrained(MODEL, local_files_only=True, use_fast=False)
         collator = Stage2QwenCollator(processor, grammar_vocabulary=grammar,
                                       stage2_conditioning="multiview_vlm", sketch_version=sketch_version)
         order_for = lambda epoch: owner.action_order(corpus, train_ids, epoch)
@@ -206,8 +237,9 @@ def run(args, rank, invocation_started):
         max_steps = full_updates if args.max_steps is None else args.max_steps
         if max_steps > full_updates:
             raise ValueError("max-steps exceeds the global action schedule")
-        model = build_v06_model(grammar, device)
-        if sketch_version:
+        if not unified:
+            model = build_v06_model(grammar, device)
+        if sketch_version and not unified:
             from models.crs_pointercad.numeric_v2 import enable_numeric_v2, NumericFeedbackConfig
             enable_numeric_v2(model, NumericFeedbackConfig(length_scale=args.numeric_feedback_length_scale))
         if getattr(args, "initialize_from", None):
@@ -231,12 +263,13 @@ def run(args, rank, invocation_started):
             if missing_trainable:
                 raise ValueError("initialization lacks trainable B+ weights")
             del initial
-        from models.crs_pointercad.selection import configure_pointer
-        configure_pointer(model, getattr(args, "pointer_mode", "P0"),
-                          random_order=getattr(args, "pointer_random_order", False),
-                          objective=getattr(args, "pointer_set_objective", "bce"))
-        model.gnn_candidate_context = getattr(args, "gnn_candidate_context", False)
-        model.gnn_context_scale = getattr(args, "gnn_context_scale", 0.1)
+        if not unified:
+            from models.crs_pointercad.selection import configure_pointer
+            configure_pointer(model, getattr(args, "pointer_mode", "P0"),
+                              random_order=getattr(args, "pointer_random_order", False),
+                              objective=getattr(args, "pointer_set_objective", "bce"))
+            model.gnn_candidate_context = getattr(args, "gnn_candidate_context", False)
+            model.gnn_context_scale = getattr(args, "gnn_context_scale", 0.1)
         optimizer = torch.optim.AdamW((p for p in model.parameters() if p.requires_grad), lr=args.lr)
         scheduler = torch.optim.lr_scheduler.CosineAnnealingLR(optimizer, T_max=max_steps)
         wrapper = ActionLossModule(model, loss_fn=partial(
@@ -246,9 +279,12 @@ def run(args, rank, invocation_started):
                                                   output_device=rank.local_rank,
                                                   find_unused_parameters=True,
                                                   broadcast_buffers=False) if rank.world_size > 1 else wrapper)
-        shards = from_rank_zero(rank, lambda: {name: sha(MODEL / name) for name in legacy.BASE_SHARDS})
-        if shards != legacy.BASE_SHARDS:
-            raise ValueError("Qwen backbone differs from accepted baseline")
+        if unified:
+            shards = bundle["metadata"]["model_revision"]
+        else:
+            shards = from_rank_zero(rank, lambda: {name: sha(MODEL / name) for name in legacy.BASE_SHARDS})
+            if shards != legacy.BASE_SHARDS:
+                raise ValueError("Qwen backbone differs from accepted baseline")
         source_paths = ("scripts/pointer_v06_timing.py", "scripts/train_pointer_v06_ddp.py", "scripts/pointer_v05_ddp.py",
                         "scripts/pointer_v06_batching.py", "models/brep_embed.py",
                         "scripts/train_pointer_v05_scaleup.py", "scripts/pointer_v05_scaleup_common.py",
@@ -298,6 +334,17 @@ def run(args, rank, invocation_started):
                                              "objective": model.pointer_set_objective}
             if model.pointer_remaining_set:
                 metadata["pointer_objective"] = f"remaining_set_{model.pointer_set_objective}_with_single_ce"
+        if unified:
+            from models.crs_pointercad.backbone_qwen35 import checkpoint_payload, CHECKPOINT_FORMAT
+            metadata.update(checkpoint_payload(model,list(grammar),global_step=0)["metadata"])
+            metadata.update(checkpoint_format=CHECKPOINT_FORMAT,
+                initialization="fresh unified step0; no prior optimizer",
+                initialization_checkpoint=str(unified),
+                base_revision=bundle["metadata"]["model_revision"]["revision"],
+                pointer_objective=model.unified_config["pointer"]["objective"],
+                pointer_selection=model.unified_config["pointer"],
+                numeric_target=model.unified_config["sketch"],
+                final_root_objective="explicit role-normalized SmoothL1; no count clamp")
         if metadata["owner_state_context"]["added_parameters"] != 16384:
             raise ValueError("Owner projection parameter count differs")
         if args.singleton_max_input_tokens is not None and args.singleton_max_input_tokens < 1:
@@ -632,6 +679,9 @@ def main():
                         help="explicit frozen Action allowlist; zero loss with unchanged sampler slots/denominator")
     parser.add_argument("--singleton-max-input-tokens", type=int, default=128000,
                         help="exclude only measured over-limit Actions before forward; keep zero-loss sampler slots")
+    parser.add_argument("--unified-initialization",type=Path,help="immutable Qwen3.5 unified step0; fresh optimizer for new runs")
+    parser.add_argument("--unified-config",type=Path,help="explicit primary/control contract; same step0 tensors")
+    parser.add_argument("--numeric-role-overrides",type=Path,help="explicit calibration decision, recorded in checkpoint")
     args = parser.parse_args()
     run(args, RankConfig.from_env(), time.perf_counter())
 

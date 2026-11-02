@@ -118,7 +118,7 @@ def main() -> None:
                          help="per-action Atom bound; 0 disables this external bound")
         sub.add_argument("--max-qwen-tokens", type=int, default=8192)
         sub.add_argument("--qwen-cache", choices=("off", "action"), default="off")
-        sub.add_argument("--grammar-runtime", choices=("reference", "cached", "sketch-v2"), default="reference")
+        sub.add_argument("--grammar-runtime", choices=("reference", "cached", "sketch-v2"), default=None)
         sub.add_argument("--numeric-feedback-format", choices=("raw", "sig6", "fixed3"), default="raw",
                          help="Scalar Head feedback text: raw=training repr(float), sig6=.6g, fixed3=.3f")
         sub.add_argument("--sample-timeout-seconds", type=float, default=0.0,
@@ -160,6 +160,8 @@ def main() -> None:
                                  diagnose_sketch=args.diagnose_sketch,
                                  numeric_feedback_format=args.numeric_feedback_format,
                                  sketch_version=getattr(model, "sketch_version", None))
+    if args.grammar_runtime is None:
+        args.grammar_runtime = "sketch-v2" if getattr(model,"sketch_version",None) else "cached"
     if bool(getattr(model, "sketch_version", None)) != (args.grammar_runtime == "sketch-v2"):
         raise ValueError("Sketch-v2 checkpoint and --grammar-runtime sketch-v2 must be selected together")
     arguments = dict(predictor=predictor, cad_python=args.cad_python,

@@ -34,10 +34,11 @@ class TypedPointerHeads(nn.Module):
         projection = self.queries[pointer_type.value]
         return projection(hidden.to(projection.weight.dtype))
 
-    def score(self, hidden: torch.Tensor, bank: CandidateBank, pointer_type: PointerType | None = None) -> torch.Tensor:
+    def score(self, hidden: torch.Tensor, bank: CandidateBank, pointer_type: PointerType | None = None, *, normalized_embeddings=None) -> torch.Tensor:
         pointer_type = pointer_type or bank.pointer_type
         query = F.normalize(self.query(hidden, pointer_type), dim=-1, eps=1e-6)
-        embeddings = F.normalize(bank.embeddings(device=query.device, dtype=query.dtype), dim=-1, eps=1e-6)
+        embeddings = (F.normalize(bank.embeddings(device=query.device, dtype=query.dtype), dim=-1, eps=1e-6)
+                      if normalized_embeddings is None else normalized_embeddings)
         if embeddings.numel() == 0:
             return query.new_empty((0,))
         tau_key = pointer_type.value if self.typed_scales else "shared"

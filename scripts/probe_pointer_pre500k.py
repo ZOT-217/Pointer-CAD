@@ -37,6 +37,8 @@ VARIANTS['P1-GNN-feedback'] = dict(mode='P1',random_order=False,objective='bce',
 
 def setup(model,c):
     configure_pointer(model,c['mode'],random_order=c['random_order'],objective=c['objective']);model.gnn_candidate_context=c['gnn'];model.gnn_context_scale=c['scale'];model.gnn_feedback_mode=c.get('feedback','graph_enriched' if c['gnn'] else 'raw')
+    if hasattr(model,'unified_config'):
+        model.unified_config['pointer'].update(no_repeat=model.pointer_no_repeat,remaining_set=model.pointer_remaining_set,random_order=model.pointer_random_order,objective=('remaining_set_'+c['objective']) if model.pointer_remaining_set else 'single_target_ce',gnn_candidate_context=model.gnn_candidate_context,gnn_context_scale=model.gnn_context_scale,gnn_feedback_mode=model.gnn_feedback_mode)
 
 def ranking(scores,positive,valid):
     pos=positive.to(scores.device)&valid.to(scores.device);n=int(pos.sum());legal=int(valid.sum())
@@ -137,6 +139,7 @@ def main():
     a.output.mkdir(parents=True,exist_ok=True)
     if (a.output/'metrics.jsonl').exists():raise ValueError('use a fresh invocation directory; preserve prior evidence')
     torch.set_num_threads(1);torch.manual_seed(a.seed);random.seed(a.seed);np.random.seed(a.seed);device=torch.device(a.device)
+    if a.shared_budget>350 or a.shared_budget<0 or a.updates<0:raise ValueError('shared program budget must be in 0..350')
     if device.type=='cuda':
         torch.cuda.set_device(device);free,total=torch.cuda.mem_get_info()
         if free<28*2**30:raise RuntimeError('GPU busy: require 28 GiB free; coordinate with Sketch')
@@ -157,6 +160,8 @@ def main():
     if a.role_overrides:
         from scripts.validate_unified import apply_role_overrides
         apply_role_overrides(model,json.loads(a.role_overrides.read_text()))
+    model.language_model.gradient_checkpointing_enable(gradient_checkpointing_kwargs={'use_reentrant':False})
+    model.native_activation_checkpoint=True
     study=Study(a,model,processor,grammar);study.emit(dict(phase='startup',metadata=metadata,args={k:str(v) if isinstance(v,Path) else v for k,v in vars(a).items()}))
     try:
         stress=study.manifest['stress']

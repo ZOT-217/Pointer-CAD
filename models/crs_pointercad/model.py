@@ -703,10 +703,15 @@ class CRSExpandedPointerCAD(nn.Module):
             for final_hidden, _, banks in prepared_rows:
                 example_logits, example_banks, example_hidden = [], [], []
                 final_hidden = final_hidden.to(self.grammar_head.weight.dtype)
+                score_embeddings = {}
                 for position, pointer_type, bank, valid in banks:
                     h_j = final_hidden[:, position, :].squeeze(0)
                     example_hidden.append(h_j)
-                    scores = self.query_heads.score(h_j, bank, pointer_type)
+                    if id(bank) not in score_embeddings:
+                        query_weight = self.query_heads.queries[pointer_type.value].weight
+                        score_embeddings[id(bank)] = torch.nn.functional.normalize(
+                            bank.embeddings(device=query_weight.device, dtype=query_weight.dtype), dim=-1, eps=1e-6)
+                    scores = self.query_heads.score(h_j, bank, pointer_type, normalized_embeddings=score_embeddings[id(bank)])
                     example_logits.append(scores.masked_fill(~valid.to(scores.device), -torch.inf))
                     example_banks.append(bank)
                 hidden_rows.append(final_hidden.squeeze(0))
