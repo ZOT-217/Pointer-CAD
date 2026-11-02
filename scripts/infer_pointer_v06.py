@@ -57,6 +57,9 @@ def _sample_alarm(seconds: float):
 
 def load_model(checkpoint: Path, device: torch.device):
     saved = torch.load(checkpoint, map_location="cpu", weights_only=False, mmap=True)
+    from models.crs_pointercad.backbone_qwen35 import CHECKPOINT_FORMAT, load_checkpoint
+    if saved.get("format") == CHECKPOINT_FORMAT:
+        return load_checkpoint(saved, device)
     metadata = saved.get("metadata", {})
     labels = metadata.get("grammar_classes", ())
     if (saved.get("format") != FORMAT or metadata.get("representation") != "pointer/0.3"
@@ -135,7 +138,11 @@ def main() -> None:
         torch.cuda.reset_peak_memory_stats(device) if device.type == "cuda" else None
     load_started = time.perf_counter()
     model, labels, step = load_model(args.checkpoint, device)
-    processor = AutoProcessor.from_pretrained(MODEL, local_files_only=True, use_fast=False)
+    if model.qwen35_backbone:
+        from models.crs_pointercad.backbone_qwen35 import load_processor
+        processor = load_processor(model.configured_base_model)
+    else:
+        processor = AutoProcessor.from_pretrained(MODEL, local_files_only=True, use_fast=False)
     if telemetry is not None:
         telemetry.synchronize()
     load_seconds = time.perf_counter() - load_started

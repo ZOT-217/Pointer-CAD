@@ -156,16 +156,17 @@ class Stage2QwenCollator:
             content.append({"type": "text", "text": text})
             messages = [{"role": "system", "content": POINTERCAD_SYSTEM_INSTRUCTION},
                         {"role": "user", "content": content}]
-            rendered = self.processor.apply_chat_template(messages, tokenize=False, add_generation_prompt=True)
+            rendered = self.processor.apply_chat_template(messages, tokenize=False, add_generation_prompt=True,
+                **getattr(self.processor, "pointercad_chat_template_kwargs", {}))
             processed = self.processor(text=[rendered], images=images, return_tensors="pt")
             values = processed["input_ids"][0].tolist()
             grid = processed.get("image_grid_thw")
             if grid is None or grid.shape[0] != 8 or "pixel_values" not in processed:
-                raise ValueError("Qwen2.5-VL processor did not produce eight image grids")
+                raise ValueError("multimodal processor did not produce eight image grids")
             image_id = self.tokenizer.convert_tokens_to_ids("<|image_pad|>")
             visual_positions = tuple(i for i, value in enumerate(values) if value == image_id)
             if not visual_positions:
-                raise ValueError("Qwen2.5-VL processor produced no visual tokens")
+                raise ValueError("multimodal processor produced no visual tokens")
             # One constant assistant-side token is reserved for current S_t.
             # It follows all visual tokens and precedes every command atom.
             slot = self._encode_atom(" ")

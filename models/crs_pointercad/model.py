@@ -92,14 +92,18 @@ class CRSExpandedPointerCAD(nn.Module):
                  autoregressive_pointer_feedback: bool = True, numeric_profile: str = "v04",
                  native_activation_checkpoint: bool = False,
                  native_efficient_attention: bool = False,
-                 native_bf16_autocast: bool = False, edge_owner_context: bool = False):
+                 native_bf16_autocast: bool = False, edge_owner_context: bool = False,
+                 attention_implementation: str | None = None, vision_lora: bool = False):
         super().__init__()
         self.configured_base_model = qwen_model
         self.vlm_backbone = False
+        self.qwen35_backbone = False
+        self.vision_lora = vision_lora
         self.vision_forward_count = 0
         if base_model is not None:
             self.base_model = base_model
-            self.vlm_backbone = all(hasattr(base_model, name) for name in ("visual", "model", "get_rope_index"))
+            self.qwen35_backbone = getattr(base_model.config, "model_type", None) == "qwen3_5"
+            self.vlm_backbone = self.qwen35_backbone or all(hasattr(base_model, name) for name in ("visual", "model", "get_rope_index"))
             self.base_model_source = "injected"
             self.base_model_dtype = str(next(base_model.parameters()).dtype)
             self.peft_lora = False
@@ -107,19 +111,32 @@ class CRSExpandedPointerCAD(nn.Module):
             try:
                 torch_dtype = _resolve_dtype(dtype)
                 from transformers import AutoConfig
-                self.vlm_backbone = AutoConfig.from_pretrained(qwen_model).model_type == "qwen2_5_vl"
-                if self.vlm_backbone:
+                model_type = AutoConfig.from_pretrained(qwen_model, local_files_only=True).model_type
+                self.qwen35_backbone = model_type == "qwen3_5"
+                self.vlm_backbone = model_type in {"qwen2_5_vl", "qwen3_5"}
+                if self.qwen35_backbone:
+                    from .backbone_qwen35 import load_qwen35
+                    self.base_model = load_qwen35(qwen_model, dtype=torch_dtype,
+                        attention_implementation=attention_implementation or "sdpa")
+                elif self.vlm_backbone:
                     from transformers import Qwen2_5_VLForConditionalGeneration
                     self.base_model = Qwen2_5_VLForConditionalGeneration.from_pretrained(
-                        qwen_model, torch_dtype=torch_dtype, attn_implementation="flash_attention_2")
+                        qwen_model, torch_dtype=torch_dtype, attn_implementation=attention_implementation or "flash_attention_2")
                     self.base_model.requires_grad_(False)
                     self.base_model.visual.eval()
-                else:
+                elif model_type == "qwen2":
                     from transformers.models.qwen2.modeling_qwen2 import Qwen2Model
                     self.base_model = Qwen2Model.from_pretrained(qwen_model, torch_dtype=torch_dtype)
+                else:
+                    raise ValueError(f"unsupported backbone model_type: {model_type}")
                 self.base_model_dtype = str(torch_dtype)
                 self.peft_lora = False
-                if use_lora:
+                if self.qwen35_backbone:
+                    from .backbone_qwen35 import inject_lora
+                    inject_lora(self.base_model, rank=lora_rank, alpha=lora_alpha, dropout=lora_dropout,
+                                language=use_lora, vision=vision_lora)
+                    self.peft_lora = use_lora
+                elif use_lora:
                     from peft import LoraConfig, TaskType, get_peft_model, inject_adapter_in_model
                     lora_config = LoraConfig(
                         task_type=None if self.vlm_backbone else TaskType.CAUSAL_LM,
@@ -140,7 +157,10 @@ class CRSExpandedPointerCAD(nn.Module):
             self.base_model_source = "tiny_smoke"
             self.base_model_dtype = str(next(self.base_model.parameters()).dtype)
             self.peft_lora = False
-        self.hidden_dim = int(self.base_model.config.hidden_size)
+        if vision_lora and not self.qwen35_backbone:
+            raise ValueError("vision_lora currently requires Qwen3.5")
+        text_config = getattr(self.base_model.config, "text_config", self.base_model.config)
+        self.hidden_dim = int(text_config.hidden_size)
         self.grammar_head = nn.Linear(self.hidden_dim, grammar_vocab_size)
         self.hidden_projection = nn.Identity()
         self.encoders = nn.ModuleDict()
@@ -178,6 +198,14 @@ class CRSExpandedPointerCAD(nn.Module):
                 self.brep = None
         self.edge_owner_context = EdgeOwnerContext(pointer_dim) if edge_owner_context else None
 
+    @property
+    def language_model(self):
+        return self.base_model.model.language_model if self.qwen35_backbone else self.base_model.model
+
+    @property
+    def vision_model(self):
+        return self.base_model.model.visual if self.qwen35_backbone else self.base_model.visual
+
     def training_config(self) -> dict[str, Any]:
         config = {
             "dtype": self.base_model_dtype,
@@ -204,6 +232,13 @@ class CRSExpandedPointerCAD(nn.Module):
         if self.edge_owner_context is not None:
             config["edge_owner_context"] = "zero-initialized Linear(128,128,bias=False) of pre-action BODY embedding"
             config["trainable_groups"]["edge_owner_context"] = sum(p.numel() for p in self.edge_owner_context.parameters())
+        if self.qwen35_backbone:
+            from .backbone_qwen35 import LANGUAGE_TARGETS, lora_report
+            config.update(backbone_type="qwen3_5", lora_target_modules=list(LANGUAGE_TARGETS) if self.peft_lora else [],
+                          vision_tower="lora" if self.vision_lora else "frozen",
+                          vision_merger="frozen", lora_coverage=lora_report(self.base_model))
+            config["trainable_groups"]["language_lora"] = sum(p.numel() for p in self.language_model.parameters() if p.requires_grad)
+            config["trainable_groups"]["vision_lora"] = sum(p.numel() for p in self.vision_model.parameters() if p.requires_grad)
         return config
 
     @timed_forward("native_encoder_and_maps")
@@ -407,14 +442,18 @@ class CRSExpandedPointerCAD(nn.Module):
                                scalar_predictions=scalar_predictions, record_predictions=record_predictions)
 
     def encode_visual(self, pixel_values: torch.Tensor, image_grid_thw: torch.Tensor) -> torch.Tensor:
-        """Use Qwen2.5-VL's frozen visual tower and merger exactly once."""
+        """Encode ordered views once; optional vision LoRA keeps the graph live."""
         if not self.vlm_backbone:
-            raise ValueError("visual features require the Qwen2.5-VL backbone")
-        self.base_model.visual.eval()
-        device = next(self.base_model.visual.parameters()).device
-        with torch.no_grad():
-            features = self.base_model.visual(pixel_values.to(device=device, dtype=self.base_model.visual.dtype),
-                                              grid_thw=image_grid_thw.to(device))
+            raise ValueError("visual features require a multimodal backbone")
+        visual = self.vision_model
+        trainable = any(p.requires_grad for p in visual.parameters())
+        visual.train(self.training if trainable else False)
+        parameter = next(visual.parameters())
+        with nullcontext() if trainable else torch.no_grad():
+            features = visual(pixel_values.to(device=parameter.device, dtype=parameter.dtype),
+                              grid_thw=image_grid_thw.to(parameter.device))
+            if self.qwen35_backbone:
+                features = features.pooler_output
         self.vision_forward_count += 1
         return features
 
@@ -423,12 +462,18 @@ class CRSExpandedPointerCAD(nn.Module):
         if not self.vlm_backbone:
             return None
         grid = image_grid_thw.to(input_ids.device) if image_grid_thw is not None else None
+        if self.qwen35_backbone:
+            from .backbone_qwen35 import position_ids
+            return position_ids(self.base_model, input_ids, attention_mask, grid)
         position_ids, _ = self.base_model.get_rope_index(input_ids, grid, None, None, attention_mask)
         return position_ids.to(input_ids.device)
 
     @timed_forward("qwen_backbone")
     def _backbone_forward(self, embeddings: torch.Tensor, attention_mask: torch.Tensor | None,
                           position_ids: torch.Tensor | None = None, **kwargs):
+        if self.qwen35_backbone:
+            from .backbone_qwen35 import language_forward
+            return language_forward(self.base_model, embeddings, attention_mask, position_ids, **kwargs)
         if self.vlm_backbone:
             kwargs.setdefault("use_cache", False)
             return self.base_model.model(inputs_embeds=embeddings, attention_mask=attention_mask,
@@ -449,9 +494,11 @@ class CRSExpandedPointerCAD(nn.Module):
             if actual_positions:
                 if image_grid_thw is None or (pixel_values is None and visual_features is None):
                     raise ValueError("visual tokens require real image pixels and image grids")
+                if self.vision_lora and self.training and visual_features is not None:
+                    raise ValueError("vision LoRA training requires pixels inside each forward; do not reuse cached features")
                 features = visual_features if visual_features is not None else self.encode_visual(pixel_values, image_grid_thw)
                 if len(actual_positions) != features.shape[0]:
-                    raise ValueError("Qwen2.5-VL image features and image tokens do not match")
+                    raise ValueError("multimodal image features and image tokens do not match")
                 embeddings = embeddings.masked_scatter(
                     image_mask.unsqueeze(-1).expand_as(embeddings), features.to(embeddings.dtype).flatten())
             elif pixel_values is not None:

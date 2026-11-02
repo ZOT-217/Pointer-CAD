@@ -210,3 +210,6 @@ __marimo__/
 log
 wandb
 /outputs/
+
+# Isolated Qwen3.5 validation dependencies
+/.runtime/

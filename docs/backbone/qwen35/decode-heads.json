@@ -1,0 +1,1529 @@
+{
+  "model": "/mnt/afs/L202500475/hf-data/models/Qwen3.5-2B",
+  "torch": "2.13.0+cu130",
+  "transformers": "5.14.0.dev0",
+  "gpu": {
+    "name": "NVIDIA H100 80GB HBM3 MIG 3g.40gb",
+    "bytes": 42412802048
+  },
+  "reloaded_step": 3,
+  "config": {
+    "dtype": "torch.bfloat16",
+    "peft_lora": true,
+    "trainable_parameters": 29391011,
+    "frozen_parameters": 2213241664,
+    "lora_target_modules": [
+      "q_proj",
+      "k_proj",
+      "v_proj",
+      "o_proj",
+      "in_proj_qkv",
+      "in_proj_z",
+      "in_proj_a",
+      "in_proj_b",
+      "out_proj",
+      "gate_proj",
+      "up_proj",
+      "down_proj"
+    ],
+    "vlm_backbone": true,
+    "vision_tower": "frozen",
+    "vision_merger": "frozen",
+    "trainable_groups": {
+      "language_lora": 8409600,
+      "context_adapter": 4196352,
+      "brep_adapter": 264192,
+      "feedback_adapter": 1585152,
+      "uvnet_gnn": 10759300,
+      "typed_pointer_heads": 1572870,
+      "semantic_candidate_encoders": 672120,
+      "grammar_head": 247929,
+      "scalar_record_heads": 81960,
+      "registry_context": 1585152,
+      "edge_owner_context": 16384,
+      "vision_lora": 0
+    },
+    "edge_owner_context": "zero-initialized Linear(128,128,bias=False) of pre-action BODY embedding",
+    "backbone_type": "qwen3_5",
+    "lora_coverage": {
+      "modules": [
+        {
+          "module": "model.language_model.layers.0.linear_attn.out_proj",
+          "parameters": 32768
+        },
+        {
+          "module": "model.language_model.layers.0.linear_attn.in_proj_qkv",
+          "parameters": 65536
+        },
+        {
+          "module": "model.language_model.layers.0.linear_attn.in_proj_z",
+          "parameters": 32768
+        },
+        {
+          "module": "model.language_model.layers.0.linear_attn.in_proj_b",
+          "parameters": 16512
+        },
+        {
+          "module": "model.language_model.layers.0.linear_attn.in_proj_a",
+          "parameters": 16512
+        },
+        {
+          "module": "model.language_model.layers.0.mlp.gate_proj",
+          "parameters": 65536
+        },
+        {
+          "module": "model.language_model.layers.0.mlp.up_proj",
+          "parameters": 65536
+        },
+        {
+          "module": "model.language_model.layers.0.mlp.down_proj",
+          "parameters": 65536
+        },
+        {
+          "module": "model.language_model.layers.1.linear_attn.out_proj",
+          "parameters": 32768
+        },
+        {
+          "module": "model.language_model.layers.1.linear_attn.in_proj_qkv",
+          "parameters": 65536
+        },
+        {
+          "module": "model.language_model.layers.1.linear_attn.in_proj_z",
+          "parameters": 32768
+        },
+        {
+          "module": "model.language_model.layers.1.linear_attn.in_proj_b",
+          "parameters": 16512
+        },
+        {
+          "module": "model.language_model.layers.1.linear_attn.in_proj_a",
+          "parameters": 16512
+        },
+        {
+          "module": "model.language_model.layers.1.mlp.gate_proj",
+          "parameters": 65536
+        },
+        {
+          "module": "model.language_model.layers.1.mlp.up_proj",
+          "parameters": 65536
+        },
+        {
+          "module": "model.language_model.layers.1.mlp.down_proj",
+          "parameters": 65536
+        },
+        {
+          "module": "model.language_model.layers.2.linear_attn.out_proj",
+          "parameters": 32768
+        },
+        {
+          "module": "model.language_model.layers.2.linear_attn.in_proj_qkv",
+          "parameters": 65536
+        },
+        {
+          "module": "model.language_model.layers.2.linear_attn.in_proj_z",
+          "parameters": 32768
+        },
+        {
+          "module": "model.language_model.layers.2.linear_attn.in_proj_b",
+          "parameters": 16512
+        },
+        {
+          "module": "model.language_model.layers.2.linear_attn.in_proj_a",
+          "parameters": 16512
+        },
+        {
+          "module": "model.language_model.layers.2.mlp.gate_proj",
+          "parameters": 65536
+        },
+        {
+          "module": "model.language_model.layers.2.mlp.up_proj",
+          "parameters": 65536
+        },
+        {
+          "module": "model.language_model.layers.2.mlp.down_proj",
+          "parameters": 65536
+        },
+        {
+          "module": "model.language_model.layers.3.self_attn.q_proj",
+          "parameters": 49152
+        },
+        {
+          "module": "model.language_model.layers.3.self_attn.k_proj",
+          "parameters": 20480
+        },
+        {
+          "module": "model.language_model.layers.3.self_attn.v_proj",
+          "parameters": 20480
+        },
+        {
+          "module": "model.language_model.layers.3.self_attn.o_proj",
+          "parameters": 32768
+        },
+        {
+          "module": "model.language_model.layers.3.mlp.gate_proj",
+          "parameters": 65536
+        },
+        {
+          "module": "model.language_model.layers.3.mlp.up_proj",
+          "parameters": 65536
+        },
+        {
+          "module": "model.language_model.layers.3.mlp.down_proj",
+          "parameters": 65536
+        },
+        {
+          "module": "model.language_model.layers.4.linear_attn.out_proj",
+          "parameters": 32768
+        },
+        {
+          "module": "model.language_model.layers.4.linear_attn.in_proj_qkv",
+          "parameters": 65536
+        },
+        {
+          "module": "model.language_model.layers.4.linear_attn.in_proj_z",
+          "parameters": 32768
+        },
+        {
+          "module": "model.language_model.layers.4.linear_attn.in_proj_b",
+          "parameters": 16512
+        },
+        {
+          "module": "model.language_model.layers.4.linear_attn.in_proj_a",
+          "parameters": 16512
+        },
+        {
+          "module": "model.language_model.layers.4.mlp.gate_proj",
+          "parameters": 65536
+        },
+        {
+          "module": "model.language_model.layers.4.mlp.up_proj",
+          "parameters": 65536
+        },
+        {
+          "module": "model.language_model.layers.4.mlp.down_proj",
+          "parameters": 65536
+        },
+        {
+          "module": "model.language_model.layers.5.linear_attn.out_proj",
+          "parameters": 32768
+        },
+        {
+          "module": "model.language_model.layers.5.linear_attn.in_proj_qkv",
+          "parameters": 65536
+        },
+        {
+          "module": "model.language_model.layers.5.linear_attn.in_proj_z",
+          "parameters": 32768
+        },
+        {
+          "module": "model.language_model.layers.5.linear_attn.in_proj_b",
+          "parameters": 16512
+        },
+        {
+          "module": "model.language_model.layers.5.linear_attn.in_proj_a",
+          "parameters": 16512
+        },
+        {
+          "module": "model.language_model.layers.5.mlp.gate_proj",
+          "parameters": 65536
+        },
+        {
+          "module": "model.language_model.layers.5.mlp.up_proj",
+          "parameters": 65536
+        },
+        {
+          "module": "model.language_model.layers.5.mlp.down_proj",
+          "parameters": 65536
+        },
+        {
+          "module": "model.language_model.layers.6.linear_attn.out_proj",
+          "parameters": 32768
+        },
+        {
+          "module": "model.language_model.layers.6.linear_attn.in_proj_qkv",
+          "parameters": 65536
+        },
+        {
+          "module": "model.language_model.layers.6.linear_attn.in_proj_z",
+          "parameters": 32768
+        },
+        {
+          "module": "model.language_model.layers.6.linear_attn.in_proj_b",
+          "parameters": 16512
+        },
+        {
+          "module": "model.language_model.layers.6.linear_attn.in_proj_a",
+          "parameters": 16512
+        },
+        {
+          "module": "model.language_model.layers.6.mlp.gate_proj",
+          "parameters": 65536
+        },
+        {
+          "module": "model.language_model.layers.6.mlp.up_proj",
+          "parameters": 65536
+        },
+        {
+          "module": "model.language_model.layers.6.mlp.down_proj",
+          "parameters": 65536
+        },
+        {
+          "module": "model.language_model.layers.7.self_attn.q_proj",
+          "parameters": 49152
+        },
+        {
+          "module": "model.language_model.layers.7.self_attn.k_proj",
+          "parameters": 20480
+        },
+        {
+          "module": "model.language_model.layers.7.self_attn.v_proj",
+          "parameters": 20480
+        },
+        {
+          "module": "model.language_model.layers.7.self_attn.o_proj",
+          "parameters": 32768
+        },
+        {
+          "module": "model.language_model.layers.7.mlp.gate_proj",
+          "parameters": 65536
+        },
+        {
+          "module": "model.language_model.layers.7.mlp.up_proj",
+          "parameters": 65536
+        },
+        {
+          "module": "model.language_model.layers.7.mlp.down_proj",
+          "parameters": 65536
+        },
+        {
+          "module": "model.language_model.layers.8.linear_attn.out_proj",
+          "parameters": 32768
+        },
+        {
+          "module": "model.language_model.layers.8.linear_attn.in_proj_qkv",
+          "parameters": 65536
+        },
+        {
+          "module": "model.language_model.layers.8.linear_attn.in_proj_z",
+          "parameters": 32768
+        },
+        {
+          "module": "model.language_model.layers.8.linear_attn.in_proj_b",
+          "parameters": 16512
+        },
+        {
+          "module": "model.language_model.layers.8.linear_attn.in_proj_a",
+          "parameters": 16512
+        },
+        {
+          "module": "model.language_model.layers.8.mlp.gate_proj",
+          "parameters": 65536
+        },
+        {
+          "module": "model.language_model.layers.8.mlp.up_proj",
+          "parameters": 65536
+        },
+        {
+          "module": "model.language_model.layers.8.mlp.down_proj",
+          "parameters": 65536
+        },
+        {
+          "module": "model.language_model.layers.9.linear_attn.out_proj",
+          "parameters": 32768
+        },
+        {
+          "module": "model.language_model.layers.9.linear_attn.in_proj_qkv",
+          "parameters": 65536
+        },
+        {
+          "module": "model.language_model.layers.9.linear_attn.in_proj_z",
+          "parameters": 32768
+        },
+        {
+          "module": "model.language_model.layers.9.linear_attn.in_proj_b",
+          "parameters": 16512
+        },
+        {
+          "module": "model.language_model.layers.9.linear_attn.in_proj_a",
+          "parameters": 16512
+        },
+        {
+          "module": "model.language_model.layers.9.mlp.gate_proj",
+          "parameters": 65536
+        },
+        {
+          "module": "model.language_model.layers.9.mlp.up_proj",
+          "parameters": 65536
+        },
+        {
+          "module": "model.language_model.layers.9.mlp.down_proj",
+          "parameters": 65536
+        },
+        {
+          "module": "model.language_model.layers.10.linear_attn.out_proj",
+          "parameters": 32768
+        },
+        {
+          "module": "model.language_model.layers.10.linear_attn.in_proj_qkv",
+          "parameters": 65536
+        },
+        {
+          "module": "model.language_model.layers.10.linear_attn.in_proj_z",
+          "parameters": 32768
+        },
+        {
+          "module": "model.language_model.layers.10.linear_attn.in_proj_b",
+          "parameters": 16512
+        },
+        {
+          "module": "model.language_model.layers.10.linear_attn.in_proj_a",
+          "parameters": 16512
+        },
+        {
+          "module": "model.language_model.layers.10.mlp.gate_proj",
+          "parameters": 65536
+        },
+        {
+          "module": "model.language_model.layers.10.mlp.up_proj",
+          "parameters": 65536
+        },
+        {
+          "module": "model.language_model.layers.10.mlp.down_proj",
+          "parameters": 65536
+        },
+        {
+          "module": "model.language_model.layers.11.self_attn.q_proj",
+          "parameters": 49152
+        },
+        {
+          "module": "model.language_model.layers.11.self_attn.k_proj",
+          "parameters": 20480
+        },
+        {
+          "module": "model.language_model.layers.11.self_attn.v_proj",
+          "parameters": 20480
+        },
+        {
+          "module": "model.language_model.layers.11.self_attn.o_proj",
+          "parameters": 32768
+        },
+        {
+          "module": "model.language_model.layers.11.mlp.gate_proj",
+          "parameters": 65536
+        },
+        {
+          "module": "model.language_model.layers.11.mlp.up_proj",
+          "parameters": 65536
+        },
+        {
+          "module": "model.language_model.layers.11.mlp.down_proj",
+          "parameters": 65536
+        },
+        {
+          "module": "model.language_model.layers.12.linear_attn.out_proj",
+          "parameters": 32768
+        },
+        {
+          "module": "model.language_model.layers.12.linear_attn.in_proj_qkv",
+          "parameters": 65536
+        },
+        {
+          "module": "model.language_model.layers.12.linear_attn.in_proj_z",
+          "parameters": 32768
+        },
+        {
+          "module": "model.language_model.layers.12.linear_attn.in_proj_b",
+          "parameters": 16512
+        },
+        {
+          "module": "model.language_model.layers.12.linear_attn.in_proj_a",
+          "parameters": 16512
+        },
+        {
+          "module": "model.language_model.layers.12.mlp.gate_proj",
+          "parameters": 65536
+        },
+        {
+          "module": "model.language_model.layers.12.mlp.up_proj",
+          "parameters": 65536
+        },
+        {
+          "module": "model.language_model.layers.12.mlp.down_proj",
+          "parameters": 65536
+        },
+        {
+          "module": "model.language_model.layers.13.linear_attn.out_proj",
+          "parameters": 32768
+        },
+        {
+          "module": "model.language_model.layers.13.linear_attn.in_proj_qkv",
+          "parameters": 65536
+        },
+        {
+          "module": "model.language_model.layers.13.linear_attn.in_proj_z",
+          "parameters": 32768
+        },
+        {
+          "module": "model.language_model.layers.13.linear_attn.in_proj_b",
+          "parameters": 16512
+        },
+        {
+          "module": "model.language_model.layers.13.linear_attn.in_proj_a",
+          "parameters": 16512
+        },
+        {
+          "module": "model.language_model.layers.13.mlp.gate_proj",
+          "parameters": 65536
+        },
+        {
+          "module": "model.language_model.layers.13.mlp.up_proj",
+          "parameters": 65536
+        },
+        {
+          "module": "model.language_model.layers.13.mlp.down_proj",
+          "parameters": 65536
+        },
+        {
+          "module": "model.language_model.layers.14.linear_attn.out_proj",
+          "parameters": 32768
+        },
+        {
+          "module": "model.language_model.layers.14.linear_attn.in_proj_qkv",
+          "parameters": 65536
+        },
+        {
+          "module": "model.language_model.layers.14.linear_attn.in_proj_z",
+          "parameters": 32768
+        },
+        {
+          "module": "model.language_model.layers.14.linear_attn.in_proj_b",
+          "parameters": 16512
+        },
+        {
+          "module": "model.language_model.layers.14.linear_attn.in_proj_a",
+          "parameters": 16512
+        },
+        {
+          "module": "model.language_model.layers.14.mlp.gate_proj",
+          "parameters": 65536
+        },
+        {
+          "module": "model.language_model.layers.14.mlp.up_proj",
+          "parameters": 65536
+        },
+        {
+          "module": "model.language_model.layers.14.mlp.down_proj",
+          "parameters": 65536
+        },
+        {
+          "module": "model.language_model.layers.15.self_attn.q_proj",
+          "parameters": 49152
+        },
+        {
+          "module": "model.language_model.layers.15.self_attn.k_proj",
+          "parameters": 20480
+        },
+        {
+          "module": "model.language_model.layers.15.self_attn.v_proj",
+          "parameters": 20480
+        },
+        {
+          "module": "model.language_model.layers.15.self_attn.o_proj",
+          "parameters": 32768
+        },
+        {
+          "module": "model.language_model.layers.15.mlp.gate_proj",
+          "parameters": 65536
+        },
+        {
+          "module": "model.language_model.layers.15.mlp.up_proj",
+          "parameters": 65536
+        },
+        {
+          "module": "model.language_model.layers.15.mlp.down_proj",
+          "parameters": 65536
+        },
+        {
+          "module": "model.language_model.layers.16.linear_attn.out_proj",
+          "parameters": 32768
+        },
+        {
+          "module": "model.language_model.layers.16.linear_attn.in_proj_qkv",
+          "parameters": 65536
+        },
+        {
+          "module": "model.language_model.layers.16.linear_attn.in_proj_z",
+          "parameters": 32768
+        },
+        {
+          "module": "model.language_model.layers.16.linear_attn.in_proj_b",
+          "parameters": 16512
+        },
+        {
+          "module": "model.language_model.layers.16.linear_attn.in_proj_a",
+          "parameters": 16512
+        },
+        {
+          "module": "model.language_model.layers.16.mlp.gate_proj",
+          "parameters": 65536
+        },
+        {
+          "module": "model.language_model.layers.16.mlp.up_proj",
+          "parameters": 65536
+        },
+        {
+          "module": "model.language_model.layers.16.mlp.down_proj",
+          "parameters": 65536
+        },
+        {
+          "module": "model.language_model.layers.17.linear_attn.out_proj",
+          "parameters": 32768
+        },
+        {
+          "module": "model.language_model.layers.17.linear_attn.in_proj_qkv",
+          "parameters": 65536
+        },
+        {
+          "module": "model.language_model.layers.17.linear_attn.in_proj_z",
+          "parameters": 32768
+        },
+        {
+          "module": "model.language_model.layers.17.linear_attn.in_proj_b",
+          "parameters": 16512
+        },
+        {
+          "module": "model.language_model.layers.17.linear_attn.in_proj_a",
+          "parameters": 16512
+        },
+        {
+          "module": "model.language_model.layers.17.mlp.gate_proj",
+          "parameters": 65536
+        },
+        {
+          "module": "model.language_model.layers.17.mlp.up_proj",
+          "parameters": 65536
+        },
+        {
+          "module": "model.language_model.layers.17.mlp.down_proj",
+          "parameters": 65536
+        },
+        {
+          "module": "model.language_model.layers.18.linear_attn.out_proj",
+          "parameters": 32768
+        },
+        {
+          "module": "model.language_model.layers.18.linear_attn.in_proj_qkv",
+          "parameters": 65536
+        },
+        {
+          "module": "model.language_model.layers.18.linear_attn.in_proj_z",
+          "parameters": 32768
+        },
+        {
+          "module": "model.language_model.layers.18.linear_attn.in_proj_b",
+          "parameters": 16512
+        },
+        {
+          "module": "model.language_model.layers.18.linear_attn.in_proj_a",
+          "parameters": 16512
+        },
+        {
+          "module": "model.language_model.layers.18.mlp.gate_proj",
+          "parameters": 65536
+        },
+        {
+          "module": "model.language_model.layers.18.mlp.up_proj",
+          "parameters": 65536
+        },
+        {
+          "module": "model.language_model.layers.18.mlp.down_proj",
+          "parameters": 65536
+        },
+        {
+          "module": "model.language_model.layers.19.self_attn.q_proj",
+          "parameters": 49152
+        },
+        {
+          "module": "model.language_model.layers.19.self_attn.k_proj",
+          "parameters": 20480
+        },
+        {
+          "module": "model.language_model.layers.19.self_attn.v_proj",
+          "parameters": 20480
+        },
+        {
+          "module": "model.language_model.layers.19.self_attn.o_proj",
+          "parameters": 32768
+        },
+        {
+          "module": "model.language_model.layers.19.mlp.gate_proj",
+          "parameters": 65536
+        },
+        {
+          "module": "model.language_model.layers.19.mlp.up_proj",
+          "parameters": 65536
+        },
+        {
+          "module": "model.language_model.layers.19.mlp.down_proj",
+          "parameters": 65536
+        },
+        {
+          "module": "model.language_model.layers.20.linear_attn.out_proj",
+          "parameters": 32768
+        },
+        {
+          "module": "model.language_model.layers.20.linear_attn.in_proj_qkv",
+          "parameters": 65536
+        },
+        {
+          "module": "model.language_model.layers.20.linear_attn.in_proj_z",
+          "parameters": 32768
+        },
+        {
+          "module": "model.language_model.layers.20.linear_attn.in_proj_b",
+          "parameters": 16512
+        },
+        {
+          "module": "model.language_model.layers.20.linear_attn.in_proj_a",
+          "parameters": 16512
+        },
+        {
+          "module": "model.language_model.layers.20.mlp.gate_proj",
+          "parameters": 65536
+        },
+        {
+          "module": "model.language_model.layers.20.mlp.up_proj",
+          "parameters": 65536
+        },
+        {
+          "module": "model.language_model.layers.20.mlp.down_proj",
+          "parameters": 65536
+        },
+        {
+          "module": "model.language_model.layers.21.linear_attn.out_proj",
+          "parameters": 32768
+        },
+        {
+          "module": "model.language_model.layers.21.linear_attn.in_proj_qkv",
+          "parameters": 65536
+        },
+        {
+          "module": "model.language_model.layers.21.linear_attn.in_proj_z",
+          "parameters": 32768
+        },
+        {
+          "module": "model.language_model.layers.21.linear_attn.in_proj_b",
+          "parameters": 16512
+        },
+        {
+          "module": "model.language_model.layers.21.linear_attn.in_proj_a",
+          "parameters": 16512
+        },
+        {
+          "module": "model.language_model.layers.21.mlp.gate_proj",
+          "parameters": 65536
+        },
+        {
+          "module": "model.language_model.layers.21.mlp.up_proj",
+          "parameters": 65536
+        },
+        {
+          "module": "model.language_model.layers.21.mlp.down_proj",
+          "parameters": 65536
+        },
+        {
+          "module": "model.language_model.layers.22.linear_attn.out_proj",
+          "parameters": 32768
+        },
+        {
+          "module": "model.language_model.layers.22.linear_attn.in_proj_qkv",
+          "parameters": 65536
+        },
+        {
+          "module": "model.language_model.layers.22.linear_attn.in_proj_z",
+          "parameters": 32768
+        },
+        {
+          "module": "model.language_model.layers.22.linear_attn.in_proj_b",
+          "parameters": 16512
+        },
+        {
+          "module": "model.language_model.layers.22.linear_attn.in_proj_a",
+          "parameters": 16512
+        },
+        {
+          "module": "model.language_model.layers.22.mlp.gate_proj",
+          "parameters": 65536
+        },
+        {
+          "module": "model.language_model.layers.22.mlp.up_proj",
+          "parameters": 65536
+        },
+        {
+          "module": "model.language_model.layers.22.mlp.down_proj",
+          "parameters": 65536
+        },
+        {
+          "module": "model.language_model.layers.23.self_attn.q_proj",
+          "parameters": 49152
+        },
+        {
+          "module": "model.language_model.layers.23.self_attn.k_proj",
+          "parameters": 20480
+        },
+        {
+          "module": "model.language_model.layers.23.self_attn.v_proj",
+          "parameters": 20480
+        },
+        {
+          "module": "model.language_model.layers.23.self_attn.o_proj",
+          "parameters": 32768
+        },
+        {
+          "module": "model.language_model.layers.23.mlp.gate_proj",
+          "parameters": 65536
+        },
+        {
+          "module": "model.language_model.layers.23.mlp.up_proj",
+          "parameters": 65536
+        },
+        {
+          "module": "model.language_model.layers.23.mlp.down_proj",
+          "parameters": 65536
+        }
+      ],
+      "excluded_linear_modules": [
+        "model.visual.blocks.0.attn.qkv",
+        "model.visual.blocks.0.attn.proj",
+        "model.visual.blocks.0.mlp.linear_fc1",
+        "model.visual.blocks.0.mlp.linear_fc2",
+        "model.visual.blocks.1.attn.qkv",
+        "model.visual.blocks.1.attn.proj",
+        "model.visual.blocks.1.mlp.linear_fc1",
+        "model.visual.blocks.1.mlp.linear_fc2",
+        "model.visual.blocks.2.attn.qkv",
+        "model.visual.blocks.2.attn.proj",
+        "model.visual.blocks.2.mlp.linear_fc1",
+        "model.visual.blocks.2.mlp.linear_fc2",
+        "model.visual.blocks.3.attn.qkv",
+        "model.visual.blocks.3.attn.proj",
+        "model.visual.blocks.3.mlp.linear_fc1",
+        "model.visual.blocks.3.mlp.linear_fc2",
+        "model.visual.blocks.4.attn.qkv",
+        "model.visual.blocks.4.attn.proj",
+        "model.visual.blocks.4.mlp.linear_fc1",
+        "model.visual.blocks.4.mlp.linear_fc2",
+        "model.visual.blocks.5.attn.qkv",
+        "model.visual.blocks.5.attn.proj",
+        "model.visual.blocks.5.mlp.linear_fc1",
+        "model.visual.blocks.5.mlp.linear_fc2",
+        "model.visual.blocks.6.attn.qkv",
+        "model.visual.blocks.6.attn.proj",
+        "model.visual.blocks.6.mlp.linear_fc1",
+        "model.visual.blocks.6.mlp.linear_fc2",
+        "model.visual.blocks.7.attn.qkv",
+        "model.visual.blocks.7.attn.proj",
+        "model.visual.blocks.7.mlp.linear_fc1",
+        "model.visual.blocks.7.mlp.linear_fc2",
+        "model.visual.blocks.8.attn.qkv",
+        "model.visual.blocks.8.attn.proj",
+        "model.visual.blocks.8.mlp.linear_fc1",
+        "model.visual.blocks.8.mlp.linear_fc2",
+        "model.visual.blocks.9.attn.qkv",
+        "model.visual.blocks.9.attn.proj",
+        "model.visual.blocks.9.mlp.linear_fc1",
+        "model.visual.blocks.9.mlp.linear_fc2",
+        "model.visual.blocks.10.attn.qkv",
+        "model.visual.blocks.10.attn.proj",
+        "model.visual.blocks.10.mlp.linear_fc1",
+        "model.visual.blocks.10.mlp.linear_fc2",
+        "model.visual.blocks.11.attn.qkv",
+        "model.visual.blocks.11.attn.proj",
+        "model.visual.blocks.11.mlp.linear_fc1",
+        "model.visual.blocks.11.mlp.linear_fc2",
+        "model.visual.blocks.12.attn.qkv",
+        "model.visual.blocks.12.attn.proj",
+        "model.visual.blocks.12.mlp.linear_fc1",
+        "model.visual.blocks.12.mlp.linear_fc2",
+        "model.visual.blocks.13.attn.qkv",
+        "model.visual.blocks.13.attn.proj",
+        "model.visual.blocks.13.mlp.linear_fc1",
+        "model.visual.blocks.13.mlp.linear_fc2",
+        "model.visual.blocks.14.attn.qkv",
+        "model.visual.blocks.14.attn.proj",
+        "model.visual.blocks.14.mlp.linear_fc1",
+        "model.visual.blocks.14.mlp.linear_fc2",
+        "model.visual.blocks.15.attn.qkv",
+        "model.visual.blocks.15.attn.proj",
+        "model.visual.blocks.15.mlp.linear_fc1",
+        "model.visual.blocks.15.mlp.linear_fc2",
+        "model.visual.blocks.16.attn.qkv",
+        "model.visual.blocks.16.attn.proj",
+        "model.visual.blocks.16.mlp.linear_fc1",
+        "model.visual.blocks.16.mlp.linear_fc2",
+        "model.visual.blocks.17.attn.qkv",
+        "model.visual.blocks.17.attn.proj",
+        "model.visual.blocks.17.mlp.linear_fc1",
+        "model.visual.blocks.17.mlp.linear_fc2",
+        "model.visual.blocks.18.attn.qkv",
+        "model.visual.blocks.18.attn.proj",
+        "model.visual.blocks.18.mlp.linear_fc1",
+        "model.visual.blocks.18.mlp.linear_fc2",
+        "model.visual.blocks.19.attn.qkv",
+        "model.visual.blocks.19.attn.proj",
+        "model.visual.blocks.19.mlp.linear_fc1",
+        "model.visual.blocks.19.mlp.linear_fc2",
+        "model.visual.blocks.20.attn.qkv",
+        "model.visual.blocks.20.attn.proj",
+        "model.visual.blocks.20.mlp.linear_fc1",
+        "model.visual.blocks.20.mlp.linear_fc2",
+        "model.visual.blocks.21.attn.qkv",
+        "model.visual.blocks.21.attn.proj",
+        "model.visual.blocks.21.mlp.linear_fc1",
+        "model.visual.blocks.21.mlp.linear_fc2",
+        "model.visual.blocks.22.attn.qkv",
+        "model.visual.blocks.22.attn.proj",
+        "model.visual.blocks.22.mlp.linear_fc1",
+        "model.visual.blocks.22.mlp.linear_fc2",
+        "model.visual.blocks.23.attn.qkv",
+        "model.visual.blocks.23.attn.proj",
+        "model.visual.blocks.23.mlp.linear_fc1",
+        "model.visual.blocks.23.mlp.linear_fc2",
+        "model.visual.merger.linear_fc1",
+        "model.visual.merger.linear_fc2",
+        "lm_head"
+      ],
+      "parameters": 8409600,
+      "parameter_bytes": 16819200,
+      "adamw_fp32_moment_bytes": 67276800,
+      "adamw_same_dtype_moment_bytes": 33638400
+    }
+  },
+  "loading_info": {
+    "missing_keys": [],
+    "unexpected_keys": [],
+    "mismatched_keys": [],
+    "error_msgs": []
+  },
+  "image_grids": [
+    [
+      1,
+      16,
+      16
+    ],
+    [
+      1,
+      16,
+      16
+    ],
+    [
+      1,
+      16,
+      16
+    ],
+    [
+      1,
+      16,
+      16
+    ],
+    [
+      1,
+      16,
+      16
+    ],
+    [
+      1,
+      16,
+      16
+    ],
+    [
+      1,
+      16,
+      16
+    ],
+    [
+      1,
+      16,
+      16
+    ]
+  ],
+  "token_mapping": {
+    "<|image_pad|>": 248056,
+    "<|vision_start|>": 248053,
+    "<|vision_end|>": 248054
+  },
+  "sample": [
+    "zero2cad100k-train",
+    "sample-20329",
+    "000",
+    "v000"
+  ],
+  "seconds": {
+    "load": 21.21322841499932,
+    "action_generation_and_feedback": 4.1702251710230485,
+    "live_complete_translation": 4.478115627018269
+  },
+  "selected_pointer": [
+    {
+      "index": 0,
+      "key": {
+        "kind": "FACE",
+        "owner": "body_000001",
+        "local_index": 0
+      }
+    },
+    {
+      "index": 0,
+      "key": {
+        "kind": "FACE",
+        "owner": "body_000001",
+        "local_index": 0
+      }
+    }
+  ],
+  "numeric_generated": [
+    "2.6373839378356934",
+    "2.667858362197876"
+  ],
+  "numeric_value_parity": {
+    "allclose": true,
+    "max_abs": 0.030474424362182617,
+    "relative_l2": 0.011554792523384094,
+    "atol": 0.08,
+    "rtol": 0.03
+  },
+  "generated_grammar": [
+    "<sp>",
+    "<sp>"
+  ],
+  "action_feedback_parity": [
+    {
+      "site": "image_prefill",
+      "allclose": true,
+      "max_abs": 0.0,
+      "relative_l2": 0.0,
+      "atol": 0.08,
+      "rtol": 0.03,
+      "grammar_argmax_equal": true,
+      "task_heads": {
+        "grammar": {
+          "allclose": true,
+          "max_abs": 0.0,
+          "relative_l2": 0.0,
+          "atol": 0.08,
+          "rtol": 0.03
+        },
+        "scalar": {
+          "allclose": true,
+          "max_abs": 0.0,
+          "relative_l2": 0.0,
+          "atol": 0.08,
+          "rtol": 0.03
+        },
+        "POINT3": {
+          "allclose": true,
+          "max_abs": 0.0,
+          "relative_l2": 0.0,
+          "atol": 0.08,
+          "rtol": 0.03
+        },
+        "VECTOR3": {
+          "allclose": true,
+          "max_abs": 0.0,
+          "relative_l2": 0.0,
+          "atol": 0.08,
+          "rtol": 0.03
+        },
+        "DIRECTION3": {
+          "allclose": true,
+          "max_abs": 0.0,
+          "relative_l2": 0.0,
+          "atol": 0.08,
+          "rtol": 0.03
+        },
+        "AXIS3": {
+          "allclose": true,
+          "max_abs": 0.0,
+          "relative_l2": 0.0,
+          "atol": 0.08,
+          "rtol": 0.03
+        },
+        "PLANE3": {
+          "allclose": true,
+          "max_abs": 0.0,
+          "relative_l2": 0.0,
+          "atol": 0.08,
+          "rtol": 0.03
+        },
+        "FRAME3": {
+          "allclose": true,
+          "max_abs": 0.0,
+          "relative_l2": 0.0,
+          "atol": 0.08,
+          "rtol": 0.03
+        }
+      }
+    },
+    {
+      "site": "pointer_marker",
+      "allclose": false,
+      "max_abs": 0.203125,
+      "relative_l2": 0.012192731723189354,
+      "atol": 0.08,
+      "rtol": 0.03,
+      "grammar_argmax_equal": true,
+      "task_heads": {
+        "grammar": {
+          "allclose": true,
+          "max_abs": 0.06995105743408203,
+          "relative_l2": 0.012159234844148159,
+          "atol": 0.08,
+          "rtol": 0.03
+        },
+        "scalar": {
+          "allclose": true,
+          "max_abs": 0.0033467113971710205,
+          "relative_l2": 0.06809581071138382,
+          "atol": 0.08,
+          "rtol": 0.03
+        },
+        "POINT3": {
+          "allclose": true,
+          "max_abs": 0.01723349094390869,
+          "relative_l2": 0.0117389727383852,
+          "atol": 0.08,
+          "rtol": 0.03
+        },
+        "VECTOR3": {
+          "allclose": true,
+          "max_abs": 0.053334712982177734,
+          "relative_l2": 0.013865172863006592,
+          "atol": 0.08,
+          "rtol": 0.03
+        },
+        "DIRECTION3": {
+          "allclose": true,
+          "max_abs": 0.021244525909423828,
+          "relative_l2": 0.006483500823378563,
+          "atol": 0.08,
+          "rtol": 0.03
+        },
+        "AXIS3": {
+          "allclose": true,
+          "max_abs": 0.014897823333740234,
+          "relative_l2": 0.005237463396042585,
+          "atol": 0.08,
+          "rtol": 0.03
+        },
+        "PLANE3": {
+          "allclose": true,
+          "max_abs": 0.030513525009155273,
+          "relative_l2": 0.007679621689021587,
+          "atol": 0.08,
+          "rtol": 0.03
+        },
+        "FRAME3": {
+          "allclose": true,
+          "max_abs": 0.03391122817993164,
+          "relative_l2": 0.00826314091682434,
+          "atol": 0.08,
+          "rtol": 0.03
+        }
+      }
+    },
+    {
+      "site": "pointer_feedback",
+      "allclose": false,
+      "max_abs": 0.21875,
+      "relative_l2": 0.01152043230831623,
+      "atol": 0.08,
+      "rtol": 0.03,
+      "grammar_argmax_equal": true,
+      "task_heads": {
+        "grammar": {
+          "allclose": true,
+          "max_abs": 0.053490281105041504,
+          "relative_l2": 0.010813865810632706,
+          "atol": 0.08,
+          "rtol": 0.03
+        },
+        "scalar": {
+          "allclose": true,
+          "max_abs": 0.030474424362182617,
+          "relative_l2": 0.011554792523384094,
+          "atol": 0.08,
+          "rtol": 0.03
+        },
+        "POINT3": {
+          "allclose": true,
+          "max_abs": 0.01983189582824707,
+          "relative_l2": 0.014948263764381409,
+          "atol": 0.08,
+          "rtol": 0.03
+        },
+        "VECTOR3": {
+          "allclose": true,
+          "max_abs": 0.018535375595092773,
+          "relative_l2": 0.0069718193262815475,
+          "atol": 0.08,
+          "rtol": 0.03
+        },
+        "DIRECTION3": {
+          "allclose": true,
+          "max_abs": 0.038046836853027344,
+          "relative_l2": 0.011621411889791489,
+          "atol": 0.08,
+          "rtol": 0.03
+        },
+        "AXIS3": {
+          "allclose": true,
+          "max_abs": 0.040882110595703125,
+          "relative_l2": 0.008187483064830303,
+          "atol": 0.08,
+          "rtol": 0.03
+        },
+        "PLANE3": {
+          "allclose": true,
+          "max_abs": 0.04438519477844238,
+          "relative_l2": 0.011677558533847332,
+          "atol": 0.08,
+          "rtol": 0.03
+        },
+        "FRAME3": {
+          "allclose": true,
+          "max_abs": 0.03704798221588135,
+          "relative_l2": 0.010380135849118233,
+          "atol": 0.08,
+          "rtol": 0.03
+        }
+      },
+      "pointer_scores": {
+        "allclose": true,
+        "max_abs": 0.01899126172065735,
+        "relative_l2": 0.009051388129591942,
+        "atol": 0.08,
+        "rtol": 0.03
+      }
+    },
+    {
+      "site": "numeric_feedback",
+      "allclose": false,
+      "max_abs": 0.2109375,
+      "relative_l2": 0.011384195648133755,
+      "atol": 0.08,
+      "rtol": 0.03,
+      "grammar_argmax_equal": true,
+      "task_heads": {
+        "grammar": {
+          "allclose": true,
+          "max_abs": 0.07394349575042725,
+          "relative_l2": 0.01230941154062748,
+          "atol": 0.08,
+          "rtol": 0.03
+        },
+        "scalar": {
+          "allclose": true,
+          "max_abs": 0.009666681289672852,
+          "relative_l2": 0.003494319273158908,
+          "atol": 0.08,
+          "rtol": 0.03
+        },
+        "POINT3": {
+          "allclose": true,
+          "max_abs": 0.03526043891906738,
+          "relative_l2": 0.018884863704442978,
+          "atol": 0.08,
+          "rtol": 0.03
+        },
+        "VECTOR3": {
+          "allclose": true,
+          "max_abs": 0.028733491897583008,
+          "relative_l2": 0.007854948751628399,
+          "atol": 0.08,
+          "rtol": 0.03
+        },
+        "DIRECTION3": {
+          "allclose": true,
+          "max_abs": 0.0504915714263916,
+          "relative_l2": 0.013274874538183212,
+          "atol": 0.08,
+          "rtol": 0.03
+        },
+        "AXIS3": {
+          "allclose": true,
+          "max_abs": 0.02211308479309082,
+          "relative_l2": 0.006499719340354204,
+          "atol": 0.08,
+          "rtol": 0.03
+        },
+        "PLANE3": {
+          "allclose": true,
+          "max_abs": 0.051191091537475586,
+          "relative_l2": 0.011092272587120533,
+          "atol": 0.08,
+          "rtol": 0.03
+        },
+        "FRAME3": {
+          "allclose": true,
+          "max_abs": 0.05473583936691284,
+          "relative_l2": 0.014462372288107872,
+          "atol": 0.08,
+          "rtol": 0.03
+        }
+      },
+      "pointer_scores": {
+        "allclose": true,
+        "max_abs": 0.021786093711853027,
+        "relative_l2": 0.01190885528922081,
+        "atol": 0.08,
+        "rtol": 0.03
+      }
+    },
+    {
+      "site": "generated_grammar",
+      "allclose": true,
+      "max_abs": 0.21875,
+      "relative_l2": 0.010959305800497532,
+      "atol": 0.08,
+      "rtol": 0.03,
+      "grammar_argmax_equal": true,
+      "task_heads": {
+        "grammar": {
+          "allclose": true,
+          "max_abs": 0.0642092227935791,
+          "relative_l2": 0.010983179323375225,
+          "atol": 0.08,
+          "rtol": 0.03
+        },
+        "scalar": {
+          "allclose": true,
+          "max_abs": 0.013522148132324219,
+          "relative_l2": 0.004867555107921362,
+          "atol": 0.08,
+          "rtol": 0.03
+        },
+        "POINT3": {
+          "allclose": true,
+          "max_abs": 0.03113555908203125,
+          "relative_l2": 0.014378031715750694,
+          "atol": 0.08,
+          "rtol": 0.03
+        },
+        "VECTOR3": {
+          "allclose": true,
+          "max_abs": 0.024280548095703125,
+          "relative_l2": 0.007469428237527609,
+          "atol": 0.08,
+          "rtol": 0.03
+        },
+        "DIRECTION3": {
+          "allclose": true,
+          "max_abs": 0.008814096450805664,
+          "relative_l2": 0.0029777155723422766,
+          "atol": 0.08,
+          "rtol": 0.03
+        },
+        "AXIS3": {
+          "allclose": true,
+          "max_abs": 0.029754161834716797,
+          "relative_l2": 0.008129128254950047,
+          "atol": 0.08,
+          "rtol": 0.03
+        },
+        "PLANE3": {
+          "allclose": true,
+          "max_abs": 0.04723548889160156,
+          "relative_l2": 0.013237345963716507,
+          "atol": 0.08,
+          "rtol": 0.03
+        },
+        "FRAME3": {
+          "allclose": true,
+          "max_abs": 0.04187452793121338,
+          "relative_l2": 0.012123709544539452,
+          "atol": 0.08,
+          "rtol": 0.03
+        }
+      },
+      "pointer_scores": {
+        "allclose": true,
+        "max_abs": 0.01586151123046875,
+        "relative_l2": 0.010028324089944363,
+        "atol": 0.08,
+        "rtol": 0.03
+      }
+    }
+  ],
+  "generation_decisions": [
+    [
+      {
+        "category": "typed_pointer",
+        "kind": "FACE",
+        "role": "support",
+        "candidate_index": 0,
+        "candidate_count": 6,
+        "key": {
+          "kind": "FACE",
+          "owner": "body_000001",
+          "local_index": 0
+        }
+      },
+      {
+        "category": "numeric",
+        "numeric_kind": "LENGTH",
+        "record_type": "scalar",
+        "model_value": "2.6373839378356934",
+        "value": "2.6373839378356934",
+        "numeric_feedback_format": "raw"
+      },
+      {
+        "category": "grammar",
+        "choices": [
+          "<sp>",
+          "<se>"
+        ],
+        "prediction": "<sp>"
+      }
+    ],
+    [
+      {
+        "category": "typed_pointer",
+        "kind": "FACE",
+        "role": "support",
+        "candidate_index": 0,
+        "candidate_count": 6,
+        "key": {
+          "kind": "FACE",
+          "owner": "body_000001",
+          "local_index": 0
+        }
+      },
+      {
+        "category": "numeric",
+        "numeric_kind": "LENGTH",
+        "record_type": "scalar",
+        "model_value": "2.667858362197876",
+        "value": "2.667858362197876",
+        "numeric_feedback_format": "raw"
+      },
+      {
+        "category": "grammar",
+        "choices": [
+          "<sp>",
+          "<se>"
+        ],
+        "prediction": "<sp>"
+      }
+    ]
+  ],
+  "live_action": {
+    "atoms": [
+      "<st>",
+      "<body_ptr>",
+      "TranslateTransform",
+      "<vec>",
+      "0.8119872808456421",
+      "-0.1863185167312622",
+      "-2.3265380859375",
+      "<es>"
+    ],
+    "pointers": [
+      {
+        "index": 0,
+        "key": {
+          "kind": "BODY",
+          "owner": "body_000001",
+          "local_index": 0
+        }
+      }
+    ],
+    "committed": true,
+    "feature_id": "transform_000001",
+    "decisions": [
+      {
+        "category": "grammar",
+        "choices": [
+          "<st>"
+        ],
+        "prediction": "<st>"
+      },
+      {
+        "category": "grammar",
+        "choices": [
+          "<body_ptr>"
+        ],
+        "prediction": "<body_ptr>"
+      },
+      {
+        "category": "typed_pointer",
+        "kind": "BODY",
+        "role": "input_bodies[0]",
+        "candidate_index": 0,
+        "candidate_count": 1,
+        "key": {
+          "kind": "BODY",
+          "owner": "body_000001",
+          "local_index": 0
+        }
+      },
+      {
+        "category": "grammar",
+        "choices": [
+          "TranslateTransform"
+        ],
+        "prediction": "TranslateTransform"
+      },
+      {
+        "category": "grammar",
+        "choices": [
+          "<vec>"
+        ],
+        "prediction": "<vec>"
+      },
+      {
+        "category": "record",
+        "record_type": "VECTOR3",
+        "values": [
+          0.8119872808456421,
+          -0.1863185167312622,
+          -2.3265380859375
+        ]
+      },
+      {
+        "category": "numeric",
+        "numeric_kind": "SCALAR",
+        "record_type": "VECTOR3",
+        "model_value": "0.8119872808456421",
+        "value": "0.8119872808456421",
+        "numeric_feedback_format": "raw"
+      },
+      {
+        "category": "numeric",
+        "numeric_kind": "SCALAR",
+        "record_type": "VECTOR3",
+        "model_value": "-0.1863185167312622",
+        "value": "-0.1863185167312622",
+        "numeric_feedback_format": "raw"
+      },
+      {
+        "category": "numeric",
+        "numeric_kind": "SCALAR",
+        "record_type": "VECTOR3",
+        "model_value": "-2.3265380859375",
+        "value": "-2.3265380859375",
+        "numeric_feedback_format": "raw"
+      },
+      {
+        "category": "grammar",
+        "choices": [
+          "<es>"
+        ],
+        "prediction": "<es>"
+      }
+    ],
+    "scope": "prescribed TranslateTransform grammar; model BODY and VECTOR3"
+  },
+  "peak_allocated_bytes": 4692725760,
+  "status": "passed_requested_phases",
+  "artifact_directory": "/mnt/afs/L202500475/Pointer-CAD-qwen35-backbone-20261102/outputs/qwen35-validation/run-t16RMY"
+}
