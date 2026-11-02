@@ -152,7 +152,11 @@ class NumericTargetConfig:
     role_scales: dict = field(default_factory=lambda: dict(length=.1, angle=math.pi,
         direction=1., scalar=1., knot=None, weight=None, integer=None))
 
+    role_transforms: dict = field(default_factory=dict)
+
     def __post_init__(self):
+        if any(k not in ROLES or v not in ("linear", "asinh", "log") for k,v in self.role_transforms.items()):
+            raise ValueError("unsupported numeric role transform")
         if self.mode not in ("T0", "T1") or set(self.role_scales) != set(ROLES):
             raise ValueError("target mode/role registry mismatch")
         for role, value in self.role_scales.items():
@@ -171,10 +175,31 @@ class NumericTargetConfig:
         return torch.tensor(values, device=device, dtype=torch.float32)
 
     def encode(self, values, roles):
-        return values.float() / self.scales(roles, values.device).reshape(values.shape)
+        result = values.float() / self.scales(roles, values.device).reshape(values.shape)
+        flat = result.reshape(-1)
+        columns = []
+        for i,role in enumerate(roles):
+            transform = self.role_transforms.get(role, "linear") if self.mode == "T1" else "linear"
+            value = flat[i]
+            if transform == "log":
+                if not bool(value > 0): raise ValueError("log weight target must be strictly positive")
+                value = value.log()
+            elif transform == "asinh": value = value.asinh()
+            columns.append(value)
+        return torch.stack(columns).reshape(values.shape) if columns else result
 
     def decode(self, values, roles):
-        return values.float() * self.scales(roles, values.device).reshape(values.shape)
+        flat = values.float().reshape(-1)
+        columns = []
+        for i,role in enumerate(roles):
+            transform = self.role_transforms.get(role, "linear") if self.mode == "T1" else "linear"
+            value = flat[i]
+            if transform == "log": value = value.exp()
+            elif transform == "asinh": value = value.sinh()
+            columns.append(value)
+        result = torch.stack(columns).reshape(values.shape) if columns else values.float()
+        # No clipping/repair: overflow and invalid geometry remain explicit failures.
+        return result * self.scales(roles, values.device).reshape(values.shape)
 
 
 def source_role(source):
@@ -190,3 +215,19 @@ def record_roles(kind):
     if kind == "VECTOR3": return ["length"] * 3
     if kind == "ROTATION3": return ["angle"] * 3
     raise ValueError(f"unconfigured structured numeric target: {kind}")
+
+
+def configure_integer_head(model, classes=257, seed=20261102):
+    """Bounded research categorical integers; unchanged causal numeric slot.
+
+    Values outside this explicit vocabulary fail admission, never clamp. This
+    candidate is not the universal production representation for arbitrary counts.
+    """
+    if not 2 <= classes <= 8193: raise ValueError("unsupported integer vocabulary")
+    if getattr(model, "numeric_integer_head", None) is not None:
+        if model.numeric_integer_head.out_features != classes: raise ValueError("integer classes differ")
+        return
+    with torch.random.fork_rng(devices=[]):
+        torch.manual_seed(seed)
+        head = nn.Linear(model.hidden_dim, classes)
+    model.numeric_integer_head = head.to(device=next(model.parameters()).device)

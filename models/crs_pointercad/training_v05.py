@@ -214,6 +214,16 @@ def _training_action_loss_certified(model, sequence, supervision, action_index, 
                 robust_root = F.smooth_l1_loss(scalar_predictions.float(), normalized_targets,
                                                beta=1.0, reduction="none")
                 per_scalar = torch.where(root_mask, robust_root, per_scalar)
+            integer_head = getattr(model, "numeric_integer_head", None)
+            integer_offsets = [j for j,r in enumerate(scalar_roles) if r == "integer"]
+            if integer_head is not None and integer_offsets:
+                integer_labels = scalar_targets[integer_offsets]
+                if not torch.equal(integer_labels, integer_labels.round()) or bool((integer_labels < 0).any()) or bool((integer_labels >= integer_head.out_features).any()):
+                    raise ValueError("integer target outside explicit categorical vocabulary; no clamp")
+                integer_hidden = torch.stack([output.hidden_states[0, local(sequence.scalar_positions[scalar_indices[j]].model_position)] for j in integer_offsets])
+                integer_logits = integer_head(integer_hidden.to(integer_head.weight.dtype)).float()
+                per_scalar = per_scalar.clone()
+                per_scalar[integer_offsets] = F.cross_entropy(integer_logits, integer_labels.long(), reduction="none")
             scalar_loss = per_scalar.mean()
         else:
             scalar_loss = output.hidden_states.sum() * 0.0
@@ -236,6 +246,9 @@ def _training_action_loss_certified(model, sequence, supervision, action_index, 
             scalar_predictions = target_config.decode(scalar_predictions, scalar_roles)
             record_predictions = {k: target_config.decode(v, [source_role(c) for c in record_sources[k]])
                                   for k,v in record_predictions.items()}
+        if scalar_indices and getattr(model, "numeric_integer_head", None) is not None and integer_offsets:
+            scalar_predictions = scalar_predictions.clone()
+            scalar_predictions[integer_offsets] = integer_logits.argmax(-1).float()
         loss, metrics = model.loss(grammar_logits=grammar_logits, grammar_targets=grammar_targets,
                                    pointer_logits=(), pointer_positive=(),
                                    scalar_loss=scalar_loss, record_loss=record_loss,

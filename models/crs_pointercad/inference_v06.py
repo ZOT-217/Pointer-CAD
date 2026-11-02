@@ -683,8 +683,12 @@ class ModelPredictorV06:
                 self.record_type = None
         else:
             hidden = self._hidden().to(self.model.numeric_heads.scalar.weight.dtype)
-            prediction = self.model.numeric_heads.scalar(hidden).float().reshape(1)
-            if getattr(self.model, "numeric_target_config", None):
+            integer_head = getattr(self.model, "numeric_integer_head", None)
+            if kind == "INTEGER" and integer_head is not None:
+                prediction = integer_head(hidden.to(integer_head.weight.dtype)).float().argmax(-1).reshape(1).float()
+            else:
+                prediction = self.model.numeric_heads.scalar(hidden).float().reshape(1)
+            if getattr(self.model, "numeric_target_config", None) and not (kind == "INTEGER" and integer_head is not None):
                 from .numeric_v2 import numeric_role as role_for
                 prediction = self.model.numeric_target_config.decode(prediction, [numeric_role or role_for(kind)])
             value = float(prediction.item())

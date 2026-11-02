@@ -1,0 +1,24 @@
+{
+  "production_approved": false,
+  "decision": "NO-GO",
+  "backbone": "Qwen3.5-2B",
+  "initialization_id": "pre500k-a8843bcf99455af68fb9d8cb",
+  "reference_contracts": [
+    "sketch-v2.1 shared vertices",
+    "N1 length feedback0.05m",
+    "T1 length target0.1m",
+    "CandidateKey identity",
+    "inherited token positions/action offsets/source maps/remapping"
+  ],
+  "proven_repair": "paired EDGE no-repeat; repeated FACE allowed",
+  "next_candidate_pointer_objective": "single_target_ce",
+  "gnn_benefit": "not demonstrated",
+  "A_plus": "not adopted",
+  "numeric_integer_classes": 257,
+  "numeric_production_coverage": "fails CP2051/knot-count2058",
+  "frozen_research_configs": [
+    "configs/numeric-resume.json",
+    "configs/pointer-resume.json",
+    "experiments/numeric-02/config.json"
+  ]
+}

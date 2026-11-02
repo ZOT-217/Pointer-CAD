@@ -43,8 +43,11 @@ def selection_role(operation: str, field_path: str, kind: str, action_id=0) -> S
     if operation == "chamfer" and pair:
         # The pair is an ordered logical unit. Schema does not establish a
         # unique FACE constraint; neither component is independently shuffled.
+        # The executor rejects duplicate seed EDGE references. The incident
+        # FACE may legally repeat across distinct EDGE/FACE units.
+        unique = kind == "EDGE" and pair[2] == "edge"
         return SelectionRole(action_id, "input_entities.edge_sides", pair[2], kind,
-                             "paired", False, int(pair[1]), pair[2])
+                             "paired", unique, int(pair[1]), pair[2])
     match = re.fullmatch(r"(.+)\[(\d+)\]", field_path)
     root = match[1] if match else field_path
     unit = int(match[2]) if match else None

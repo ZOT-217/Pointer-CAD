@@ -24,16 +24,12 @@ from models.crs_pointercad.eligibility import operation_local_mask
 from scripts.train_pointer_v05_scaleup import uvnet_bn_batch_stats
 
 VARIANTS={
- 'P1':dict(mode='P1',random_order=False,objective='bce',gnn=False,scale=.1),
- 'P1-R':dict(mode='P1',random_order=True,objective='bce',gnn=False,scale=.1),
- 'P3-BCE':dict(mode='P3',random_order=False,objective='bce',gnn=False,scale=.1),
- 'P3-BCE-R':dict(mode='P3',random_order=True,objective='bce',gnn=False,scale=.1),
- 'P3-Softmax-R':dict(mode='P3',random_order=True,objective='softmax',gnn=False,scale=.1),
- 'P1-GNN-0.1':dict(mode='P1',random_order=False,objective='bce',gnn=True,scale=.1),
- 'P1-GNN-0.01':dict(mode='P1',random_order=False,objective='bce',gnn=True,scale=.01),
+ 'P0':dict(mode='P1',random_order=False,objective='bce',gnn=False,scale=.1,feedback='raw'),
+ 'P1':dict(mode='P1',random_order=False,objective='bce',gnn=True,scale=.1,feedback='graph_enriched'),
+ 'P2':dict(mode='P3',random_order=False,objective='softmax',gnn=True,scale=.1,feedback='graph_enriched'),
 }
-
-VARIANTS['P1-GNN-feedback'] = dict(mode='P1',random_order=False,objective='bce',gnn=True,scale=.1,feedback='raw')
+# For non-remaining-set arms, remaining_set_loss uses single-target CE;
+# the bce selector is ignored for their non-multi slots.
 
 def setup(model,c):
     configure_pointer(model,c['mode'],random_order=c['random_order'],objective=c['objective']);model.gnn_candidate_context=c['gnn'];model.gnn_context_scale=c['scale'];model.gnn_feedback_mode=c.get('feedback','graph_enriched' if c['gnn'] else 'raw')
@@ -131,7 +127,7 @@ class Study:
 def main():
     p=argparse.ArgumentParser();p.add_argument('--cohort',type=Path,required=True);p.add_argument('--output',type=Path,required=True)
     p.add_argument('--factory',help='Session 1 integration module:function');p.add_argument('--initialization',type=Path)
-    p.add_argument('--legacy-checkpoint',type=Path);p.add_argument('--variants',nargs='+',choices=list(VARIANTS),default=['P1-GNN-0.1','P1-GNN-0.01','P1-GNN-feedback','P1']);p.add_argument('--updates',type=int,default=50);p.add_argument('--actions-per-update',type=int,default=4);p.add_argument('--lr',type=float,default=1e-4);p.add_argument('--seed',type=int,default=173);p.add_argument('--device',default='cuda:0');p.add_argument('--stress-only',action='store_true');p.add_argument('--stress-samples',nargs='*');p.add_argument('--filters',nargs='+',choices=['off','owner','active_counterfactual'],default=['off','owner','active_counterfactual'])
+    p.add_argument('--legacy-checkpoint',type=Path);p.add_argument('--variants',nargs='+',choices=list(VARIANTS),default=['P0','P1','P2']);p.add_argument('--updates',type=int,default=50);p.add_argument('--actions-per-update',type=int,default=4);p.add_argument('--lr',type=float,default=1e-4);p.add_argument('--seed',type=int,default=173);p.add_argument('--device',default='cuda:0');p.add_argument('--stress-only',action='store_true');p.add_argument('--stress-samples',nargs='*');p.add_argument('--filters',nargs='+',choices=['off','owner','active_counterfactual'],default=['off','owner','active_counterfactual'])
     p.add_argument('--shared-budget',type=int,default=350)
     p.add_argument('--role-overrides',type=Path)
     a=p.parse_args();
@@ -172,8 +168,8 @@ def main():
         assert not {tuple(r['identity']) for r in train}&{tuple(r['identity']) for r in held+stress}
         # All trainables AND Native BN buffers reset, including previously untrained GNN.
         names={n for n,p in model.named_parameters() if p.requires_grad}|{n for n,b in model.named_buffers()};initial={n:t.detach().cpu().clone() for n,t in model.state_dict().items() if n in names}
-        setup(model,VARIANTS['P1']);study.teacher(held,'initial');decode_rows=[r for r in held if r['bucket'].startswith(('long','medium'))][:8]
-        study.decode(decode_rows,'initial',modes=('off',))
+        setup(model,VARIANTS['P0']);study.teacher(held,'initial_P0');decode_rows=[r for r in held if r['bucket'].startswith(('long','medium'))][:8]
+        study.decode(decode_rows,'initial_P0',modes=('off',))
         for variant in a.variants:
             model.load_state_dict(initial,strict=False);setup(model,VARIANTS[variant]);model.pointer_order_generator=torch.Generator().manual_seed(a.seed)
             optimizer=torch.optim.AdamW([p for p in model.parameters() if p.requires_grad],lr=a.lr)
@@ -188,8 +184,12 @@ def main():
                 norm=torch.nn.utils.clip_grad_norm_(model.parameters(),1);optimizer.step();model.query_heads.clamp_parameters()
                 for n,p in model.named_parameters():
                     if n in stats:stats[n]['update_norm']=float((p.detach()-gnn_before[n]).float().norm());stats[n]['adam_step']=int(optimizer.state.get(p,{}).get('step',0))
+                if (step+1)%25==0:
+                    torch.save(dict(model={n:t.detach().cpu() for n,t in model.state_dict().items() if n in names},metadata=metadata,variant=variant,updates=step+1,optimizer=optimizer.state_dict()),a.output/(variant+'-latest.pt'))
                 study.emit(dict(phase='optimizer',variant=variant,step=step+1,loss=sum(losses),gradient_norm=float(norm),gnn=stats,seconds=time.perf_counter()-start))
-            study.teacher(held,variant);study.decode(decode_rows,variant,modes=('off',));study.decode(stress,variant,modes=('off','owner'))
+            study.teacher(held,variant);study.decode(decode_rows,variant,modes=('off',));study.decode(sorted(stress,key=lambda r:r['bank'],reverse=True),variant,modes=('off',))
+            from models.crs_pointercad.backbone_qwen35 import checkpoint_payload
+            portable=checkpoint_payload(model,list(grammar),global_step=a.updates);portable.update(variant=variant,optimizer=optimizer.state_dict());torch.save(portable,a.output/(variant+'-portable.pt'))
             torch.save(dict(model={n:t.detach().cpu() for n,t in model.state_dict().items() if n in names},metadata=metadata,variant=variant,config=VARIANTS[variant],updates=a.updates,optimizer=optimizer.state_dict()),a.output/(variant+'.pt'))
             del optimizer
         study.emit(dict(phase='complete',effective_updates=a.updates*len(a.variants)))

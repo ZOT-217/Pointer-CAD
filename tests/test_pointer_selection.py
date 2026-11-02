@@ -46,6 +46,16 @@ def test_pairs_repeated_faces_boolean_roles_single_ordered():
         assert role.semantics == 'paired' and role.unit_id == i
         assert state.valid_mask(b, role).all()
         state.observe(b, role, index, enforce=True)
+    edge_bank = bank('EDGE')
+    edge_role = selection_role('ChamferFeature', 'input_entities.edge_sides[0].edge', 'EDGE')
+    assert edge_role.semantics == 'paired' and edge_role.unique
+    state.observe(edge_bank, edge_role, 0, enforce=True)
+    assert not state.valid_mask(edge_bank, edge_role)[0]
+    face_bank = bank('FACE')
+    face_role = selection_role('ChamferFeature', 'input_entities.edge_sides[0].distance_one_face', 'FACE')
+    assert not face_role.unique
+    state.observe(face_bank, face_role, 0, enforce=True)
+    assert state.valid_mask(face_bank, face_role)[0]
     b = bank('BODY')
     target = selection_role('<sbool>', 'target_bodies[0]', 'BODY')
     tool = selection_role('<sbool>', 'tool_bodies[0]', 'BODY')

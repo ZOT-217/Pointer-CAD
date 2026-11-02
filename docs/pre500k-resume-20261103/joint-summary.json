@@ -1,0 +1,164 @@
+[
+  {
+    "label": "ordinary-Sketch",
+    "identity": [
+      "zero2cad100k-train",
+      "sample-09933",
+      "000",
+      "v000"
+    ],
+    "protocol": "C: predicted continuation from GT history; first sketches have no GT history",
+    "checkpoint": "/mnt/afs/L202500475/experiments/pre500k-final-validation-resume-20261103/experiments/numeric-02/step60.pt",
+    "prefix_actions": 0,
+    "termination": "prediction_or_grammar_failure",
+    "failure": {
+      "code": "semantic_validation",
+      "message": "semantic_validation at atom 65: NURBS knots must be nondecreasing",
+      "stage": "grammar"
+    },
+    "grammar_termination_success": false,
+    "numeric_validity": false,
+    "sketch_connectivity": null,
+    "predicted_pointer_count": 0,
+    "committed_predicted_actions": 0,
+    "executor_success": false,
+    "new_predicted_STEP_success": false,
+    "GT_prefix_partial_STEP": null,
+    "trace": "/mnt/afs/L202500475/experiments/pre500k-final-validation-resume-20261103/experiments/joint-numeric60/ordinary-Sketch/generation-trace.json"
+  },
+  {
+    "label": "heldout-NURBS",
+    "identity": [
+      "cadquarry-100k",
+      "profiled_462d55ba_47622",
+      "000",
+      "v000"
+    ],
+    "protocol": "C: predicted continuation from GT history; first sketches have no GT history",
+    "checkpoint": "/mnt/afs/L202500475/experiments/pre500k-final-validation-resume-20261103/experiments/numeric-02/step60.pt",
+    "prefix_actions": 0,
+    "termination": "prediction_or_grammar_failure",
+    "failure": {
+      "code": "semantic_validation",
+      "message": "semantic_validation at atom 65: NURBS knots must be nondecreasing",
+      "stage": "grammar"
+    },
+    "grammar_termination_success": false,
+    "numeric_validity": false,
+    "sketch_connectivity": null,
+    "predicted_pointer_count": 0,
+    "committed_predicted_actions": 0,
+    "executor_success": false,
+    "new_predicted_STEP_success": false,
+    "GT_prefix_partial_STEP": null,
+    "trace": "/mnt/afs/L202500475/experiments/pre500k-final-validation-resume-20261103/experiments/joint-numeric60/heldout-NURBS/generation-trace.json"
+  },
+  {
+    "label": "multi-Action",
+    "identity": [
+      "zero2cad100k-train",
+      "sample-09933",
+      "000",
+      "v000"
+    ],
+    "protocol": "C: predicted continuation from GT history; first sketches have no GT history",
+    "checkpoint": "/mnt/afs/L202500475/experiments/pre500k-final-validation-resume-20261103/experiments/numeric-02/step60.pt",
+    "prefix_actions": 12,
+    "termination": "prediction_or_grammar_failure",
+    "failure": {
+      "code": "semantic_validation",
+      "message": "semantic_validation at atom 65: NURBS knots must be nondecreasing",
+      "stage": "grammar"
+    },
+    "grammar_termination_success": false,
+    "numeric_validity": false,
+    "sketch_connectivity": null,
+    "predicted_pointer_count": 0,
+    "committed_predicted_actions": 0,
+    "executor_success": false,
+    "new_predicted_STEP_success": false,
+    "GT_prefix_partial_STEP": "/mnt/afs/L202500475/experiments/pre500k-final-validation-resume-20261103/experiments/joint-numeric60/multi-Action/partial.step",
+    "trace": "/mnt/afs/L202500475/experiments/pre500k-final-validation-resume-20261103/experiments/joint-numeric60/multi-Action/generation-trace.json"
+  },
+  {
+    "label": "fillet",
+    "identity": [
+      "zero2cad100k-train",
+      "sample-23003",
+      "000",
+      "v000"
+    ],
+    "protocol": "C: predicted continuation from GT history; first sketches have no GT history",
+    "checkpoint": "/mnt/afs/L202500475/experiments/pre500k-final-validation-resume-20261103/experiments/numeric-02/step60.pt",
+    "prefix_actions": 3,
+    "termination": "prediction_or_grammar_failure",
+    "failure": {
+      "code": "semantic_validation",
+      "message": "semantic_validation at atom 65: NURBS knots must be nondecreasing",
+      "stage": "grammar"
+    },
+    "grammar_termination_success": false,
+    "numeric_validity": false,
+    "sketch_connectivity": null,
+    "predicted_pointer_count": 0,
+    "committed_predicted_actions": 0,
+    "executor_success": false,
+    "new_predicted_STEP_success": false,
+    "GT_prefix_partial_STEP": "/mnt/afs/L202500475/experiments/pre500k-final-validation-resume-20261103/experiments/joint-numeric60-retry/fillet/partial.step",
+    "trace": "/mnt/afs/L202500475/experiments/pre500k-final-validation-resume-20261103/experiments/joint-numeric60-retry/fillet/generation-trace.json"
+  },
+  {
+    "label": "large-bank",
+    "identity": [
+      "zero2cad100k-train",
+      "sample-67380",
+      "000",
+      "v000"
+    ],
+    "protocol": "C: predicted continuation from GT history; first sketches have no GT history",
+    "checkpoint": "/mnt/afs/L202500475/experiments/pre500k-final-validation-resume-20261103/experiments/numeric-02/step60.pt",
+    "prefix_actions": 104,
+    "termination": "timeout",
+    "failure": {
+      "code": "sample_wall_time",
+      "message": "sample exceeded 120s wall-time limit",
+      "stage": "timeout"
+    },
+    "grammar_termination_success": false,
+    "numeric_validity": null,
+    "sketch_connectivity": null,
+    "predicted_pointer_count": 0,
+    "committed_predicted_actions": 0,
+    "executor_success": false,
+    "new_predicted_STEP_success": false,
+    "GT_prefix_partial_STEP": null,
+    "trace": "/mnt/afs/L202500475/experiments/pre500k-final-validation-resume-20261103/experiments/joint-numeric60-retry/large-bank/generation-trace.json"
+  },
+  {
+    "label": "EDGE-FACE",
+    "identity": [
+      "zero2cad100k-train",
+      "sample-29468",
+      "000",
+      "v000"
+    ],
+    "protocol": "C: predicted continuation from GT history; first sketches have no GT history",
+    "checkpoint": "/mnt/afs/L202500475/experiments/pre500k-final-validation-resume-20261103/experiments/numeric-02/step60.pt",
+    "prefix_actions": 2,
+    "termination": "prediction_or_grammar_failure",
+    "failure": {
+      "code": "semantic_validation",
+      "message": "semantic_validation at atom 65: NURBS knots must be nondecreasing",
+      "stage": "grammar"
+    },
+    "grammar_termination_success": false,
+    "numeric_validity": false,
+    "sketch_connectivity": null,
+    "predicted_pointer_count": 0,
+    "committed_predicted_actions": 0,
+    "executor_success": false,
+    "new_predicted_STEP_success": false,
+    "GT_prefix_partial_STEP": "/mnt/afs/L202500475/experiments/pre500k-final-validation-resume-20261103/experiments/joint-numeric60/EDGE-FACE/partial.step",
+    "trace": "/mnt/afs/L202500475/experiments/pre500k-final-validation-resume-20261103/experiments/joint-numeric60/EDGE-FACE/generation-trace.json"
+  }
+]

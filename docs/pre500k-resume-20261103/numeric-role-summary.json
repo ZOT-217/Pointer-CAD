@@ -1,0 +1,104 @@
+{
+  "train": {
+    "roles": {
+      "control_points_count": {
+        "n": 6,
+        "MAE": 56.0,
+        "exact": 0.3333333333333333,
+        "records": 6
+      },
+      "coordinates": {
+        "n": 738,
+        "MAE": 0.04919333001745138,
+        "exact": 0.0,
+        "records": 6
+      },
+      "degree": {
+        "n": 6,
+        "MAE": 1.0,
+        "exact": 0.3333333333333333,
+        "records": 6
+      },
+      "knot": {
+        "n": 367,
+        "MAE": 168.84867388605264,
+        "exact": 0.0,
+        "records": 6
+      },
+      "knots_count": {
+        "n": 6,
+        "MAE": 56.166666666666664,
+        "exact": 0.5,
+        "records": 6
+      },
+      "weight": {
+        "n": 349,
+        "MAE": 0.7591613211741078,
+        "exact": 0.0,
+        "records": 6
+      }
+    },
+    "knot_curves": 6,
+    "nondecreasing_predicted_knot_curves": 1
+  },
+  "heldout": {
+    "roles": {
+      "control_points_count": {
+        "n": 72,
+        "MAE": 1.1666666666666667,
+        "exact": 0.05555555555555555,
+        "records": 6
+      },
+      "coordinates": {
+        "n": 338,
+        "MAE": 0.028120985696631257,
+        "exact": 0.0,
+        "records": 6
+      },
+      "degree": {
+        "n": 72,
+        "MAE": 2.0694444444444446,
+        "exact": 0.05555555555555555,
+        "records": 6
+      },
+      "knot": {
+        "n": 430,
+        "MAE": 9.69702244754232,
+        "exact": 0.0,
+        "records": 6
+      },
+      "knots_count": {
+        "n": 72,
+        "MAE": 1.5277777777777777,
+        "exact": 0.2361111111111111,
+        "records": 6
+      },
+      "weight": {
+        "n": 215,
+        "MAE": 1.0924150234044985,
+        "exact": 0.0,
+        "records": 6
+      }
+    },
+    "knot_curves": 72,
+    "nondecreasing_predicted_knot_curves": 1
+  },
+  "ordinary-control": {
+    "roles": {
+      "coordinates": {
+        "n": 10,
+        "MAE": 0.03459221341088414,
+        "exact": 0.0,
+        "records": 2
+      },
+      "radius": {
+        "n": 1,
+        "MAE": 0.06438338473439217,
+        "exact": 0.0,
+        "records": 1
+      }
+    },
+    "knot_curves": 0,
+    "nondecreasing_predicted_knot_curves": 0
+  }
+}

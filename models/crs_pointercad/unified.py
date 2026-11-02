@@ -27,7 +27,7 @@ def validate_config(config, required_roles=()):
         raise ValueError('pointer objective and remaining_set disagree')
     if s['target_role_scales']['length'] != s['target_length_scale'] or s['target_role_scales']['angle'] != s['target_angle_scale']:
         raise ValueError('target role scales disagree with named length/angle scales')
-    target = NumericTargetConfig(s['numeric_target'], s['target_role_scales'])
+    target = NumericTargetConfig(s['numeric_target'], s['target_role_scales'], s.get('target_role_transforms', {}))
     target.scales(required_roles)
     feedback = NumericFeedbackConfig(length_scale=s['feedback_length_scale'], angle_scale=s['feedback_angle_scale'],role_scales=s['feedback_role_scales'])
     for role in required_roles: feedback.scale(role)
@@ -56,6 +56,9 @@ def attach_contract(model, config, *, processor=None, calibration=None, restorin
         if feedback.role_scales.get(r,1.) is None:encoder.feedback_scales[i]=float('nan')
     model.numeric_encoder=encoder
     model.numeric_target_config=target
+    if s.get("integer_classes"):
+        from .numeric_v2 import configure_integer_head
+        configure_integer_head(model, s["integer_classes"])
     model.sketch_version=VERSION
     mode=('P3' if p['no_repeat'] else 'P2') if p['remaining_set'] else ('P1' if p['no_repeat'] else 'P0')
     configure_pointer(model,mode,random_order=p['random_order'],objective='softmax' if p['objective']=='remaining_set_softmax' else 'bce')

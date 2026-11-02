@@ -1,0 +1,370 @@
+{
+  "arms": {
+    "P0": {
+      "updates": 100,
+      "teacher_actions": 65,
+      "teacher_records": 51,
+      "EDGE_slots": 309,
+      "EDGE_hit1": 0.459546925566343,
+      "EDGE_hit5": 0.6084142394822006,
+      "EDGE_record_macro_hit1": 0.4858797116861633,
+      "EDGE_records": 31,
+      "single_pointer_hit1": 0.36,
+      "single_pointer_slots": 25,
+      "single_pointer_nontrivial_hit1": 0.15789473684210525,
+      "single_pointer_nontrivial_slots": 19,
+      "decode": {
+        "heldout/gt": {
+          "actions": 8,
+          "records": 8,
+          "precision": 0.7875,
+          "recall": 0.32998511904761907,
+          "exact": 0.0,
+          "duplicates": 67,
+          "termination": "fixed GT grammar/cardinality; not free-running"
+        },
+        "heldout/predicted": {
+          "actions": 8,
+          "records": 8,
+          "precision": 0.5535714285714286,
+          "recall": 0.5535714285714286,
+          "exact": 0.125,
+          "duplicates": 0,
+          "termination": "fixed GT grammar/cardinality; not free-running"
+        },
+        "stress/gt": {
+          "actions": 9,
+          "records": 9,
+          "precision": 0.35696649029982364,
+          "recall": 0.024712888648898312,
+          "exact": 0.0,
+          "duplicates": 1689,
+          "termination": "fixed GT grammar/cardinality; not free-running"
+        },
+        "stress/predicted": {
+          "actions": 9,
+          "records": 9,
+          "precision": 0.2339879643690259,
+          "recall": 0.2339879643690259,
+          "exact": 0.0,
+          "duplicates": 0,
+          "termination": "fixed GT grammar/cardinality; not free-running"
+        }
+      },
+      "largest_bank": [
+        {
+          "identity": [
+            "zero2cad100k-train",
+            "sample-67380",
+            "000",
+            "v000"
+          ],
+          "action": 104,
+          "bank": 20445,
+          "slots": 280,
+          "prefix": "gt",
+          "sets": [
+            {
+              "scope": [
+                104,
+                "input_entities.edges",
+                "edges",
+                "EDGE"
+              ],
+              "gt": 280,
+              "predicted": 280,
+              "unique": 6,
+              "duplicates": 274,
+              "recall": 0.014285714285714285,
+              "precision": 0.6666666666666666,
+              "exact": false
+            }
+          ]
+        },
+        {
+          "identity": [
+            "zero2cad100k-train",
+            "sample-67380",
+            "000",
+            "v000"
+          ],
+          "action": 104,
+          "bank": 20445,
+          "slots": 280,
+          "prefix": "predicted",
+          "sets": [
+            {
+              "scope": [
+                104,
+                "input_entities.edges",
+                "edges",
+                "EDGE"
+              ],
+              "gt": 280,
+              "predicted": 280,
+              "unique": 280,
+              "duplicates": 0,
+              "recall": 0.29285714285714287,
+              "precision": 0.29285714285714287,
+              "exact": false
+            }
+          ]
+        }
+      ],
+      "decode_failures": []
+    },
+    "P1": {
+      "updates": 100,
+      "teacher_actions": 65,
+      "teacher_records": 51,
+      "EDGE_slots": 309,
+      "EDGE_hit1": 0.4886731391585761,
+      "EDGE_hit5": 0.6116504854368932,
+      "EDGE_record_macro_hit1": 0.5006646579227224,
+      "EDGE_records": 31,
+      "single_pointer_hit1": 0.36,
+      "single_pointer_slots": 25,
+      "single_pointer_nontrivial_hit1": 0.15789473684210525,
+      "single_pointer_nontrivial_slots": 19,
+      "decode": {
+        "heldout/gt": {
+          "actions": 8,
+          "records": 8,
+          "precision": 0.81875,
+          "recall": 0.33891369047619047,
+          "exact": 0.0,
+          "duplicates": 67,
+          "termination": "fixed GT grammar/cardinality; not free-running"
+        },
+        "heldout/predicted": {
+          "actions": 8,
+          "records": 8,
+          "precision": 0.5822172619047619,
+          "recall": 0.5822172619047619,
+          "exact": 0.25,
+          "duplicates": 0,
+          "termination": "fixed GT grammar/cardinality; not free-running"
+        },
+        "stress/gt": {
+          "actions": 9,
+          "records": 9,
+          "precision": 0.29523809523809524,
+          "recall": 0.004842420059811364,
+          "exact": 0.0,
+          "duplicates": 1698,
+          "termination": "fixed GT grammar/cardinality; not free-running"
+        },
+        "stress/predicted": {
+          "actions": 9,
+          "records": 9,
+          "precision": 0.23370906953332415,
+          "recall": 0.23370906953332415,
+          "exact": 0.0,
+          "duplicates": 0,
+          "termination": "fixed GT grammar/cardinality; not free-running"
+        }
+      },
+      "largest_bank": [
+        {
+          "identity": [
+            "zero2cad100k-train",
+            "sample-67380",
+            "000",
+            "v000"
+          ],
+          "action": 104,
+          "bank": 20445,
+          "slots": 280,
+          "prefix": "gt",
+          "sets": [
+            {
+              "scope": [
+                104,
+                "input_entities.edges",
+                "edges",
+                "EDGE"
+              ],
+              "gt": 280,
+              "predicted": 280,
+              "unique": 10,
+              "duplicates": 270,
+              "recall": 0.02857142857142857,
+              "precision": 0.8,
+              "exact": false
+            }
+          ]
+        },
+        {
+          "identity": [
+            "zero2cad100k-train",
+            "sample-67380",
+            "000",
+            "v000"
+          ],
+          "action": 104,
+          "bank": 20445,
+          "slots": 280,
+          "prefix": "predicted",
+          "sets": [
+            {
+              "scope": [
+                104,
+                "input_entities.edges",
+                "edges",
+                "EDGE"
+              ],
+              "gt": 280,
+              "predicted": 280,
+              "unique": 280,
+              "duplicates": 0,
+              "recall": 0.26785714285714285,
+              "precision": 0.26785714285714285,
+              "exact": false
+            }
+          ]
+        }
+      ],
+      "decode_failures": []
+    },
+    "P2": {
+      "updates": 100,
+      "teacher_actions": 65,
+      "teacher_records": 51,
+      "EDGE_slots": 309,
+      "EDGE_hit1": 0.4077669902912621,
+      "EDGE_hit5": 0.7119741100323624,
+      "EDGE_record_macro_hit1": 0.44871056362991846,
+      "EDGE_records": 31,
+      "single_pointer_hit1": 0.36,
+      "single_pointer_slots": 25,
+      "single_pointer_nontrivial_hit1": 0.15789473684210525,
+      "single_pointer_nontrivial_slots": 19,
+      "decode": {
+        "heldout/gt": {
+          "actions": 8,
+          "records": 8,
+          "precision": 0.6645833333333333,
+          "recall": 0.19903273809523808,
+          "exact": 0.0,
+          "duplicates": 79,
+          "termination": "fixed GT grammar/cardinality; not free-running"
+        },
+        "heldout/predicted": {
+          "actions": 8,
+          "records": 8,
+          "precision": 0.47470238095238093,
+          "recall": 0.47470238095238093,
+          "exact": 0.125,
+          "duplicates": 0,
+          "termination": "fixed GT grammar/cardinality; not free-running"
+        },
+        "stress/gt": {
+          "actions": 9,
+          "records": 9,
+          "precision": 0.21666666666666667,
+          "recall": 0.0018697010981309245,
+          "exact": 0.0,
+          "duplicates": 1703,
+          "termination": "fixed GT grammar/cardinality; not free-running"
+        },
+        "stress/predicted": {
+          "actions": 9,
+          "records": 9,
+          "precision": 0.22492988859862603,
+          "recall": 0.22492988859862603,
+          "exact": 0.0,
+          "duplicates": 0,
+          "termination": "fixed GT grammar/cardinality; not free-running"
+        }
+      },
+      "largest_bank": [
+        {
+          "identity": [
+            "zero2cad100k-train",
+            "sample-67380",
+            "000",
+            "v000"
+          ],
+          "action": 104,
+          "bank": 20445,
+          "slots": 280,
+          "prefix": "gt",
+          "sets": [
+            {
+              "scope": [
+                104,
+                "input_entities.edges",
+                "edges",
+                "EDGE"
+              ],
+              "gt": 280,
+              "predicted": 280,
+              "unique": 5,
+              "duplicates": 275,
+              "recall": 0.0,
+              "precision": 0.0,
+              "exact": false
+            }
+          ]
+        },
+        {
+          "identity": [
+            "zero2cad100k-train",
+            "sample-67380",
+            "000",
+            "v000"
+          ],
+          "action": 104,
+          "bank": 20445,
+          "slots": 280,
+          "prefix": "predicted",
+          "sets": [
+            {
+              "scope": [
+                104,
+                "input_entities.edges",
+                "edges",
+                "EDGE"
+              ],
+              "gt": 280,
+              "predicted": 280,
+              "unique": 280,
+              "duplicates": 0,
+              "recall": 0.14642857142857144,
+              "precision": 0.14642857142857144,
+              "exact": false
+            }
+          ]
+        }
+      ],
+      "decode_failures": []
+    }
+  },
+  "contrasts": {
+    "P1-P0": {
+      "independent_records": 31,
+      "EDGE_record_macro_hit1_difference": 0.01478494623655914,
+      "paired_record_bootstrap_95": [
+        -0.07258064516129033,
+        0.08064516129032258
+      ],
+      "records_improved": 7,
+      "records_regressed": 2,
+      "note": "diagnostic small cohort; no multiple-comparison adjustment"
+    },
+    "P2-P1": {
+      "independent_records": 31,
+      "EDGE_record_macro_hit1_difference": -0.05195409429280397,
+      "paired_record_bootstrap_95": [
+        -0.1610023041474654,
+        0.05645161290322581
+      ],
+      "records_improved": 5,
+      "records_regressed": 8,
+      "note": "diagnostic small cohort; no multiple-comparison adjustment"
+    }
+  },
+  "optimizer_updates_completed": 300,
+  "paired_smoke_additional_updates": 5,
+  "all_pointer_related_updates_including_smoke": 305
+}
