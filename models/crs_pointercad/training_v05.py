@@ -229,7 +229,8 @@ def _training_action_loss_certified(model, sequence, supervision, action_index, 
                                    pointer_logits=(), pointer_positive=(),
                                    scalar_loss=scalar_loss, record_loss=record_loss,
                                    pointer_objective="single_positive_ce")
-        pointer_loss, pointer_slots = remaining_set_loss(output.pointer_logits_by_example[0], positives, valid_masks, multi_slots)
+        pointer_loss, pointer_slots = remaining_set_loss(output.pointer_logits_by_example[0], positives, valid_masks, multi_slots,
+                                                        objective=model.pointer_set_objective)
         pointer_loss = pointer_loss.to(loss.device)
         loss = loss + model.loss_fn.weights[1] * pointer_loss
         metrics["pointer"], metrics["valid_pointer_slots"] = pointer_loss, pointer_slots

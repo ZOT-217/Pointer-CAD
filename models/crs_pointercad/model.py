@@ -97,7 +97,8 @@ class CRSExpandedPointerCAD(nn.Module):
                  native_bf16_autocast: bool = False, edge_owner_context: bool = False,
                  attention_implementation: str | None = None, vision_lora: bool = False,
                  pointer_no_repeat: bool = False, pointer_remaining_set: bool = False,
-                 pointer_random_order: bool = False, gnn_candidate_context: bool = False,
+                 pointer_random_order: bool = False, pointer_set_objective: str = "bce",
+                 gnn_candidate_context: bool = False,
                  gnn_context_scale: float = 0.1):
         super().__init__()
         self.gnn_candidate_context = gnn_candidate_context
@@ -105,6 +106,7 @@ class CRSExpandedPointerCAD(nn.Module):
         self.pointer_no_repeat = pointer_no_repeat
         self.pointer_remaining_set = pointer_remaining_set
         self.pointer_random_order = pointer_random_order
+        self.pointer_set_objective = pointer_set_objective
         self.configured_base_model = qwen_model
         self.vlm_backbone = False
         self.qwen35_backbone = False
@@ -223,6 +225,7 @@ class CRSExpandedPointerCAD(nn.Module):
             "pointer_no_repeat": self.pointer_no_repeat,
             "pointer_remaining_set": self.pointer_remaining_set,
             "pointer_random_order": self.pointer_random_order,
+            "pointer_set_objective": self.pointer_set_objective,
             "dtype": self.base_model_dtype,
             "peft_lora": self.peft_lora,
             "trainable_parameters": sum(parameter.numel() for parameter in self.parameters() if parameter.requires_grad),
@@ -610,7 +613,8 @@ class CRSExpandedPointerCAD(nn.Module):
                 embeddings = inject_numeric_feedback(self, embeddings, numeric_feedback[batch_index])
             with forward_substage("candidate_banks_feedback_positions", example_index=batch_index):
                 slots = teacher_order(pointer_specs[batch_index],
-                                      randomize=self.training and self.pointer_random_order)
+                                      randomize=self.training and self.pointer_random_order,
+                                      generator=getattr(self, "pointer_order_generator", None))
                 if self.pointer_no_repeat or self.pointer_remaining_set or self.pointer_random_order:
                     if any(not isinstance(slot, Mapping) or "selection_role" not in slot for slot in slots):
                         raise ValueError("A/A+ requires explicit selection_role metadata on every logical slot")
@@ -751,9 +755,13 @@ class CRSExpandedPointerCAD(nn.Module):
         return {"hidden_before": before, "hidden_after": after, "feedback": tuple(selected)}
 
     @torch.no_grad()
-    def inference_pointer_decode(self, input_ids, attention_mask, state: ExecutionState, pointer_positions: Sequence[int], pointer_types: Sequence[PointerType], decoder_substates=(), breps=None, *, feedback_positions: Sequence[int], use_cache: bool | None = None, return_logits: bool = False, pixel_values=None, image_grid_thw=None, context_position: int = 0, visual_token_positions: Sequence[int] = (), visual_features=None, selection_roles=()):
+    def inference_pointer_decode(self, input_ids, attention_mask, state: ExecutionState, pointer_positions: Sequence[int], pointer_types: Sequence[PointerType], decoder_substates=(), breps=None, *, feedback_positions: Sequence[int], use_cache: bool | None = None, return_logits: bool = False, pixel_values=None, image_grid_thw=None, context_position: int = 0, visual_token_positions: Sequence[int] = (), visual_features=None, selection_roles=(), eligibility_mode="off"):
         """Incremental inference using ``past_key_values`` when available."""
-        native_maps = self._native_maps((state,), breps)[0]
+        # Match forward_ragged and the live decoder Native precision so prefix
+        # comparisons do not confound feedback with a different candidate bank.
+        use_autocast = self.native_bf16_autocast and state.certified_snapshot is not None and self.brep is not None
+        with torch.autocast(device_type="cuda", dtype=torch.bfloat16) if use_autocast else nullcontext():
+            native_maps = self._native_maps((state,), breps)[0]
         owner_body_cache = {}
         embeddings, _ = self._prepare_embeddings(
             input_ids, state, attention_mask=attention_mask, breps=breps, native_maps=native_maps,
@@ -764,6 +772,7 @@ class CRSExpandedPointerCAD(nn.Module):
         selections = []
         logit_rows = []
         selection_state = SelectionState()
+        decode_banks = {}
         if self.pointer_no_repeat and len(selection_roles) != len(pointer_positions):
             raise ValueError("A decoding requires a semantic role for every logical pointer slot")
         if len(pointer_positions) != len(pointer_types) or len(set(pointer_positions)) != len(pointer_positions):
@@ -802,11 +811,21 @@ class CRSExpandedPointerCAD(nn.Module):
             hidden = outputs.last_hidden_state[:, -1]
             start = end
             substate = decoder_substates[slot_index] if slot_index < len(decoder_substates) else None
-            bank = self.candidate_view(state, pointer_type, substate, native_maps=native_maps,
-                                       owner_body_cache=owner_body_cache)
+            if not substate and pointer_type in decode_banks:
+                bank = decode_banks[pointer_type]
+            else:
+                bank = self.candidate_view(state, pointer_type, substate, native_maps=native_maps,
+                                           owner_body_cache=owner_body_cache)
+                if not substate:
+                    decode_banks[pointer_type] = bank
             logits = self.query_heads.score(hidden.squeeze(0), bank, pointer_type)
             role = selection_roles[slot_index] if selection_roles else role_from_spec({})
+            from .eligibility import operation_local_mask
+            eligible = operation_local_mask(bank, role, state, selection_state, mode=eligibility_mode)
+            logits = logits.masked_fill(~eligible.to(logits.device), -torch.inf)
             logits, _ = selection_state.mask_scores(logits, bank, role, enabled=self.pointer_no_repeat)
+            if not bool(torch.isfinite(logits).any()):
+                raise ValueError("selection exhausted its operation-local eligible bank")
             logit_rows.append(logits)
             selected_index = int(logits.argmax())
             selection_state.observe(bank, role, selected_index, enforce=self.pointer_no_repeat)
@@ -860,7 +879,8 @@ class CRSExpandedPointerCAD(nn.Module):
                 row_valid, row_positive, row_multi = teacher_masks(specs, banks,
                     no_repeat=self.pointer_no_repeat, remaining_set=self.pointer_remaining_set)
                 valid.extend(row_valid); positives.extend(row_positive); multi.extend(row_multi)
-            pointer, slots = remaining_set_loss(output.pointer_logits, positives, valid, multi)
+            pointer, slots = remaining_set_loss(output.pointer_logits, positives, valid, multi,
+                                                objective=self.pointer_set_objective)
         loss, metrics = self.loss(
             grammar_logits=output.grammar_logits,
             grammar_targets=grammar_targets,

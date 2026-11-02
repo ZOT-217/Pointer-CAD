@@ -80,8 +80,9 @@ def load_model(checkpoint: Path, device: torch.device):
         model.sketch_version = VERSION
     from models.crs_pointercad.selection import configure_pointer
     options = metadata.get("pointer_selection", {})
-    configure_pointer(model, options.get("mode", "P0"))
+    configure_pointer(model, options.get("mode", "P0"), objective=options.get("objective", "bce"))
     model.gnn_candidate_context = options.get("gnn_candidate_context", False)
+    model.gnn_context_scale = options.get("gnn_context_scale", 0.1)
     expected = {name: tensor for name, tensor in model.state_dict().items()
                 if name in metadata["trainable_shapes"] or not name.startswith("base_model.")}
     saved_state = saved.get("model")

@@ -155,13 +155,16 @@ def teacher_masks(specs, banks, *, no_repeat=False, remaining_set=False):
     return tuple(valid_masks), tuple(positives), tuple(multi)
 
 
-def remaining_set_loss(logits, positives, valid_masks, multi_slots):
-    """Legacy multi-label BCE with separately averaged positive/negative terms.
+def remaining_set_loss(logits, positives, valid_masks, multi_slots, *, objective="bce"):
+    """Balanced BCE or log remaining-positive probability mass.
 
-    Each nonempty class has weight 1/2 (one-class slots use weight 1). This
-    bounds bank-size/positive-count effects. Non-set slots retain categorical CE.
+    BCE gives each nonempty class weight 1/2 (one-class slots use weight 1).
+    Softmax uses logsumexp(valid) - logsumexp(remaining positives).
+    Non-set slots retain categorical CE.
     Masked -inf rows are sliced out BEFORE BCE, avoiding inf*0 and NaN gradients.
     """
+    if objective not in {"bce", "softmax"}:
+        raise ValueError("remaining-set objective must be bce or softmax")
     if not len(logits) == len(positives) == len(valid_masks) == len(multi_slots):
         raise ValueError("loss slots must align")
     losses = []
@@ -173,7 +176,11 @@ def remaining_set_loss(logits, positives, valid_masks, multi_slots):
         y, x = positive[valid], scores[valid].float()
         if not bool(y.any()) or not bool(torch.isfinite(x).all()):
             raise ValueError("pointer loss requires finite legal logits and a positive")
-        if multi:
+        if multi and objective == "softmax":
+            # Marginal likelihood of choosing ANY remaining positive. FP32
+            # logsumexp avoids exp overflow even for very large full banks.
+            losses.append(torch.logsumexp(x, 0) - torch.logsumexp(x[y], 0))
+        elif multi:
             terms = [F.softplus(-x[y]).mean()]
             if bool((~y).any()):
                 terms.append(F.softplus(x[~y]).mean())
@@ -185,8 +192,10 @@ def remaining_set_loss(logits, positives, valid_masks, multi_slots):
     return (torch.stack(losses).mean(), len(losses)) if losses else (torch.zeros((), requires_grad=True), 0)
 
 
-def configure_pointer(model, mode="P0", *, random_order=False):
-    """Four ablations share one model and identical checkpoint tensor shapes."""
+def configure_pointer(model, mode="P0", *, random_order=False, objective="bce"):
+    if objective not in {"bce", "softmax"}:
+        raise ValueError("remaining-set objective must be bce or softmax")
+    model.pointer_set_objective = objective
     if mode not in {"P0", "P1", "P2", "P3"}:
         raise ValueError("pointer mode must be P0/P1/P2/P3")
     model.pointer_no_repeat = mode in {"P1", "P3"}
