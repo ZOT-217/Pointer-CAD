@@ -19,7 +19,7 @@ def main():
  try:
   with torch.no_grad(),uvnet_bn_batch_stats(m,True):
    it=study.item(row);kw=study.kwargs(it);out=m.forward_ragged(**kw);specs=out.pointer_specs_by_example[0];bank=out.candidate_banks_by_example[0][0];assert len(bank)==20445
-   em=bank.embeddings().float();normal=F.normalize(em,dim=-1);keys=[str(e.external_key) for e in bank];owners=[e.external_key.owner for e in bank];active=[it[3].body_version_registry[o].active for o in owners];targets=[s['target_index'] for s in specs];gt=set(targets);gtowners=Counter(owners[i] for i in gt);ownercounts=Counter(owners)
+   em=bank.embeddings().float();normal=F.normalize(em,dim=-1);keys=[str(e.external_key) for e in bank];owners=[e.external_key.owner for e in bank];active=[it[3].body_version_registry.get(o).active for o in owners];targets=[s['target_index'] for s in specs];gt=set(targets);gtowners=Counter(owners[i] for i in gt);ownercounts=Counter(owners)
    graphdelta=torch.stack([e.legal_metadata.get('selection_graph_feedback',e.embedding)-e.legal_metadata.get('selection_base_feedback',e.embedding) for e in bank]).float();rawbank=CandidateBank.build(bank.pointer_type,[replace(e,embedding=e.embedding-graphdelta[i]) for i,e in enumerate(bank)])
    rows=[];scores=[];rawhits=[];top1=[]
    for i,(s,x) in enumerate(zip(specs,out.pointer_logits)):

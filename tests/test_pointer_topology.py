@@ -41,3 +41,9 @@ def test_paired_edge_owner_is_prefix_scoped_not_active_only():
     assert s.valid_mask(b,roles(1)[0]).tolist()==[False,False,True]
     other=selection_role('ChamferFeature','input_entities.edge_sides[0].edge','EDGE',action_id=1)
     assert s.valid_mask(b,other).all()
+
+def test_plain_fillet_chamfer_seed_list_owner_scope_keeps_historical_first():
+    b=Bank([Key('EDGE','body_000001',0),Key('EDGE','body_000002',0),Key('EDGE','body_000001',1)])
+    for operation in ['FilletFeature','ChamferFeature']:
+        s=SelectionState(topology={});r0=selection_role(operation,'input_entities.edges[0]','EDGE');r1=selection_role(operation,'input_entities.edges[1]','EDGE')
+        assert s.valid_mask(b,r0).all();s.observe(b,r0,0,enforce=True);assert s.valid_mask(b,r1).tolist()==[False,False,True]
