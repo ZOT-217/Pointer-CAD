@@ -15,7 +15,7 @@ def validate_config(config, required_roles=()):
     b,s,p = (config[k] for k in ('backbone','sketch','pointer'))
     if b['family'] != 'qwen3_5' or b['vision_views'] != 8 or (b['language_lora_rank'], b['language_lora_alpha']) != (8,32):
         raise ValueError('unsupported unified backbone contract')
-    if s['representation'] != VERSION or s['numeric_encoder'] not in ('N0','N1'):
+    if s['representation'] not in (VERSION, 'sketch-v2.2') or s['numeric_encoder'] not in ('N0','N1'):
         raise ValueError('unsupported Sketch contract')
     if not p['full_candidate_bank'] or not p['historical_candidates']:
         raise ValueError('full historical CandidateBank is mandatory')
@@ -63,7 +63,11 @@ def attach_contract(model, config, *, processor=None, calibration=None, restorin
     mode=('P3' if p['no_repeat'] else 'P2') if p['remaining_set'] else ('P1' if p['no_repeat'] else 'P0')
     configure_pointer(model,mode,random_order=p['random_order'],objective='softmax' if p['objective']=='remaining_set_softmax' else 'bce')
     model.gnn_candidate_context=p['gnn_candidate_context'];model.gnn_context_scale=p['gnn_context_scale'];model.gnn_feedback_mode=p['gnn_feedback_mode']
+    model.pointer_topology = p.get("topology_eligibility", False)
     model.unified_config=deepcopy(config)
+    if s['representation'] == 'sketch-v2.2':
+        from .numeric_v22 import attach_v22
+        attach_v22(model)
     return model
 
 

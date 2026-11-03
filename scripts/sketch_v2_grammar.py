@@ -142,7 +142,7 @@ class SketchCursorV2(legacy._PrefixCursorV03):
 
 class CausalSketchGrammarV2(legacy.CausalGrammarV03):
     def _status(self, tokens):
-        cursor = SketchCursorV2(tokens)
+        cursor = getattr(self, "cursor_class", SketchCursorV2)(tokens)
         reader = legacy._ActionReaderV03(cursor, self.bindings, self.action_offset,
                 self.profile_count, self.reference_count, self.feature_counts, incremental=True)
         actions = []

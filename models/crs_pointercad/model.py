@@ -624,7 +624,7 @@ class CRSExpandedPointerCAD(nn.Module):
                     if any(not isinstance(slot, Mapping) or "selection_role" not in slot for slot in slots):
                         raise ValueError("A/A+ requires explicit selection_role metadata on every logical slot")
                 effective_specs.append(tuple(slots))
-                selection_state = SelectionState()
+                selection_state = SelectionState.with_topology(example_breps, getattr(self, "pointer_topology", False))
                 substates = decoder_substates[batch_index] if batch_index < len(decoder_substates) else ()
                 targets = teacher_indices[batch_index] if batch_index < len(teacher_indices) else ()
                 # Banks and teacher feedback are known before the training forward.
@@ -666,6 +666,7 @@ class CRSExpandedPointerCAD(nn.Module):
                             action_banks[pointer_type] = bank
                     role = role_from_spec(slot) if isinstance(slot, Mapping) else role_from_spec({})
                     valid = selection_state.valid_mask(bank, role, enabled=self.pointer_no_repeat)
+                    if isinstance(slot, dict): slot["topology_valid_mask"] = valid
                     banks.append((position, pointer_type, bank, valid))
                     if target_key is not None:
                         if target_index is not None:
@@ -786,7 +787,7 @@ class CRSExpandedPointerCAD(nn.Module):
             embeddings = inject_numeric_feedback(self, embeddings, numeric_feedback)
         selections = []
         logit_rows = []
-        selection_state = SelectionState()
+        selection_state = SelectionState.with_topology(breps, getattr(self, "pointer_topology", False))
         decode_banks = {}
         if self.pointer_no_repeat and len(selection_roles) != len(pointer_positions):
             raise ValueError("A decoding requires a semantic role for every logical pointer slot")

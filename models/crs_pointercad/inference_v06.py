@@ -193,7 +193,7 @@ class CadWorkerClient:
         started = time.perf_counter()
         self.telemetry = telemetry
         self.b3_source = Path(b3_source).resolve()
-        self.sketch_version = "sketch-v2.1" if grammar_runtime == "sketch-v2" else None
+        self.sketch_version = "sketch-v2.2" if grammar_runtime == "sketch-v22" else ("sketch-v2.1" if grammar_runtime == "sketch-v2" else None)
         self.script = Path(script or Path(__file__).resolve().parents[2] /
                            "scripts/pointer_v06_cad_worker.py").resolve()
         environment = os.environ.copy()
@@ -437,7 +437,7 @@ class ModelPredictorV06:
         self.last_numeric_intervention = None
         self.decisions = []
         self.banks: dict[str, Any] = {}
-        self.selection_state = SelectionState()
+        self.selection_state = SelectionState.with_topology(self.brep, getattr(self.model, "pointer_topology", False))
 
     def _reset_cache(self) -> None:
         # Native conditioning changes at each commit. Never reuse KV across actions.
@@ -618,13 +618,19 @@ class ModelPredictorV06:
         self._append_atom(atom)
         self.decisions.append({"category": "deterministic_id", "prediction": atom})
 
-    def _append_numeric_feedback(self, atom: str, role: str) -> None:
+    def _append_numeric_feedback(self, atom: str, role: str, structured_context=None) -> None:
         slot_ids = self.collator._encode_atom(" ")
         if len(slot_ids) != 1:
             raise ValueError("v2 feedback requires one existing space token")
         self._append_atom(atom, encoded_ids=slot_ids)
         self.action_embeddings[-1] = self.model.numeric_encoder([float(atom)], [role]).unsqueeze(0).to(
             self.action_embeddings[-1].dtype)
+        if self.sketch_version == 'sketch-v2.2':
+            from scripts.sketch_v22_codec import ROLES
+            if structured_context is None:
+                structured_context = {'role': {'length':'signed_length','integer':'count','angle':'angle','direction':'direction','weight':'positive_weight','knot':'knot_initial'}.get(role,'dimensionless')}
+            idx=torch.tensor([ROLES.index(structured_context['role'])],device=self.device)
+            self.action_embeddings[-1] += self.model.numeric_v22_heads.role_feedback(idx).unsqueeze(0).to(self.action_embeddings[-1].dtype)
 
     @torch.no_grad()
     def forced_atoms(self, atoms: Sequence[str], *, numeric_slots=None) -> None:
@@ -633,7 +639,7 @@ class ModelPredictorV06:
             raise ValueError("v2 candidate geometry requires causal numeric metadata")
         for i, atom in enumerate(atoms):
             if getattr(self, "sketch_version", None) and i in slots:
-                self._append_numeric_feedback(atom, slots[i]["numeric_role"])
+                self._append_numeric_feedback(atom, slots[i]["numeric_role"], slots[i].get("structured_context"))
             else:
                 self._append_atom(atom)
             self.decisions.append({"category": "candidate_binding_geometry", "prediction": atom})
@@ -675,7 +681,7 @@ class ModelPredictorV06:
     @torch.no_grad()
     def numeric_atom(self, kind: str, *,
                      numeric_override: Callable[[int, str, str], Mapping[str, Any] | None] | None = None,
-                     numeric_role: str | None = None) -> str:
+                     numeric_role: str | None = None, structured_context=None) -> str:
         record_type = self.record_type
         if self.record_values:
             value = self.record_values.pop(0)
@@ -692,6 +698,15 @@ class ModelPredictorV06:
                 from .numeric_v2 import numeric_role as role_for
                 prediction = self.model.numeric_target_config.decode(prediction, [numeric_role or role_for(kind)])
             value = float(prediction.item())
+            if self.sketch_version == 'sketch-v2.2':
+                if structured_context is None:raise GenerationFailure('grammar','numeric_context','v2.2 context missing')
+                from .numeric_v22 import decode_site
+                raw=self.model.numeric_heads.scalar(hidden).float().reshape(1)
+                try:
+                    decoded, detail = decode_site(self.model, hidden, raw.item(), structured_context)
+                except (ValueError,OverflowError) as e:raise GenerationFailure('model','structured_numeric',str(e)) from e
+                if decoded is not None:value=decoded
+                self.decisions.append({'category':'numeric_payload',**detail})
         if not math.isfinite(value):
             raise GenerationFailure("model", "nonfinite_scalar", kind)
         if kind == "INTEGER":
@@ -705,7 +720,7 @@ class ModelPredictorV06:
             from .numeric_v2 import numeric_role as role_for
             atom = str(override.get("replacement", predicted_atom)) if override else predicted_atom
             role = numeric_role or role_for(kind)
-            self._append_numeric_feedback(atom, role)
+            self._append_numeric_feedback(atom, role, structured_context)
             self.numeric_source = record_type or "scalar"
             self.decisions.append({"category": "numeric", "numeric_kind": kind, "numeric_role": role,
                 "record_type": self.numeric_source, "model_value": predicted_atom, "value": atom,
@@ -923,6 +938,8 @@ class CausalDecoderV06:
                     elif category == "numeric":
                         numeric_kwargs = ({"numeric_role": decision["numeric_role"]}
                                           if decision.get("numeric_role") else {})
+                        if decision.get('structured_context') is not None:
+                            numeric_kwargs['structured_context']=decision['structured_context']
                         atom = self.predictor.numeric_atom(decision["numeric_kind"], **numeric_kwargs)
                     elif category == "text":
                         atom = self.predictor.text_atom()

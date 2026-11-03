@@ -224,6 +224,13 @@ def _training_action_loss_certified(model, sequence, supervision, action_index, 
                 integer_logits = integer_head(integer_hidden.to(integer_head.weight.dtype)).float()
                 per_scalar = per_scalar.clone()
                 per_scalar[integer_offsets] = F.cross_entropy(integer_logits, integer_labels.long(), reduction="none")
+            v22_predictions = None
+            if getattr(model, "sketch_version", None) == 'sketch-v2.2':
+                from .numeric_v22 import scalar_objective
+                hs = torch.stack([output.hidden_states[0, local(sequence.scalar_positions[i].model_position)] for i in scalar_indices])
+                base_predictions = target_config.decode(scalar_predictions, scalar_roles)
+                per_scalar, v22_predictions = scalar_objective(model, scalar_predictions, hs, scalar_targets,
+                    [sequence.scalar_sources[i] for i in scalar_indices], per_scalar, base_predictions)
             scalar_loss = per_scalar.mean()
         else:
             scalar_loss = output.hidden_states.sum() * 0.0
@@ -249,6 +256,8 @@ def _training_action_loss_certified(model, sequence, supervision, action_index, 
         if scalar_indices and getattr(model, "numeric_integer_head", None) is not None and integer_offsets:
             scalar_predictions = scalar_predictions.clone()
             scalar_predictions[integer_offsets] = integer_logits.argmax(-1).float()
+        if scalar_indices and getattr(model, "sketch_version", None) == 'sketch-v2.2':
+            scalar_predictions = v22_predictions
         loss, metrics = model.loss(grammar_logits=grammar_logits, grammar_targets=grammar_targets,
                                    pointer_logits=(), pointer_positive=(),
                                    scalar_loss=scalar_loss, record_loss=record_loss,

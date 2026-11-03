@@ -100,7 +100,7 @@ class Stage2QwenCollator:
                  max_length: int | None = None,
                  stage2_conditioning: str = "multiview_vlm", sketch_version: str | None = None):
         from .sketch_v2 import VERSION
-        if sketch_version not in (None, VERSION):
+        if sketch_version not in (None, VERSION, "sketch-v2.2"):
             raise ValueError("unknown Sketch representation version")
         self.sketch_version = sketch_version
         if stage2_conditioning not in {"text_only", "multiview_vlm"}:
@@ -356,6 +356,8 @@ class Stage2QwenCollator:
         from .native_v05 import V05, V06, validate_v05_targets, validate_v06_targets
         if version not in (V05, V06):
             raise ValueError("unsupported certified supervision version")
+        if self.sketch_version == "sketch-v2.2" and record.get("numeric_payload_schema") != "sketch-v2.2":
+            raise ValueError("missing v2.2 numeric payload schema")
         counts = validate_v06_targets(record) if version == V06 else validate_v05_targets(record)
         command = record["command"]
         atoms, boundaries = command["tokens"], command["action_boundaries"]

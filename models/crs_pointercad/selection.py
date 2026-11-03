@@ -79,9 +79,45 @@ class SelectionState:
     selected_keys: dict[tuple, set[Any]] = field(default_factory=lambda: defaultdict(set))
     selected_rows: dict[tuple, list[int]] = field(default_factory=lambda: defaultdict(list))
 
+    topology: dict | None = None
+    pair_edges: dict = field(default_factory=dict)
+
+    @classmethod
+    def with_topology(cls, breps, enabled=True):
+        if not enabled or breps is None:
+            return cls()
+        if not isinstance(breps, (tuple, list)):
+            breps = [breps]
+        topology = {}
+        for brep in breps:
+            if brep is None: continue
+            for key, adjacent in zip(brep.edge_keys, brep.face_adjacency):
+                faces = frozenset(brep.face_keys[int(i)] for i in adjacent)
+                if key in topology and topology[key] != faces:
+                    raise ValueError("conflicting CandidateKey topology")
+                topology[key] = faces
+            # Empty incidence is explicit unknown, not a proof of no incident faces.
+            for key in brep.loose_edge_keys:
+                topology.setdefault(key, frozenset())
+        return cls(topology=topology)
+
     def valid_mask(self, bank, role: SelectionRole, *, device=None, enabled=True):
         selected = self.selected_keys.get(role.scope, set()) if enabled and role.unique else set()
-        return torch.tensor([entry.external_key not in selected for entry in bank], dtype=torch.bool, device=device)
+        valid = torch.tensor([entry.external_key not in selected for entry in bank], dtype=torch.bool, device=device)
+        if self.topology is not None and role.semantics == "paired" and role.kind == "FACE" and role.role == "distance_one_face":
+            edge = self.pair_edges.get((role.action_id, role.list_id, role.unit_id))
+            if edge is None:
+                raise ValueError("paired FACE must follow its EDGE in the same logical unit")
+            incident = self.topology.get(edge)
+            if incident:
+                valid &= torch.tensor([entry.external_key in incident for entry in bank], dtype=torch.bool, device=device)
+            else:
+                # Unknown loose-EDGE incidence: same-owner FACE fallback. Never
+                # widen a known incident set or use the teacher FACE as a hint.
+                valid &= torch.tensor([getattr(entry.external_key, 'owner', None) == edge.owner for entry in bank], dtype=torch.bool, device=device)
+            if not bool(valid.any()):
+                raise ValueError("paired EDGE has no eligible FACE in the certified bank")
+        return valid
 
     def mask_scores(self, scores, bank, role, *, enabled=True):
         valid = self.valid_mask(bank, role, device=scores.device, enabled=enabled)
@@ -93,6 +129,8 @@ class SelectionState:
         key = bank.index_to_external(int(index))
         if enforce and role.unique and key in self.selected_keys[role.scope]:
             raise ValueError("duplicate CandidateKey in unique selection list")
+        if role.semantics == "paired" and role.kind == "EDGE":
+            self.pair_edges[(role.action_id, role.list_id, role.unit_id)] = key
         self.selected_keys[role.scope].add(key)
         self.selected_rows[role.scope].append(int(index))
 
@@ -125,7 +163,7 @@ def teacher_order(specs, *, randomize=False, generator=None):
     return result
 
 
-def teacher_masks(specs, banks, *, no_repeat=False, remaining_set=False):
+def teacher_masks(specs, banks, *, no_repeat=False, remaining_set=False, breps=None, topology=False):
     """Online supervision: labels may see full GT; causal masks see prefix only."""
     if len(specs) != len(banks):
         raise ValueError("pointer specs and banks must align")
@@ -140,13 +178,15 @@ def teacher_masks(specs, banks, *, no_repeat=False, remaining_set=False):
             if key in groups[role.scope]:
                 raise ValueError("GT unique selection list contains duplicate CandidateKey")
             groups[role.scope].add(key)
-    state = SelectionState()
+    state = SelectionState.with_topology(breps, topology)
     valid_masks, positives, multi = [], [], []
     for spec, bank, key in zip(specs, banks, targets):
         role = role_from_spec(spec)
         is_multi = remaining_set and role.unordered
         # A+ excludes selected positives from BCE even in P2 (unmasked decoder).
         valid = state.valid_mask(bank, role, enabled=no_repeat or is_multi)
+        if spec.get("topology_valid_mask") is not None:
+            valid &= spec["topology_valid_mask"].to(valid.device)
         keys = groups[role.scope] - state.selected_keys.get(role.scope, set()) if is_multi else {key}
         positive = bank.positive_mask(keys)
         if int(positive.sum()) != len(keys) or bool((positive & ~valid).any()):

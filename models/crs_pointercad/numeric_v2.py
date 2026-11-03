@@ -114,6 +114,11 @@ def inject_numeric_feedback(model, embeddings, slots):
         raise ValueError("duplicate or out-of-bounds numeric slots")
     values = [s["value"] for s in slots]
     encoded = model.numeric_encoder(values, [s["numeric_role"] for s in slots])
+    if getattr(model, "sketch_version", None) == 'sketch-v2.2':
+        from scripts.sketch_v22_codec import ROLES as STRUCTURED_ROLES
+        if any('v22' not in s for s in slots):raise ValueError('v2.2 feedback missing semantic payload')
+        ids = torch.tensor([STRUCTURED_ROLES.index(s['v22']['role']) for s in slots], device=encoded.device)
+        encoded = encoded + model.numeric_v22_heads.role_feedback(ids)
     result = embeddings.clone()
     result[:, positions, :] = encoded.to(embeddings.dtype)
     return result

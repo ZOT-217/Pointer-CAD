@@ -58,6 +58,8 @@ class Study:
             corpus=CertifiedPointerV06Corpus(selection,split='train')
             if getattr(self.model,'sketch_version',None):
                 from models.crs_pointercad.sketch_v2 import compile_sketch_v2
+                if self.model.sketch_version == 'sketch-v2.2':
+                    from models.crs_pointercad.sketch_v22 import compile_sketch_v22 as compile_sketch_v2
                 from dataclasses import replace
                 corpus.records[key]=replace(corpus.records[key],supervision=compile_sketch_v2(corpus.records[key].supervision))
             seq=corpus.collate_record(key,self.collator)
