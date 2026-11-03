@@ -1,0 +1,84 @@
+{
+  "world_size": 4,
+  "global_actions_per_update": 16,
+  "model": "/mnt/afs/L202500475/hf-data/models/Qwen3.5-2B",
+  "initialization": "/mnt/afs/L202500475/Pointer-CAD-unified-integration-20261102/outputs/integration/initialization/step0.pt",
+  "compiled_train": "/mnt/afs/L202500475/Pointer-CAD-unified-token-v1-20261103/outputs/unified_v1/contract-compiled",
+  "seed": 20261103,
+  "max_action_tokens": 16384,
+  "length_guard_policy": "zero_loss_keep_sampler_slot_v1",
+  "epochs": 3,
+  "learning_rate": 0.0001,
+  "lora_learning_rate": 1e-05,
+  "budget_seconds": 1800,
+  "save_every": 1,
+  "production": false,
+  "audit_gradients": true,
+  "max_steps": 2,
+  "smoke_actions": [
+    [
+      0,
+      0
+    ],
+    [
+      0,
+      1
+    ],
+    [
+      0,
+      2
+    ],
+    [
+      6,
+      0
+    ],
+    [
+      1,
+      4
+    ],
+    [
+      1,
+      1
+    ],
+    [
+      2,
+      1
+    ],
+    [
+      2,
+      2
+    ],
+    [
+      3,
+      13
+    ],
+    [
+      4,
+      14
+    ],
+    [
+      5,
+      2
+    ],
+    [
+      5,
+      5
+    ],
+    [
+      5,
+      7
+    ],
+    [
+      0,
+      5
+    ],
+    [
+      6,
+      1
+    ],
+    [
+      6,
+      2
+    ]
+  ]
+}

@@ -1,0 +1,647 @@
+{
+  "contract": "unified-cad-10bit-v1",
+  "bounded_records": [
+    {
+      "identity": [
+        "zero2cad100k-train",
+        "sample-13130",
+        "000",
+        "v000"
+      ],
+      "actions": 22,
+      "cad_tokens": 558,
+      "max_action_tokens": 51,
+      "conditioning_tokens": 573,
+      "max_input_tokens": 624
+    },
+    {
+      "identity": [
+        "zero2cad100k-train",
+        "sample-57980",
+        "000",
+        "v000"
+      ],
+      "actions": 16,
+      "cad_tokens": 379,
+      "max_action_tokens": 57,
+      "conditioning_tokens": 573,
+      "max_input_tokens": 630
+    },
+    {
+      "identity": [
+        "zero2cad100k-train",
+        "sample-67702",
+        "000",
+        "v000"
+      ],
+      "actions": 13,
+      "cad_tokens": 306,
+      "max_action_tokens": 51,
+      "conditioning_tokens": 573,
+      "max_input_tokens": 624
+    },
+    {
+      "identity": [
+        "zero2cad100k-train",
+        "sample-33087",
+        "000",
+        "v000"
+      ],
+      "actions": 14,
+      "cad_tokens": 376,
+      "max_action_tokens": 51,
+      "conditioning_tokens": 573,
+      "max_input_tokens": 624
+    },
+    {
+      "identity": [
+        "zero2cad100k-train",
+        "sample-13082",
+        "000",
+        "v000"
+      ],
+      "actions": 21,
+      "cad_tokens": 546,
+      "max_action_tokens": 51,
+      "conditioning_tokens": 573,
+      "max_input_tokens": 624
+    },
+    {
+      "identity": [
+        "zero2cad100k-train",
+        "sample-20350",
+        "000",
+        "v000"
+      ],
+      "actions": 42,
+      "cad_tokens": 1154,
+      "max_action_tokens": 51,
+      "conditioning_tokens": 573,
+      "max_input_tokens": 624
+    },
+    {
+      "identity": [
+        "zero2cad100k-train",
+        "sample-29574",
+        "000",
+        "v000"
+      ],
+      "actions": 32,
+      "cad_tokens": 6708,
+      "max_action_tokens": 6183,
+      "conditioning_tokens": 573,
+      "max_input_tokens": 6756
+    }
+  ],
+  "bounded_actions": {
+    "count": 160,
+    "min": 8,
+    "median": 19.0,
+    "p95": 51,
+    "max": 6183,
+    "sum": 10027
+  },
+  "tokens_per_operation": {
+    "<ss>": {
+      "count": 54,
+      "min": 28,
+      "median": 51.0,
+      "p95": 51,
+      "max": 6183,
+      "sum": 8468
+    },
+    "<se>": {
+      "count": 20,
+      "min": 17,
+      "median": 19.0,
+      "p95": 27,
+      "max": 28,
+      "sum": 402
+    },
+    "<sr>": {
+      "count": 31,
+      "min": 13,
+      "median": 13,
+      "p95": 13,
+      "max": 13,
+      "sum": 403
+    },
+    "<sbool>": {
+      "count": 27,
+      "min": 10,
+      "median": 12,
+      "p95": 18,
+      "max": 26,
+      "sum": 358
+    },
+    "<sc>": {
+      "count": 7,
+      "min": 10,
+      "median": 19,
+      "p95": 20,
+      "max": 23,
+      "sum": 114
+    },
+    "<sloft>": {
+      "count": 1,
+      "min": 8,
+      "median": 8,
+      "p95": 8,
+      "max": 8,
+      "sum": 8
+    },
+    "<sf>": {
+      "count": 5,
+      "min": 9,
+      "median": 11,
+      "p95": 11,
+      "max": 28,
+      "sum": 70
+    },
+    "<st>": {
+      "count": 11,
+      "min": 11,
+      "median": 11,
+      "p95": 11,
+      "max": 11,
+      "sum": 121
+    },
+    "<sm>": {
+      "count": 1,
+      "min": 15,
+      "median": 15,
+      "p95": 15,
+      "max": 15,
+      "sum": 15
+    },
+    "<ssplit>": {
+      "count": 1,
+      "min": 43,
+      "median": 43,
+      "p95": 43,
+      "max": 43,
+      "sum": 43
+    },
+    "<sw>": {
+      "count": 1,
+      "min": 12,
+      "median": 12,
+      "p95": 12,
+      "max": 12,
+      "sum": 12
+    },
+    "<sh>": {
+      "count": 1,
+      "min": 13,
+      "median": 13,
+      "p95": 13,
+      "max": 13,
+      "sum": 13
+    }
+  },
+  "parser_records": {
+    "passed": 10,
+    "total": 10
+  },
+  "pointer_associations": 296,
+  "operations_execution": {
+    "Sketch": {
+      "sample": "sample-13130",
+      "action": 0,
+      "success": true,
+      "feature_type": "Sketch",
+      "seconds": 0.0035197939723730087
+    },
+    "ExtrudeFeature": {
+      "sample": "sample-13130",
+      "action": 1,
+      "success": true,
+      "feature_type": "ExtrudeFeature",
+      "seconds": 0.011252263560891151
+    },
+    "ChamferFeature": {
+      "sample": "sample-13130",
+      "action": 2,
+      "success": true,
+      "feature_type": "ChamferFeature",
+      "seconds": 0.030197137966752052
+    },
+    "BooleanFeature": {
+      "sample": "sample-57980",
+      "action": 4,
+      "success": true,
+      "feature_type": "BooleanFeature",
+      "seconds": 0.12465731799602509
+    },
+    "RevolveFeature": {
+      "sample": "sample-57980",
+      "action": 1,
+      "success": true,
+      "feature_type": "RevolveFeature",
+      "seconds": 0.007964096963405609
+    },
+    "SweepFeature": {
+      "sample": "sample-67702",
+      "action": 1,
+      "success": true,
+      "feature_type": "SweepFeature",
+      "seconds": 0.007490785792469978
+    },
+    "ShellFeature": {
+      "sample": "sample-67702",
+      "action": 2,
+      "success": true,
+      "feature_type": "ShellFeature",
+      "seconds": 0.02483101561665535
+    },
+    "SplitFeature": {
+      "sample": "sample-33087",
+      "action": 13,
+      "success": true,
+      "fix": "derive Plane3D type tag in new CRS adapter"
+    },
+    "LoftFeature": {
+      "sample": "sample-13082",
+      "action": 14,
+      "success": true,
+      "feature_type": "LoftFeature",
+      "seconds": 0.10869396850466728
+    },
+    "FilletFeature": {
+      "sample": "sample-20350",
+      "action": 2,
+      "success": true,
+      "feature_type": "FilletFeature",
+      "seconds": 0.03328395634889603
+    },
+    "TransformFeature": {
+      "sample": "sample-20350",
+      "action": 5,
+      "success": true,
+      "feature_type": "TransformFeature",
+      "seconds": 0.06027286686003208
+    },
+    "MirrorFeature": {
+      "sample": "sample-20350",
+      "action": 7,
+      "success": true,
+      "feature_type": "MirrorFeature",
+      "seconds": 0.09624313749372959
+    }
+  },
+  "geometry_and_full_programs": [
+    {
+      "kind": "SplitFeature",
+      "sample": [
+        "zero2cad100k-train",
+        "sample-33087",
+        "000",
+        "v000"
+      ],
+      "success": true,
+      "result_roots": [
+        "body_000009"
+      ]
+    },
+    {
+      "kind": "Sketch_faces",
+      "sample": [
+        "zero2cad100k-train",
+        "sample-29574",
+        "000",
+        "v000"
+      ],
+      "success": true,
+      "faces": [
+        {
+          "valid": true,
+          "area_mm2": 1688.4738119756353,
+          "wires_closed": true
+        }
+      ],
+      "sampled_bidirectional_point_to_curve_max_mm": 0.13242325077286665,
+      "distance_sample_count": 66
+    },
+    {
+      "kind": "Sketch_faces",
+      "sample": [
+        "cadquarry-100k",
+        "sketched_462de491_84189",
+        "000",
+        "v000"
+      ],
+      "success": true,
+      "faces": [
+        {
+          "valid": true,
+          "area_mm2": 2593.41309201838,
+          "wires_closed": true
+        }
+      ]
+    },
+    {
+      "kind": "Sketch_faces",
+      "sample": [
+        "cadquarry-100k",
+        "profiled_462d5f56_50082",
+        "000",
+        "v000"
+      ],
+      "success": true,
+      "faces": [
+        {
+          "valid": true,
+          "area_mm2": 1113.2559181941149,
+          "wires_closed": true
+        }
+      ]
+    },
+    {
+      "kind": "full_quantized_program",
+      "sample": [
+        "zero2cad100k-train",
+        "sample-13130",
+        "000",
+        "v000"
+      ],
+      "success": true,
+      "actions": 22,
+      "result_roots": [
+        "body_000013"
+      ]
+    },
+    {
+      "kind": "full_quantized_program",
+      "sample": [
+        "cadevolve-100k",
+        "cadevolve-100k-1e2d22c3f6baf16f9563993f",
+        "000",
+        "v000"
+      ],
+      "success": true,
+      "actions": 5,
+      "result_roots": [
+        "body_000003",
+        "body_000004"
+      ]
+    }
+  ],
+  "bounded_quantization": {
+    "length": {
+      "emitted_values": 5020,
+      "mae": 5.5470636356744584e-05,
+      "max": 0.0010216594015171054
+    },
+    "direction": {
+      "emitted_values": 369,
+      "mae": 9.618443522327422e-06,
+      "max": 0.000896138665618551
+    },
+    "angle": {
+      "emitted_values": 60,
+      "mae": 0.00026483510470007114,
+      "max": 0.005951408275934211
+    },
+    "positive": {
+      "emitted_values": 17,
+      "mae": 2.1205827108123854e-05,
+      "max": 0.00011747619939724702
+    },
+    "knot": {
+      "emitted_values": 9,
+      "mae": 0.0,
+      "max": 0.0
+    },
+    "gap": {
+      "emitted_values": 520,
+      "mae": 0.0006549329519677555,
+      "max": 0.1879375394628866
+    }
+  },
+  "sampled_curve_types": {
+    "Line3D": 88,
+    "Circle3D": 4,
+    "NurbsCurve3D": 9,
+    "Arc3D": 4
+  },
+  "real_cpu_training_path": {
+    "identity": [
+      "zero2cad100k-train",
+      "sample-13130",
+      "000",
+      "v000"
+    ],
+    "action": 2,
+    "input_tokens": 585,
+    "loss": 12.60367202758789,
+    "metrics": {
+      "value": 9.012678146362305,
+      "pointer": 3.590993642807007,
+      "tokens": 12,
+      "pointer_positions": 4
+    },
+    "gradient_squares": {
+      "value": 3273.6587651073933,
+      "pointer": 2839.934648036957,
+      "gnn": 153.95869387669882,
+      "lora": 365.48330720781814
+    },
+    "checkpoint_tensor_readback": true,
+    "optimizer_updates": 0,
+    "device": "cpu",
+    "seconds": 27.163158675655723
+  },
+  "checkpoint_load": {
+    "new_model_constructed_and_loaded": true,
+    "all_saved_tensors_equal": true,
+    "tensor_count": 654,
+    "numeric_or_grammar_heads_present": false
+  },
+  "oversized_action": {
+    "identity": [
+      "zero2cad100k-train",
+      "sample-29574",
+      "000",
+      "v000"
+    ],
+    "action_index": 0,
+    "input_tokens": 6756,
+    "event": "explicit_training_unit_exception",
+    "rank": 0,
+    "epoch": 0,
+    "step": 0,
+    "limit": 1024,
+    "reason": "prepared_input_exceeds_limit",
+    "policy": "zero_loss_keep_sampler_slot_v1"
+  },
+  "production": {
+    "train": {
+      "status": "running"
+    },
+    "val": {
+      "format": "unified-cad-10bit-v1",
+      "index": "/mnt/aoss/mixed500k-v3/indexes/val_records.jsonl",
+      "source_compiled": "/mnt/afs/L202500475/supervision/mixed500k-v3-sketch-v22-contract-20261103/val",
+      "production": true,
+      "records": 768,
+      "actions": 13811,
+      "workers": 4,
+      "compiled": 766,
+      "failed": 2,
+      "tokens": 350931,
+      "max_action_tokens": 1995,
+      "seconds": 28.758760122582316,
+      "mode": "production",
+      "failure_categories": {
+        "out_of_range": 1,
+        "collapsed_geometry": 1
+      },
+      "index_records": 768,
+      "index_actions": 13811,
+      "successful_action_token_statistics": {
+        "count": 13782,
+        "min": 8,
+        "median": 19.0,
+        "p95": 51,
+        "max": 1995,
+        "sum": 350931
+      }
+    },
+    "test": {
+      "format": "unified-cad-10bit-v1",
+      "index": "/mnt/aoss/mixed500k-v3/indexes/test_records.jsonl",
+      "source_compiled": "/mnt/afs/L202500475/supervision/mixed500k-v3-sketch-v22-contract-20261103/test",
+      "production": true,
+      "records": 1536,
+      "actions": 27050,
+      "workers": 2,
+      "compiled": 1530,
+      "failed": 6,
+      "tokens": 682442,
+      "max_action_tokens": 5416,
+      "seconds": 99.96842562779784,
+      "mode": "production",
+      "failure_categories": {
+        "out_of_range": 3,
+        "collapsed_geometry": 3
+      },
+      "index_records": 1536,
+      "index_actions": 27050,
+      "successful_action_token_statistics": {
+        "count": 26981,
+        "min": 8,
+        "median": 19,
+        "p95": 51,
+        "max": 5416,
+        "sum": 682442
+      }
+    }
+  },
+  "failed_records": [
+    {
+      "split": "val",
+      "record_key": "ADSKAILab-Zero-To-CAD-100k__3b758452b40ffce8__arrow-row__validation__04217__fdc2e12f-07ae-9549-3fdc-f7ce512468cb",
+      "identity": [
+        "zero2cad100k-validation",
+        "sample-04217",
+        "000",
+        "v000"
+      ],
+      "actions": 13,
+      "status": "failed",
+      "error": "ValueError('out of range length: 2.16 +/-1.0')"
+    },
+    {
+      "split": "val",
+      "record_key": "cadevolve:cadevolve-100k-eacc90a60fdec0b80d2334e7",
+      "identity": [
+        "cadevolve-100k",
+        "cadevolve-100k-eacc90a60fdec0b80d2334e7",
+        "000",
+        "v000"
+      ],
+      "actions": 16,
+      "status": "failed",
+      "error": "ValueError('quantization collapsed curve endpoints')"
+    },
+    {
+      "split": "test",
+      "record_key": "ADSKAILab-Zero-To-CAD-100k__7fc2996da6c6b213__arrow-row__test__06794__427b73e6-91cc-6625-7d66-7df7e091a7b4",
+      "identity": [
+        "zero2cad100k-train",
+        "sample-06794",
+        "000",
+        "v000"
+      ],
+      "actions": 11,
+      "status": "failed",
+      "error": "ValueError('out of range angle: 37.69911184307752 +/-6.283185307179586')"
+    },
+    {
+      "split": "test",
+      "record_key": "ADSKAILab-Zero-To-CAD-100k__7fc2996da6c6b213__arrow-row__test__06112__10b55edc-0714-7026-cb52-64f5495e3e02",
+      "identity": [
+        "zero2cad100k-train",
+        "sample-06112",
+        "000",
+        "v000"
+      ],
+      "actions": 7,
+      "status": "failed",
+      "error": "ValueError('out of range angle: 41.88790204786391 +/-6.283185307179586')"
+    },
+    {
+      "split": "test",
+      "record_key": "cadevolve:cadevolve-100k-1d14806ae1f25d78ce9c7c07",
+      "identity": [
+        "cadevolve-100k",
+        "cadevolve-100k-1d14806ae1f25d78ce9c7c07",
+        "000",
+        "v000"
+      ],
+      "actions": 18,
+      "status": "failed",
+      "error": "ValueError('out of range angle: 8.377580409572781 +/-6.283185307179586')"
+    },
+    {
+      "split": "test",
+      "record_key": "cadevolve:cadevolve-100k-b4c9665ac818ce9548331f6d",
+      "identity": [
+        "cadevolve-100k",
+        "cadevolve-100k-b4c9665ac818ce9548331f6d",
+        "000",
+        "v000"
+      ],
+      "actions": 4,
+      "status": "failed",
+      "error": "ValueError('quantization collapsed curve endpoints')"
+    },
+    {
+      "split": "test",
+      "record_key": "cadevolve:cadevolve-100k-4195745f2c4351a82fb44673",
+      "identity": [
+        "cadevolve-100k",
+        "cadevolve-100k-4195745f2c4351a82fb44673",
+        "000",
+        "v000"
+      ],
+      "actions": 9,
+      "status": "failed",
+      "error": "ValueError('quantization collapsed curve endpoints')"
+    },
+    {
+      "split": "test",
+      "record_key": "cadevolve:cadevolve-100k-89c08501702f24de071ec8f2",
+      "identity": [
+        "cadevolve-100k",
+        "cadevolve-100k-89c08501702f24de071ec8f2",
+        "000",
+        "v000"
+      ],
+      "actions": 20,
+      "status": "failed",
+      "error": "ValueError('quantization collapsed curve endpoints')"
+    }
+  ],
+  "gpu_training_launched": false
+}
