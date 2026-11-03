@@ -9,18 +9,22 @@ from copy import deepcopy
 import math
 import re
 
-VERSION = 'unified-cad-10bit-v1'
+VERSION = 'unified-cad-10bit-v1-numeric-r2'
 POINTERS = ('EDGE', 'FACE', 'BODY', 'PROFILE', 'SKETCH_REFERENCE', 'RESOLVED_GEOMETRY')
 # Fixed SI ranges, chosen after the seven-record bounded distribution inspection.
 # Signed encodings contain exact zero and both range endpoints.
-ROLES = {'length': ('asinh', .005, 1.), 'angle': ('linear', 1., 2*math.pi),
-         'direction': ('linear', 1., 1.), 'scalar': ('asinh', 1., 1024.),
-         'positive': ('log', 1e-8, 10.), 'gap': ('log', 1e-12, 1e6),
-         'weight': ('log2', 1., 16.), 'knot': ('asinh', 1., 1e6)}
+ROLES = {'length': ('asinh', .005, 4.), 'angle': ('linear', 1., 2*math.pi),
+         'direction': ('linear', 1., 1.000000000000001), 'scalar': ('asinh', 1., 1024.),
+         'positive': ('log', 1e-9, 10.), 'gap': ('log', 1e-12, 1e6),
+         'weight': ('log2', 1., 16.), 'knot': ('asinh', 1., 1e6),
+         'delta': ('asinh', 1e-9, 8.), 'bulge': ('log', 1e-12, 1e12),
+         'unit_gap': ('log', 1e-15, 1.)}
 SPECIAL = ['BOS', 'UINT', 'UINT_END', 'AUTO_REFERENCE', 'TEXT', 'TEXT_END',
            'LOOP', 'LOOP_END', 'LINE_I', 'ARC_I', 'POLY_I', 'NURBS_I',
            'NURBS_2', 'NURBS_3', 'KNOT_UNIFORM_CLAMPED', 'KNOT_CUSTOM',
-           'UNIT_WEIGHTS', 'WEIGHTS', 'FRAME_XY']
+           'UNIT_WEIGHTS', 'WEIGHTS', 'FRAME_XY', 'LOOP_DELTA', 'ARC_BULGE_I',
+           'KNOT_UNIT_CLAMPED', 'KNOT_UNIT_GAPS', 'ANGLE_TURNS', 'POSITIVE', 'NEGATIVE',
+           'NURBS_DELTA_2', 'NURBS_DELTA_3']
 
 def make_vocabulary(legacy):
     labels = list(legacy) + SPECIAL + ['NUM_'+r.upper() for r in ROLES] + ['PTR_'+r for r in POINTERS]
@@ -47,7 +51,11 @@ def quantize(value, role):
 def dequantize(index, role):
     if type(index) is not int or not 0 <= index < 1024: raise ValueError('not a 10-bit value')
     mode, scale, bound = ROLES[role]
-    if mode == 'log': return scale*math.exp(index/1023*math.log(bound/scale))
+    if mode == 'log':
+        if index==0:return scale
+        if index==1023:return bound
+        return scale*math.exp(index/1023*math.log(bound/scale))
+    if mode!='log2' and index in (0,1023):return -bound if index==0 else bound
     v = (index-511)/(511 if index < 511 else 512)
     if mode == 'log2': return 2**(v*bound)
     return scale*math.sinh(v*math.asinh(bound/scale)) if mode == 'asinh' else v*bound
@@ -89,6 +97,36 @@ def endpoints(curve):
     if kind == '<polyline>': return data['points'][0], data['points'][-1]
     if kind == '<nurbs>' and clamped(data): return data['points'][0], data['points'][-1]
     return None
+
+
+def ordered_loop(curves,with_order=False):
+    """Order connected certified curves, reversing exact geometry when necessary.
+
+    No vertices are snapped. Non-unique/disconnected endpoint graphs stay explicit.
+    The first source edge fixes traversal; loop orientation remains declared CRS data.
+    """
+    original=(curves,[(i,False) for i in range(len(curves))]) if with_order else curves
+    if not curves or any(endpoints(c) is None for c in curves):return original
+    result=[deepcopy(curves[0])];remaining=list(enumerate(curves[1:],1));order=[(0,False)]
+    while remaining:
+        end=endpoints(result[-1])[1];matches=[]
+        for at,(index,c) in enumerate(remaining):
+            a,b=endpoints(c)
+            if distance(end,a)<=1e-12:matches.append((at,index,False))
+            elif distance(end,b)<=1e-12:matches.append((at,index,True))
+        if len(matches)!=1:return original
+        at,index,reverse=matches[0];_,c=remaining.pop(at);kind,d=deepcopy(c)
+        if reverse:
+            if kind=='<arc>':
+                d['points'][:2]=reversed(d['points'][:2]);d['orientation']='CW' if d['orientation']=='CCW' else 'CCW'
+            else:d['points'].reverse()
+            if kind=='<nurbs>':
+                d['weights'].reverse();lo,hi=d['knots'][0],d['knots'][-1]
+                d['knots']=[lo+hi-k for k in reversed(d['knots'])]
+        result.append((kind,d));order.append((index,reverse))
+    if distance(endpoints(result[-1])[1],endpoints(result[0])[0])>1e-12:return original
+
+    return (result,order) if with_order else result
 
 
 def clamped(d):
@@ -145,7 +183,8 @@ class Atoms:
 
 
 class Writer:
-    def __init__(self): self.tokens=[];self.entities=[];self.errors=defaultdict(list)
+    def __init__(self):
+        self.tokens=[];self.entities=[];self.errors=defaultdict(list);self.coordinate_state=None
     def put(self,t,entity=None): self.tokens.append(t);self.entities.append(entity)
     def many(self,ts):
         for t in ts:self.put(t)
@@ -153,7 +192,26 @@ class Writer:
     def num(self,v,role):
         q=quantize(v,role);self.put('BIN_'+str(q));self.errors[role].append(abs(dequantize(q,role)-v))
     def point(self,p):
-        for v in p:self.num(v,'length')
+        # One 10-bit predictive delta/component. Quantization uses decoded prior
+        # coordinates, preventing cumulative drift. The anchor translation is shared
+        # across every loop in this profile; no source coordinate reaches the reader.
+        if self.coordinate_state is None:
+            for v in p:self.num(v,'length')
+            return
+        state=self.coordinate_state
+        if not state:
+            for v in p:self.num(v,'length')
+            q=[dequantize(quantize(v,'length'),'length') for v in p]
+            state.update(origin=list(p),anchor=q,previous=q)
+        else:
+            target=[a+v-o for a,v,o in zip(state['anchor'],p,state['origin'])]
+            ds=[v-a for v,a in zip(target,state['previous'])]
+            for v in ds:self.num(v,'delta')
+            state['previous']=[a+dequantize(quantize(v,'delta'),'delta') for a,v in zip(state['previous'],ds)]
+    def angle(self,v):
+        # Complete turns are exact integers; never modulo-discard twist revolutions.
+        turns=math.floor(abs(v)/(2*math.pi));remainder=abs(v)-turns*2*math.pi
+        self.put('ANGLE_TURNS');self.put('NEGATIVE' if v<0 else 'POSITIVE');self.integer(turns);self.num(remainder,'angle')
     def nurbs(self,d,implicit=False):
         validate_nurbs(d);p,n,k=d['degree'],len(d['points']),d['knots']
         self.integer(p);self.integer(n)
@@ -162,15 +220,40 @@ class Writer:
         uniform=clamped(d) and all(mult[x]==1 for x in distinct[1:-1]) and all(
             abs(x-(k[0]+i*(k[-1]-k[0])/(len(distinct)-1))) <= 1e-14*max(1.,abs(x)) for i,x in enumerate(distinct))
         if uniform:
-            self.put('KNOT_UNIFORM_CLAMPED');self.num(k[0],'knot');self.num(k[-1]-k[0],'gap')
+            self.put('KNOT_UNIT_CLAMPED')
         else:
-            self.put('KNOT_CUSTOM');self.integer(len(distinct));self.num(distinct[0],'knot');self.integer(mult[distinct[0]])
-            for a,b in zip(distinct,distinct[1:]):self.num(b-a,'gap');self.integer(mult[b])
+            self.put('KNOT_UNIT_GAPS');self.integer(len(distinct));self.integer(mult[distinct[0]])
+            span=k[-1]-k[0]
+            for a,b in zip(distinct,distinct[1:]):self.num((b-a)/span,'unit_gap');self.integer(mult[b])
         if all(v==1 for v in d['weights']):self.put('UNIT_WEIGHTS')
         else:
             self.put('WEIGHTS')
             for v in d['weights']:self.num(v,'weight')
         self.put('true' if d['periodic'] else 'false')
+
+
+def choose_loop_start(curves,state):
+    """Choose between source start and placing the largest chord at closure.
+
+    This encoder-only cyclic permutation changes no source geometry. Minimize
+    relative vertex displacement so a long initial jump cannot reverse tiny edges.
+    There is no decoder repair or extra precision, and no look-ahead model input.
+    """
+    if any(k not in ('<line>','<polyline>') for k,d in curves):return curves
+    start=(max(range(len(curves)),key=lambda i:distance(*endpoints(curves[i])))+1)%len(curves)
+    if start==0:return curves
+    candidates=[curves,curves[start:]+curves[:start]]
+    def score(cs):
+        w=Writer();w.coordinate_state=deepcopy(state) if state is not None else {}
+        points=[p for k,d in cs for p in (d['points'][:1] if k in ('<line>','<arc>') else d['points'][:-1])]
+        ratios=[]
+        for i,p in enumerate(points):
+            w.point(p);st=w.coordinate_state
+            target=[a+v-o for a,v,o in zip(st['anchor'],p,st['origin'])]
+            local=min((x for x in (distance(p,points[i-1]),distance(p,points[(i+1)%len(points)])) if x>1e-12),default=1.)
+            ratios.append(distance(target,st['previous'])/local)
+        return max(ratios,default=0)
+    return min(candidates,key=score)
 
 
 def compile_record(supervision):
@@ -182,6 +265,7 @@ def compile_record(supervision):
     i=0
     while i<len(ts):
         boundaries[i]=len(writer.tokens);t=ts[i];d=ds.get(i,{})
+        if t in ('<es>','<sp>'):writer.coordinate_state=None
         # A whole continuous loop is one production. Every endpoint occurs once.
         if t=='<sl>':
             start=i; c=Atoms(ts,i+1);orientation=None
@@ -189,6 +273,7 @@ def compile_record(supervision):
             curves=[]
             try:
                 while c.tokens[c.i]=='<sx>':curves.append(c.curve())
+                curves=ordered_loop(curves)
                 ends=[endpoints(x) for x in curves]
                 continuous=bool(curves) and all(x is not None for x in ends) and all(distance(a[1],b[0])<=1e-12 for a,b in zip(ends,ends[1:]+ends[:1]))
             except ValueError:continuous=False
@@ -200,7 +285,9 @@ def compile_record(supervision):
                         a,b,o=data['points']
                         if abs(distance(a,o)-distance(b,o))>1e-12 or distance(a,b)<=1e-14:continuous=False
             if continuous:
-                writer.put('LOOP');writer.put(orientation or 'NoneLoopOrientation')
+                curves=choose_loop_start(curves,writer.coordinate_state)
+                writer.put('LOOP_DELTA');writer.put(orientation or 'NoneLoopOrientation')
+                if writer.coordinate_state is None:writer.coordinate_state={}
                 for kind,data in curves:
                     if kind=='<line>':writer.put('LINE_I');writer.point(data['points'][0])
                     elif kind=='<arc>':
@@ -208,7 +295,11 @@ def compile_record(supervision):
                         ax,ay=a[0]-o[0],a[1]-o[1];bx,by=b[0]-o[0],b[1]-o[1]
                         angle=sign*((sign*math.atan2(ax*by-ay*bx,ax*bx+ay*by))%(2*math.pi))
                         if not angle or distance(a,b)<=1e-14:raise ValueError('full-circle arc requires explicit circle/general curve')
-                        writer.put('ARC_I');writer.point(a);writer.num(angle,'angle')
+                        if 0<abs(dequantize(quantize(angle,'angle'),'angle'))<2*math.pi:
+                            writer.put('ARC_I');writer.point(a);writer.num(angle,'angle')
+                        else:
+                            writer.put('ARC_BULGE_I');writer.point(a)
+                            writer.put('CCW' if angle>0 else 'CW');writer.num(abs(math.tan(angle/4)),'bulge')
                     elif kind=='<polyline>':
                         writer.put('POLY_I');writer.integer(len(data['points']))
                         for pt in data['points'][:-1]:writer.point(pt)
@@ -217,7 +308,8 @@ def compile_record(supervision):
             fallbacks.append({'position':start,'reason':'general curve or noncontinuous loop; explicit valid geometry retained'})
         if t in ('<sx>','<nurbs>') and (t=='<nurbs>' or ts[i+1]=='<nurbs>'):
             local=t=='<sx>';c=Atoms(ts,i);kind,data=c.curve(local)
-            writer.put('NURBS_2' if local else 'NURBS_3');writer.nurbs(data);i=c.i;continue
+            saved_state=writer.coordinate_state;writer.coordinate_state={}
+            writer.put('NURBS_DELTA_2' if local else 'NURBS_DELTA_3');writer.nurbs(data);writer.coordinate_state=saved_state;i=c.i;continue
         # Frames encode independent x/y axes. Reject source shears rather than changing geometry.
         if t=='<frame>':
             c=Atoms(ts,i+1);origin=c.point(False);axes=[]
@@ -237,6 +329,7 @@ def compile_record(supervision):
         elif d.get('category')=='numeric':
             role=numeric_role(d);v=float(t)
             if role=='integer':writer.integer(int(t))
+            elif role=='angle':writer.angle(v)
             else:writer.put('NUM_'+role.upper());writer.num(v,role)
         elif d.get('category')=='deterministic_id':writer.put('AUTO_REFERENCE')
         elif d.get('category')=='text':
@@ -259,7 +352,7 @@ def compile_record(supervision):
 
 class Reader(Atoms):
     def __init__(self,tokens,entities):
-        super().__init__(tokens);self.entities=entities;self.reference_count=0;self.pointer_rows=[];self.out=[]
+        super().__init__(tokens);self.entities=entities;self.reference_count=0;self.pointer_rows=[];self.out=[];self.coordinate_state=None
     def bin(self):
         t=self.take()
         if not t.startswith('BIN_') or not t[4:].isdigit() or not 0<=int(t[4:])<1024:raise ValueError('expected 10-bit bin')
@@ -271,13 +364,30 @@ class Reader(Atoms):
         if n>1 and first==0:raise ValueError('noncanonical integer')
         return value
     def num(self,role):return dequantize(self.bin(),role)
-    def pointn(self,n=2):return [self.num('length') for _ in range(n)]
+    def pointn(self,n=2):
+        if self.coordinate_state is None:return [self.num('length') for _ in range(n)]
+        state=self.coordinate_state
+        point=([self.num('length') for _ in range(n)] if not state else
+               [a+self.num('delta') for a in state['previous']])
+        state['previous']=point
+        return point
     def nurbs(self,dim,implicit=False):
         p,n=self.uint(),self.uint()
         if p<1 or n<=p or n>len(self.tokens)-self.i:raise ValueError('invalid NURBS count')
         points=[self.pointn(dim) for _ in range(n-1 if implicit else n)]
         template=self.take()
-        if template=='KNOT_UNIFORM_CLAMPED':
+        if template=='KNOT_UNIT_CLAMPED':
+            knots=[0.]*(p+1)+[i/(n-p) for i in range(1,n-p)]+[1.]*(p+1)
+        elif template=='KNOT_UNIT_GAPS':
+            count=self.uint()
+            if count<2 or count>len(self.tokens)-self.i:raise ValueError('invalid distinct knot count')
+            values=[0.];mults=[self.uint()]
+            for _ in range(count-1):values.append(values[-1]+self.num('unit_gap'));mults.append(self.uint())
+            if any(not 1<=m<=p+1 for m in mults):raise ValueError('invalid knot multiplicity')
+            values=[v/values[-1] for v in values]
+            if any(a>=b for a,b in zip(values,values[1:])):raise ValueError('knot gap lost in floating point')
+            knots=[v for v,m in zip(values,mults) for _ in range(m)]
+        elif template=='KNOT_UNIFORM_CLAMPED':
             start=self.num('knot');width=self.num('gap');end=start+width
             knots=[start]*(p+1)+[start+width*i/(n-p) for i in range(1,n-p)]+[end]*(p+1)
         elif template=='KNOT_CUSTOM':
@@ -315,9 +425,13 @@ class Reader(Atoms):
                 n=self.uint()
                 if n<2 or n>len(self.tokens)-self.i:raise ValueError('polyline count')
                 d={'points':[self.pointn() for _ in range(n-1)]}
-            elif kind in ('LINE_I','ARC_I'):
+            elif kind in ('LINE_I','ARC_I','ARC_BULGE_I'):
                 d={'points':[self.pointn()]}
                 if kind=='ARC_I':d['angle']=self.num('angle')
+                elif kind=='ARC_BULGE_I':
+                    sign=self.take()
+                    if sign not in ('CCW','CW'):raise ValueError('arc orientation')
+                    d['bulge']=self.num('bulge')*(1 if sign=='CCW' else -1)
             else:raise ValueError('unknown implicit curve '+kind)
             curves.append((kind,d))
         self.expect('LOOP_END')
@@ -325,13 +439,13 @@ class Reader(Atoms):
         out=['<sl>','<or>',orientation]
         for (kind,d),(_,following) in zip(curves,curves[1:]+curves[:1]):
             a=d['points'][0];b=following['points'][0]
-            if kind in ('LINE_I','ARC_I'):
+            if kind in ('LINE_I','ARC_I','ARC_BULGE_I'):
                 if distance(a,b)==0:raise ValueError('quantization collapsed curve endpoints')
                 out+=['<sx>','<line>' if kind=='LINE_I' else '<arc>']+local_point(a)+local_point(b)
-                if kind=='ARC_I':
-                    angle=d['angle']
+                if kind in ('ARC_I','ARC_BULGE_I'):
+                    angle=d.get('angle',4*math.atan(d.get('bulge',0)))
                     if not 0<abs(angle)<2*math.pi:raise ValueError('invalid implicit arc sweep')
-                    factor=.5/math.tan(angle/2)
+                    factor=(1-d['bulge']**2)/(4*d['bulge']) if kind=='ARC_BULGE_I' else .5/math.tan(angle/2)
                     center=[(a[0]+b[0])/2-(b[1]-a[1])*factor,(a[1]+b[1])/2+(b[0]-a[0])*factor]
                     out+=local_point(center)+['<or>','CCW' if angle>0 else 'CW']
             elif kind=='POLY_I':
@@ -351,9 +465,19 @@ class Reader(Atoms):
                 self.pointer_rows.append({'position':len(self.out),'token_position':pos,'key':entity})
                 self.out.append('<'+kind.lower()+'_ptr>');continue
             if entity is not None:raise ValueError('inactive pointer must have null sentinel')
-            if t=='LOOP':self.out+=self.loop()
-            elif t in ('NURBS_2','NURBS_3'):
-                dim=int(t[-1]);self.out+=self.emit_nurbs(self.nurbs(dim),dim)
+            if t in ('LOOP','LOOP_DELTA'):
+                if t=='LOOP':self.coordinate_state=None
+                elif self.coordinate_state is None:self.coordinate_state={}
+                self.out+=self.loop()
+            elif t in ('NURBS_2','NURBS_3','NURBS_DELTA_2','NURBS_DELTA_3'):
+                saved_state=self.coordinate_state;self.coordinate_state={} if 'DELTA' in t else None
+                dim=int(t[-1]);self.out+=self.emit_nurbs(self.nurbs(dim),dim);self.coordinate_state=saved_state
+            elif t=='ANGLE_TURNS':
+                sign=self.take()
+                if sign not in ('POSITIVE','NEGATIVE'):raise ValueError('angle sign')
+                turns=self.uint();fraction=self.num('angle')
+                if not 0<=fraction<=2*math.pi:raise ValueError('turn fraction')
+                self.out.append(repr((turns*2*math.pi+fraction)*(1 if sign=='POSITIVE' else -1)))
             elif t=='FRAME_XY':
                 origin=self.pointn(3);x=[self.num('direction') for _ in range(3)];y=[self.num('direction') for _ in range(3)]
                 def unit(a):
@@ -375,7 +499,9 @@ class Reader(Atoms):
                     value.append(b)
                 self.expect('TEXT_END');self.out.append(bytes(value).decode('utf8'))
             elif t in SPECIAL or t.startswith('BIN_'):raise ValueError('unexpected token '+t)
-            else:self.out.append(t)
+            else:
+                self.out.append(t)
+                if t in ('<es>','<sp>'):self.coordinate_state=None
         return self.out,self.pointer_rows
 
 

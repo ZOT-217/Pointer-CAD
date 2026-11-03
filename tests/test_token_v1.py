@@ -17,7 +17,7 @@ def test_numeric_domain_exact_integers_and_rejection():
     for role in ('length','angle','direction','scalar','knot'):assert dequantize(quantize(0,role),role)==0
     assert dequantize(quantize(1,'weight'),'weight')==1
     assert len({quantize(dequantize(i,'length'),'length') for i in range(1024)})==1024
-    with pytest.raises(ValueError,match='out of range'):quantize(1.01,'length')
+    with pytest.raises(ValueError,match='out of range'):quantize(4.01,'length')
     with pytest.raises(ValueError):quantize(0,'positive')
     with pytest.raises(ValueError):dequantize(1024,'angle')
 

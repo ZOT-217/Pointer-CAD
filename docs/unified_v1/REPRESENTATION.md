@@ -1,3 +1,5 @@
+> Historical baseline specification. The repair branch uses [numeric-r2](../numeric_repair/SPECIFICATION.md); its mapping and Sketch/NURBS sections supersede those below.
+
 # Unified CAD token v1
 
 Contract: `unified-cad-10bit-v1`. Original CRS 0.7 remains authoritative. This codec compiles the existing compact Pointer 0.3 operation IR, not the original CRS JSON fields. It emits a separate vocabulary and `(value_id, entity_reference_or_null)` stream. No old Numeric/Grammar checkpoint is a compatible continuation.

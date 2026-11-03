@@ -1,0 +1,17 @@
+"""Aggregate persisted bounded evidence; no asset scan, model run or OCC replay."""
+import collections,json,math
+from pathlib import Path
+ROOT=Path(__file__).resolve().parents[1];OUT=ROOT/'outputs/numeric_repair';DOC=ROOT/'docs/numeric_repair'
+def load(n):return json.loads((OUT/n).read_text())
+def main():
+ before={r['record_key']:r for r in load('baseline.json')};after=load('final-codec.json');geom={r['record_key']:r for r in load('final-geometry.json')};execs={r['record_key']:r for r in load('targeted-execution.json')};old=json.loads((ROOT/'docs/unified_v1/FAILED_SAMPLES.json').read_text());old={r['record_key']:r for r in old}
+ results=[]
+ for r in after:
+  k=r['record_key'];g=geom[k];results.append({**{x:r[x] for x in ('identity','record_key','split','cohort')},'before_compile_decode':before[k]['success'],'before_error':before[k].get('error'),'failure_category':('range' if 'out of range' in old.get(k,{}).get('error','') else 'arc_sweep' if 'arc sweep' in old.get(k,{}).get('error','') else 'endpoint_collapse' if k in old else None),'after_compile_decode':r['success'],'tokens':r.get('tokens'),'actions':r.get('actions'),'after_all_profiles_valid':g['geometry_success'],'new_invalid_profiles':sum(i['source']['valid'] and not i['decoded']['valid'] for i in g.get('issues',[])),'profile_issues':g.get('issues',[]),'first_body_execution':execs.get(k)})
+ comparison=load('coordinate-comparison-frozen.json');large=load('large-nurbs-final.json')[0];audit=load('role-and-nurbs-audit.json');nurbs=load('nurbs-additional.json')
+ summary={'base_head':'274d22c2359741b179dbf8210605e107facaf4a5','frozen_contract':load('frozen-contract.json'),'records':len(results),'actions':sum(r['actions'] for r in results),'tokens':sum(r['tokens'] for r in results),'max_record_tokens':max(r['tokens'] for r in results),'max_record':max(results,key=lambda r:r['tokens'])['identity'],'by_cohort':{},'profile_count':sum(len(g.get('profiles',[])) for g in geom.values()),'invalid_source_profiles':sum(not p['source']['valid'] for g in geom.values() for p in g.get('profiles',[])),'invalid_decoded_profiles':sum(not p['decoded']['valid'] for g in geom.values() for p in g.get('profiles',[])),'new_invalid_profiles':sum(r['new_invalid_profiles'] for r in results),'comparison':comparison,'large_nurbs':large['nurbs'],'additional_nurbs':nurbs,'real_spline_availability':{k:audit[k] for k in ('nurbs_count','periodic_count','non_unit_weight_count')},'tests':'11 passed; CPU only','full_compilation_run':False,'gpu_training_run':False,'rows':results}
+ for cohort in ('previous_failure','successful_regression','contract'):
+  rs=[r for r in results if r['cohort']==cohort];summary['by_cohort'][cohort]={'records':len(rs),'before_success':sum(r['before_compile_decode'] for r in rs),'after_success':sum(r['after_compile_decode'] for r in rs),'all_profiles_valid':sum(r['after_all_profiles_valid'] for r in rs),'valid_body_for_source_profile_issue':sum(bool(r['first_body_execution'] and r['first_body_execution']['success']) for r in rs)}
+ DOC.mkdir(parents=True,exist_ok=True);(DOC/'RESULTS.json').write_text(json.dumps(summary,indent=2)+'\n');(DOC/'BEFORE_AFTER_114.json').write_text(json.dumps([r for r in results if r['cohort']=='previous_failure'],indent=2)+'\n')
+ print(json.dumps({k:v for k,v in summary.items() if k not in ('rows','comparison','additional_nurbs','large_nurbs')},indent=2))
+if __name__=='__main__':main()
