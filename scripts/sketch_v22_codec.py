@@ -6,6 +6,7 @@ No extra grammar tokens, GT domain extrema, approximate equality, or clamps.
 """
 import math
 VERSION = 'sketch-v2.2'
+CONTRACT_VERSION = 'sketch-v2.2-contract-20261103'
 MAX_COUNT = 65535
 MAX_DEGREE = 25  # OCP Geom_BSplineCurve.MaxDegree_s(), inspected in existing CAD env
 ROLES = ('signed_length','positive_length','nonnegative_length','angle','dimensionless','degree','count','knot_initial','knot_step','positive_weight','direction')
@@ -54,6 +55,22 @@ def decode_knots(payload):
             out.append(value)
         else:raise ValueError('unknown knot decision')
     return out
+
+def operation_role(parameter_role):
+    # CRS v0.7 validators: magnitude and direction are separate for extrude.
+    if parameter_role in ('ChamferDistance', 'FilletRadius'): return 'positive_length'
+    if parameter_role in ('ShellThickness', 'AlongDistance', 'AgainstDistance'): return 'nonnegative_length'
+    return None
+
+def nonnegative_encode(value, scale=.1):
+    value=float(value)
+    if not math.isfinite(value) or value<0: raise ValueError('nonnegative target must be finite and >=0')
+    return math.sqrt(value/scale)
+
+def nonnegative_decode(value, scale=.1):
+    value=float(value);result=scale*value*value
+    if not math.isfinite(result): raise ValueError('nonnegative prediction overflow; no clamp')
+    return result
 
 def role_for(kind,path='',component=''):
     field=str(component or path.rsplit('.',1)[-1])

@@ -3,7 +3,7 @@ No daemon stop, auth files, full Codex databases, or other sessions are copied.
 """
 import argparse, datetime, json, os, shutil, sqlite3, subprocess
 from pathlib import Path
-ROOT = Path('/mnt/afs/L202500475/experiments/sketch-v22-pointer-topology-repair-20261103')
+ROOT = Path('/mnt/afs/L202500475/experiments/pre500k-contract-freeze-20261103')
 def save(session_id, rollout):
     stamp = datetime.datetime.now(datetime.timezone.utc).strftime('%Y%m%dT%H%M%SZ')
     dest = ROOT / 'session-saves' / stamp
@@ -39,7 +39,7 @@ def save(session_id, rollout):
         (dest/'session-metadata.json').write_text(json.dumps(dict(row),indent=2))
     receipt['files'].append('session-metadata.json')
     env = dict(os.environ, GIT_CONFIG_GLOBAL=str(ROOT/'gitconfig'))
-    worktree = Path('/mnt/afs/L202500475/Pointer-CAD-sketch-v22-topology-20261103')
+    worktree = Path('/mnt/afs/L202500475/Pointer-CAD-contract-freeze-20261103')
     for args,name in [(['status','--short','--branch'],'git-status.txt'),(['diff','--binary','HEAD'],'work-in-progress.patch'),(['rev-parse','HEAD'],'HEAD.txt')]:
         r = subprocess.run(['git',*args],cwd=worktree,env=env,capture_output=True,check=True)
         (dest/name).write_bytes(r.stdout); receipt['files'].append(name)

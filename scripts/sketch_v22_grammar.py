@@ -1,7 +1,7 @@
 """Causal v2.2 parser context; physical atoms retain v2.1 grammar vocabulary."""
 from dataclasses import dataclass
 from scripts.sketch_v2_grammar import SketchCursorV2, CausalSketchGrammarV2, NumericDecision, legacy
-from scripts.sketch_v22_codec import MAX_DEGREE
+from scripts.sketch_v22_codec import MAX_DEGREE, operation_role
 
 @dataclass(frozen=True)
 class StructuredDecision(NumericDecision):
@@ -38,7 +38,8 @@ class SketchCursorV22(SketchCursorV2):
 class ActionReaderV22(legacy._ActionReaderV03):
     def parameter(self, slot, kind, role):
         previous=getattr(self.c,'structured_field',None)
-        if role=='FilletRadius':self.c.structured_field={'role':'positive_length'}
+        semantic=operation_role(role)
+        if semantic:self.c.structured_field={'role':semantic,'parameter_role':role}
         try:return super().parameter(slot,kind,role)
         finally:self.c.structured_field=previous
 

@@ -3,7 +3,7 @@ import math
 import torch
 from torch import nn
 import torch.nn.functional as F
-from scripts.sketch_v22_codec import VERSION, ROLES, MAX_DEGREE, positive_decode, decode_count
+from scripts.sketch_v22_codec import VERSION, ROLES, MAX_DEGREE, positive_decode, decode_count, nonnegative_decode, CONTRACT_VERSION
 
 class StructuredNumericHeads(nn.Module):
     def __init__(self,hidden):
@@ -27,6 +27,15 @@ def attach_v22(model,seed=20261103):
     model.unified_config['sketch'].pop('integer_classes',None)
     return model
 
+def enable_operation_contract(model):
+    """Explicit target-contract upgrade; weights/optimizer are not reinitialized."""
+    model.unified_config['sketch']['numeric_contract_version']=CONTRACT_VERSION
+    return model
+
+def require_operation_contract(model):
+    if model.unified_config['sketch'].get('numeric_contract_version') != CONTRACT_VERSION:
+        raise ValueError('numeric operation contract changed: explicitly upgrade old diagnostic checkpoint before training/inference')
+
 def count_logits(heads,hidden,minimum,high=None):
     hi=heads.count_hi(hidden).float();lo=heads.count_lo(hidden).float()
     minimum=torch.as_tensor(minimum,device=hi.device,dtype=torch.long).reshape(-1)
@@ -38,6 +47,7 @@ def count_logits(heads,hidden,minimum,high=None):
 
 def scalar_objective(model,raw,hidden,targets,sources,base_losses,base_predictions):
     """One differentiable objective, physical diagnostics; no own-target feedback."""
+    if any(s['v22'].get('contract')==CONTRACT_VERSION for s in sources): require_operation_contract(model)
     heads=model.numeric_v22_heads;hidden=hidden.to(heads.degree.weight.dtype)
     losses=base_losses.clone();pred=base_predictions.clone();groups={}
     for i,s in enumerate(sources):groups.setdefault(s['v22']['role'],[]).append(i)
@@ -57,6 +67,8 @@ def scalar_objective(model,raw,hidden,targets,sources,base_losses,base_predictio
             logits=heads.knot_decision(hs).float();labels=torch.tensor([p['decision'] for p in payloads],device=z.device)
             expected=z.new_tensor([p['target'] if p['decision'] else 0. for p in payloads]);losses[idx]=F.cross_entropy(logits,labels,reduction='none')+labels*(z-expected).square()
             previous=z.new_tensor([p['previous'] for p in payloads]);pred[idx]=previous+logits.argmax(-1)*10.*F.softplus(z)
+        elif role=='nonnegative_length':
+            expected=z.new_tensor([p['target'] for p in payloads]);losses[idx]=(z-expected).square();pred[idx]=.1*z.square()
         elif role in ['positive_length','positive_weight']:
             expected=z.new_tensor([p['target'] for p in payloads]);losses[idx]=(z-expected).square();pred[idx]=F.softplus(z)*(.1 if role=='positive_length' else 1.)
     if not torch.isfinite(losses).all():raise ValueError('nonfinite v2.2 target objective')
@@ -64,6 +76,7 @@ def scalar_objective(model,raw,hidden,targets,sources,base_losses,base_predictio
 
 @torch.no_grad()
 def decode_site(model,hidden,raw,context):
+    if context.get('parameter_role') in ('ChamferDistance','ShellThickness','AlongDistance','AgainstDistance'): require_operation_contract(model)
     role=context['role'];h=hidden.to(model.numeric_v22_heads.degree.weight.dtype).reshape(1,-1);heads=model.numeric_v22_heads;z=float(raw);detail={'schema':VERSION,'role':role}
     if role=='degree':
         logits=heads.degree(h).float();logits[:,0]=-torch.inf;value=int(logits.argmax(-1));detail['degree']=value
@@ -75,6 +88,7 @@ def decode_site(model,hidden,raw,context):
         if decision:
             delta=positive_decode(z,10.);value=previous+delta;detail['delta']=delta
             if value<=previous:raise ValueError('knot advance lost at float64 precision')
+    elif role=='nonnegative_length':value=nonnegative_decode(z)
     elif role in ['positive_length','positive_weight']:value=positive_decode(z,.1 if role=='positive_length' else 1.)
     else:return None,detail
     if not math.isfinite(value):raise ValueError('nonfinite structured numeric decode')
