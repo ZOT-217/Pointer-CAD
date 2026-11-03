@@ -6,14 +6,21 @@ R=Path('/mnt/afs/L202500475/experiments/pre500k-contract-freeze-20261103');summa
 for arm in ['S0','S1','S2']:
  d=R/'experiments'/arm;p=d/'metrics.jsonl'
  if not p.exists():continue
- logs=[json.loads(x) for x in p.read_text().splitlines()];groups=defaultdict(dict)
+ logs=[dict(json.loads(x),_directory=str(d)) for x in p.read_text().splitlines()]
+ if arm=='S2' and (R/'experiments/S2-confirm/metrics.jsonl').exists():
+  cd=R/'experiments/S2-confirm'
+  for line in (cd/'metrics.jsonl').read_text().splitlines():
+   entry=dict(json.loads(line),_directory=str(cd))
+   if entry.get('stage')=='initial':entry['stage']='step66_resume'
+   logs.append(entry)
+ groups=defaultdict(dict)
  for x in logs:
   if x['phase']=='eval':groups[x['stage'],x['split']][(tuple(x['identity']),x['action'])]=x
  metrics={}
  for (stage,split),rows in groups.items():
   byrole=defaultdict(list);knots=defaultdict(list);coords=defaultdict(list);perrecord=defaultdict(list)
   for key,row in rows.items():
-   details=json.load(open(d/row['details']))
+   details=json.load(open(Path(row['_directory'])/row['details']))
    for v in details:
     byrole[v['label']].append(v)
     if v['role']=='signed_length':coords[key[0]].append(v)
@@ -33,7 +40,7 @@ for arm in ['S0','S1','S2']:
    truth=[a['target']==b['target'] for a,b in zip(vs,vs[1:])];pred=[a==b for a,b in zip(ys,ys[1:])];patterns.append(truth==pred);decisions.extend(a==b for a,b in zip(truth,pred));errors.extend(abs(y-v['target']) for y,v in zip(ys,vs))
   result['knot_patterns']={'curves':len(patterns),'exact_pattern':sum(patterns)/len(patterns) if patterns else None,'repeat_advance_site_accuracy':sum(decisions)/len(decisions) if decisions else None,'sequential_knot_mae':statistics.mean(errors) if errors else None,'scope':'GT prefix logits, fixed GT count, predicted accumulation'}
   metrics[stage+'/'+split]=result
- steps=[x for x in logs if x['phase']=='optimizer'];summary[arm]={'updates':len(steps),'complete':any(x['phase']=='complete' for x in logs),'metrics':metrics,'gradients':[{k:x[k] for k in ['step','gradient_norm','gradients','components']} for x in steps],'scalar_updates':[x for x in logs if x['phase']=='scalar_update'],'optimizer_groups':next((x['groups'] for x in logs if x['phase']=='optimizer_groups'),None)}
+ steps=[x for x in logs if x['phase']=='optimizer'];summary[arm]={'updates':len(steps),'complete':bool(logs) and logs[-1]['phase']=='complete','metrics':metrics,'gradients':[{k:x[k] for k in ['step','gradient_norm','gradients','components']} for x in steps],'scalar_updates':[x for x in logs if x['phase']=='scalar_update'],'optimizer_groups':next((x['groups'] for x in logs if x['phase']=='optimizer_groups'),None)}
 (R/'metrics/stability-summary.json').write_text(json.dumps(summary,indent=2)+'\n')
 for arm,x in summary.items():
  print(arm,'updates',x['updates'],'complete',x['complete'])

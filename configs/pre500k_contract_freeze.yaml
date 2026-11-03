@@ -63,11 +63,11 @@ optimizer:
   eps: 0.00000001
   weight_decay: 0.01
   global_grad_clip: 1.0
-  loss_weights: unchanged_inherited
+  loss_weights: [1.0, 1.0, 1.0, 1.0]
   loss_reduction: mean_per_scalar_then_inherited_channel_weights
-  validated_new_updates: 42
-  selected_arm_updates: 18
-  selected_trajectory_total: 66
+  validated_new_updates: 48
+  selected_arm_updates: 24
+  selected_trajectory_total: 72
 context:
   compiler_max_length: null
   model_config_max_positions: 262144

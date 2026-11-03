@@ -108,22 +108,43 @@ def read_compiled(path):
     return p
 
 def main():
-    ap=argparse.ArgumentParser();ap.add_argument('--cohort',type=Path);ap.add_argument('--index',type=Path);ap.add_argument('--release-root',type=Path);ap.add_argument('--output',type=Path,required=True);ap.add_argument('--model',type=Path,default=Path('/mnt/afs/L202500475/hf-data/models/Qwen3.5-2B'));ap.add_argument('--production',action='store_true');ap.add_argument('--limit',type=int);a=ap.parse_args()
+    ap=argparse.ArgumentParser();ap.add_argument('--cohort',type=Path);ap.add_argument('--index',type=Path);ap.add_argument('--release-root',type=Path);ap.add_argument('--output',type=Path,required=True);ap.add_argument('--model',type=Path,default=Path('/mnt/afs/L202500475/hf-data/models/Qwen3.5-2B'));ap.add_argument('--production',action='store_true');ap.add_argument('--limit',type=int);ap.add_argument('--resume',action='store_true');a=ap.parse_args()
     if bool(a.cohort)==bool(a.index):ap.error('choose cohort or canonical index')
     if a.production:
+        if a.limit is not None:raise ValueError('production cannot silently limit the canonical selection')
         if a.cohort or not a.release_root or not (a.release_root/'complete.json').is_file():raise ValueError('production requires final release complete.json and canonical index')
         if not a.index.resolve().is_relative_to(a.release_root.resolve()):raise ValueError('index must belong to the published release')
     elif a.limit is None and a.index:raise ValueError('small index probe requires explicit --limit')
     a.output.mkdir(parents=True,exist_ok=True)
-    if (a.output/'records.jsonl').exists():raise FileExistsError('use distinct output; preserve prior index')
-    processor=load_processor(a.model);rows=json.load(open(a.cohort))['records'] if a.cohort else iter_records(a.index);reports=[]
-    with (a.output/'records.jsonl').open('x') as index:
+    run={'format':FORMAT,'contract':CONTRACT_VERSION,'model':str(a.model.resolve()),'source':str((a.cohort or a.index).resolve()),'production':a.production,'release_receipt':read_json({'path':str(a.release_root/'complete.json')}) if a.production else None}
+    existing=[]
+    if (a.output/'records.jsonl').exists():
+        if not a.resume:raise FileExistsError('use --resume for the same immutable source/config, or a distinct output')
+        if json.load(open(a.output/'run.json'))!=run:raise ValueError('resume source/release/contract differs')
+        existing=[json.loads(line) for line in (a.output/'records.jsonl').read_text().splitlines()]
+        if len({x['record_key'] for x in existing})!=len(existing):raise ValueError('duplicate committed output record')
+    elif a.resume:raise ValueError('resume requires an existing output index')
+    else:(a.output/'run.json').write_text(json.dumps(run,indent=2)+'\n')
+    processor=load_processor(a.model);rows=json.load(open(a.cohort))['records'] if a.cohort else iter_records(a.index);reports=[x['validation'] for x in existing];new_records=0;seen=0
+    with (a.output/'records.jsonl').open('a' if a.resume else 'x') as index:
         for i,row in enumerate(rows):
             if a.limit is not None and i>=a.limit:break
-            payload=compile_record(row,processor);name=hashlib.sha256(row['record_key'].encode()).hexdigest()[:24]+'.json.gz';dest=a.output/'records'/name;write_record(payload,dest)
+            seen+=1
+            if i<len(existing):
+                e=existing[i]
+                if e['record_key']!=row['record_key'] or e['contract']!=CONTRACT_VERSION or not (a.output/e['path']).is_file():raise ValueError('resume prefix/index mismatch or missing committed file')
+                continue
+            name=hashlib.sha256(row['record_key'].encode()).hexdigest()[:24]+'.json.gz';dest=a.output/'records'/name
+            if dest.exists():
+                # A process may stop between atomic record write and index append.
+                payload=read_compiled(dest)
+                if payload['record_key']!=row['record_key'] or payload['asset_references']!=row['assets']:raise ValueError('unindexed output provenance differs')
+            else:
+                payload=compile_record(row,processor);write_record(payload,dest)
             back=read_compiled(dest);assert back['l5']==payload['l5'] and back['validation']==payload['validation']
             assert l5_payload(restore_l5(back))==payload['l5']
-            entry={'record_key':row['record_key'],'identity':row['identity'],'path':'records/'+name,'actions':row['action_count'],'contract':CONTRACT_VERSION};index.write(json.dumps(entry)+'\n');index.flush();reports.append(payload['validation']);print(json.dumps(payload['validation']),flush=True)
-    summary={'format':FORMAT,'contract':CONTRACT_VERSION,'records':len(reports),'actions':sum(x['actions'] for x in reports),'mode':'production' if a.production else 'bounded_contract_validation','reports':reports}
+            entry={'record_key':row['record_key'],'identity':row['identity'],'path':'records/'+name,'actions':row['action_count'],'contract':CONTRACT_VERSION,'validation':payload['validation']};index.write(json.dumps(entry)+'\n');index.flush();reports.append(payload['validation']);new_records+=1;print(json.dumps(payload['validation']),flush=True)
+    if seen<len(existing):raise ValueError('resume source/limit omits previously committed records')
+    summary={'format':FORMAT,'contract':CONTRACT_VERSION,'records':len(reports),'actions':sum(x['actions'] for x in reports),'mode':'production' if a.production else 'bounded_contract_validation','reports':reports,'new_records_this_invocation':new_records,'resumed_records':len(existing)}
     (a.output/'complete.json').write_text(json.dumps(summary,indent=2)+'\n')
 if __name__=='__main__':main()
