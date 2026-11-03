@@ -62,22 +62,6 @@ def restore_rng(state,device):
     random.setstate(state['python']);np.random.set_state(state['numpy']);torch.set_rng_state(state['torch'])
     if device.type=='cuda':torch.cuda.set_rng_state(state['cuda'],device)
 
-def balanced_block(groups,seed,step,size):
-    """One global source-balanced block; shard by rank, never independent rank streams.
-
-    Uniform source choices; uniform records without replacement within a source in
-    this block when possible. Across steps sampling is with replacement. Stateless
-    step seed makes resume independent of prefetch and worker scheduling.
-    """
-    rng=random.Random(f'{seed}:{step}');sources=sorted(groups);choices=[rng.choice(sources) for _ in range(size)]
-    pools={s:[] for s in sources}
-    result=[]
-    for source in choices:
-        if not pools[source]:
-            pools[source]=list(groups[source]);rng.shuffle(pools[source])
-        result.append(pools[source].pop())
-    return result
-
 def audit_gradients(model,distributed):
     """Smoke-only full gradient equality, including differing unused-parameter sets."""
     grads=torch.cat([(p.grad if p.grad is not None else torch.zeros_like(p)).detach().float().flatten()

@@ -13,8 +13,10 @@ Run commands from this worktree. `scripts/run_unified.sh` reuses the verified Qw
 * `outputs/unified_v1/execution-final/report.json`: 12th operation fix, valid closed NURBS faces, sampled bidirectional curve distance, and two whole quantized programs from empty state.
 * `outputs/unified_v1/real-cpu-01/report.json`: real Qwen3.5-2B + Native/GNN forward/backward. No optimizer update. Its saved `new-step0.pt` is a diagnostic readback artifact, **not** the production initialization; its training-mode BN buffers have been exercised.
 * `outputs/unified_v1/checkpoint-load/report.json`: actual new-model construction and checkpoint tensor equality, 654 tensors.
-* `outputs/unified_v1/tests-final-02/console.log`: causal-feedback/inference/numeric tests.
+* `outputs/unified_v1/tests-final-03/console.log`: causal-feedback/inference/numeric tests.
 * `outputs/unified_v1/contract-compiled`: seven-record new supervision used by the four-GPU smoke; assets are references, not repacked copies.
+* `outputs/unified_v1/live-bank-check/report.json`: actual live Native keys/order and finite typed Pointer scores.
+* `outputs/unified_v1/cache-check/report.json`: real Qwen3.5 incremental cache versus full-forward diagnostic.
 * `docs/unified_v1/VALIDATION.json`: combined statistics and actual failed canonical records.
 
 ```bash

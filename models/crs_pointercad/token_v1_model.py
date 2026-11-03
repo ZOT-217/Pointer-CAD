@@ -132,6 +132,8 @@ def action_loss(model,prefix,payload,action_index,state,prepared_brep,*,visual_f
 def generate_action(model,prefix,state,prepared_brep,*,visual_features=None,max_tokens=32768):
     """Unmasked Value argmax, conditional same-step pointer selection, causal cache."""
     if model.training:raise ValueError('call eval() before generation')
+    if state.certified_snapshot is None and state.active_brep_state is not None:
+        state=state.clone();state.certified_snapshot=state.active_brep_state
     maps=native_maps(model,state,prepared_brep);ids,pref,grid=prefix_embeddings(model,prefix,state,maps,visual_features)
     device=ids.device;vocab=model.value_vocabulary;bos=vocab.index('BOS');feedback=model.value_embedding(torch.tensor([[bos]],device=device)).to(pref.dtype)
     all_ids=torch.cat((ids,ids[:,-1:]),1);mask=torch.ones_like(all_ids)

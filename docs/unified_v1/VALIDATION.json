@@ -476,7 +476,42 @@
   },
   "production": {
     "train": {
-      "status": "running"
+      "format": "unified-cad-10bit-v1",
+      "index": "/mnt/aoss/mixed500k-v3/indexes/train_records.jsonl",
+      "source_compiled": "/mnt/afs/L202500475/supervision/mixed500k-v3-sketch-v22-contract-20261103/train",
+      "production": true,
+      "records": 41285,
+      "actions": 500018,
+      "workers": 4,
+      "compiled": 41179,
+      "failed": 106,
+      "tokens": 13939187,
+      "max_action_tokens": 18735,
+      "seconds": 1463.7218811027706,
+      "mode": "production",
+      "failure_categories": {
+        "out_of_range": 72,
+        "collapsed_geometry": 29,
+        "ValueError('invalid implicit arc sweep')": 5
+      },
+      "index_records": 41285,
+      "index_actions": 500018,
+      "successful_action_token_statistics": {
+        "count": 497904,
+        "min": 8,
+        "median": 19.0,
+        "p95": 51,
+        "max": 18735,
+        "sum": 13939187
+      },
+      "max_input_tokens": 19308,
+      "largest_record": [
+        "zero2cad100k-train",
+        "sample-54578",
+        "000",
+        "v000"
+      ],
+      "actions_over_16384_with_conditioning": 1
     },
     "val": {
       "format": "unified-cad-10bit-v1",
@@ -505,7 +540,15 @@
         "p95": 51,
         "max": 1995,
         "sum": 350931
-      }
+      },
+      "max_input_tokens": 2568,
+      "largest_record": [
+        "cadevolve-100k",
+        "cadevolve-100k-a98dda733b8e4348ddd83a5f",
+        "000",
+        "v000"
+      ],
+      "actions_over_16384_with_conditioning": 0
     },
     "test": {
       "format": "unified-cad-10bit-v1",
@@ -534,10 +577,1396 @@
         "p95": 51,
         "max": 5416,
         "sum": 682442
-      }
+      },
+      "max_input_tokens": 5989,
+      "largest_record": [
+        "zero2cad100k-train",
+        "sample-00478",
+        "000",
+        "v000"
+      ],
+      "actions_over_16384_with_conditioning": 0
     }
   },
   "failed_records": [
+    {
+      "split": "train",
+      "record_key": "ADSKAILab-Zero-To-CAD-100k__acacc66f794b478f__arrow-row__train__03892__999d0e03-1e53-3f86-2651-c29e9671e8b5",
+      "identity": [
+        "zero2cad100k-train",
+        "sample-03892",
+        "000",
+        "v000"
+      ],
+      "actions": 10,
+      "status": "failed",
+      "error": "ValueError('out of range angle: 18.84955592153876 +/-6.283185307179586')"
+    },
+    {
+      "split": "train",
+      "record_key": "ADSKAILab-Zero-To-CAD-100k__acacc66f794b478f__arrow-row__train__22593__f0629db2-5384-3f78-76d0-71ac604871c3",
+      "identity": [
+        "zero2cad100k-train",
+        "sample-22593",
+        "000",
+        "v000"
+      ],
+      "actions": 28,
+      "status": "failed",
+      "error": "ValueError('out of range length: 1.2890241366920872 +/-1.0')"
+    },
+    {
+      "split": "train",
+      "record_key": "ADSKAILab-Zero-To-CAD-100k__acacc66f794b478f__arrow-row__train__14198__4f678df8-f4f9-8e26-3d53-217bc9a1d0b4",
+      "identity": [
+        "zero2cad100k-train",
+        "sample-14198",
+        "000",
+        "v000"
+      ],
+      "actions": 7,
+      "status": "failed",
+      "error": "ValueError('out of range angle: 25.132741228718345 +/-6.283185307179586')"
+    },
+    {
+      "split": "train",
+      "record_key": "ADSKAILab-Zero-To-CAD-100k__acacc66f794b478f__arrow-row__train__03089__d33f8cf0-294b-77f7-85dc-71e506f4417f",
+      "identity": [
+        "zero2cad100k-train",
+        "sample-03089",
+        "000",
+        "v000"
+      ],
+      "actions": 18,
+      "status": "failed",
+      "error": "ValueError('out of range angle: 25.132741228718345 +/-6.283185307179586')"
+    },
+    {
+      "split": "train",
+      "record_key": "ADSKAILab-Zero-To-CAD-100k__acacc66f794b478f__arrow-row__train__61052__0c136ba9-9ef5-8cc2-4c8d-e4b51e29f9a9",
+      "identity": [
+        "zero2cad100k-train",
+        "sample-61052",
+        "000",
+        "v000"
+      ],
+      "actions": 8,
+      "status": "failed",
+      "error": "ValueError('out of range length: 1.1740863845995397 +/-1.0')"
+    },
+    {
+      "split": "train",
+      "record_key": "ADSKAILab-Zero-To-CAD-100k__acacc66f794b478f__arrow-row__train__54851__b767a2a4-0352-d4a2-7651-33f90da2d64c",
+      "identity": [
+        "zero2cad100k-train",
+        "sample-54851",
+        "000",
+        "v000"
+      ],
+      "actions": 11,
+      "status": "failed",
+      "error": "ValueError('out of range angle: 34.55751918948773 +/-6.283185307179586')"
+    },
+    {
+      "split": "train",
+      "record_key": "ADSKAILab-Zero-To-CAD-100k__acacc66f794b478f__arrow-row__train__22726__9b6c9c65-3ab1-7e30-b38b-691c017d204e",
+      "identity": [
+        "zero2cad100k-train",
+        "sample-22726",
+        "000",
+        "v000"
+      ],
+      "actions": 13,
+      "status": "failed",
+      "error": "ValueError('out of range angle: 18.84955592153876 +/-6.283185307179586')"
+    },
+    {
+      "split": "train",
+      "record_key": "ADSKAILab-Zero-To-CAD-100k__acacc66f794b478f__arrow-row__train__13778__5f689b09-939b-c874-54d0-4069c2f42414",
+      "identity": [
+        "zero2cad100k-train",
+        "sample-13778",
+        "000",
+        "v000"
+      ],
+      "actions": 13,
+      "status": "failed",
+      "error": "ValueError('out of range angle: 25.132741228718345 +/-6.283185307179586')"
+    },
+    {
+      "split": "train",
+      "record_key": "ADSKAILab-Zero-To-CAD-100k__acacc66f794b478f__arrow-row__train__74023__02aa098e-382e-453a-6eea-98548137895e",
+      "identity": [
+        "zero2cad100k-train",
+        "sample-74023",
+        "000",
+        "v000"
+      ],
+      "actions": 25,
+      "status": "failed",
+      "error": "ValueError('out of range length: 1.718698848922783 +/-1.0')"
+    },
+    {
+      "split": "train",
+      "record_key": "ADSKAILab-Zero-To-CAD-100k__acacc66f794b478f__arrow-row__train__43056__32c3fa81-ad7b-2128-a0a6-52e6c0a106f3",
+      "identity": [
+        "zero2cad100k-train",
+        "sample-43056",
+        "000",
+        "v000"
+      ],
+      "actions": 13,
+      "status": "failed",
+      "error": "ValueError('out of range angle: 47.1238898038469 +/-6.283185307179586')"
+    },
+    {
+      "split": "train",
+      "record_key": "ADSKAILab-Zero-To-CAD-100k__acacc66f794b478f__arrow-row__train__51603__6199db56-4b29-04ce-d07c-a1035b4935cb",
+      "identity": [
+        "zero2cad100k-train",
+        "sample-51603",
+        "000",
+        "v000"
+      ],
+      "actions": 11,
+      "status": "failed",
+      "error": "ValueError('out of range angle: 18.84955592153876 +/-6.283185307179586')"
+    },
+    {
+      "split": "train",
+      "record_key": "ADSKAILab-Zero-To-CAD-100k__acacc66f794b478f__arrow-row__train__15489__bac3e50d-b634-8a99-4e27-5d1a314b25d7",
+      "identity": [
+        "zero2cad100k-train",
+        "sample-15489",
+        "000",
+        "v000"
+      ],
+      "actions": 10,
+      "status": "failed",
+      "error": "ValueError('out of range angle: 62.83185307179586 +/-6.283185307179586')"
+    },
+    {
+      "split": "train",
+      "record_key": "ADSKAILab-Zero-To-CAD-100k__acacc66f794b478f__arrow-row__train__55946__9400b267-9773-b188-a9ca-d74d044aa446",
+      "identity": [
+        "zero2cad100k-train",
+        "sample-55946",
+        "000",
+        "v000"
+      ],
+      "actions": 14,
+      "status": "failed",
+      "error": "ValueError('out of range angle: 83.77580409572782 +/-6.283185307179586')"
+    },
+    {
+      "split": "train",
+      "record_key": "ADSKAILab-Zero-To-CAD-100k__acacc66f794b478f__arrow-row__train__45011__25b91b86-6eb8-fe03-2f9a-e397257efeb3",
+      "identity": [
+        "zero2cad100k-train",
+        "sample-45011",
+        "000",
+        "v000"
+      ],
+      "actions": 22,
+      "status": "failed",
+      "error": "ValueError('out of range length: 2.5780482733841743 +/-1.0')"
+    },
+    {
+      "split": "train",
+      "record_key": "ADSKAILab-Zero-To-CAD-100k__acacc66f794b478f__arrow-row__train__10170__063c4140-7236-e53e-cc78-dd19401eaf82",
+      "identity": [
+        "zero2cad100k-train",
+        "sample-10170",
+        "000",
+        "v000"
+      ],
+      "actions": 14,
+      "status": "failed",
+      "error": "ValueError('quantization collapsed curve endpoints')"
+    },
+    {
+      "split": "train",
+      "record_key": "ADSKAILab-Zero-To-CAD-100k__acacc66f794b478f__arrow-row__train__14611__7872c481-1acd-a266-70be-0b6ff25e5226",
+      "identity": [
+        "zero2cad100k-train",
+        "sample-14611",
+        "000",
+        "v000"
+      ],
+      "actions": 23,
+      "status": "failed",
+      "error": "ValueError('out of range length: 1.030669449679404 +/-1.0')"
+    },
+    {
+      "split": "train",
+      "record_key": "ADSKAILab-Zero-To-CAD-100k__acacc66f794b478f__arrow-row__train__77191__d1be3504-3f99-5fe5-ef82-a5a9e860ad9a",
+      "identity": [
+        "zero2cad100k-train",
+        "sample-77191",
+        "000",
+        "v000"
+      ],
+      "actions": 33,
+      "status": "failed",
+      "error": "ValueError('out of range angle: 12.566370614359172 +/-6.283185307179586')"
+    },
+    {
+      "split": "train",
+      "record_key": "ADSKAILab-Zero-To-CAD-100k__acacc66f794b478f__arrow-row__train__44786__19fc6cc8-85e6-9ccb-0441-339f0df02df5",
+      "identity": [
+        "zero2cad100k-train",
+        "sample-44786",
+        "000",
+        "v000"
+      ],
+      "actions": 9,
+      "status": "failed",
+      "error": "ValueError('quantization collapsed curve endpoints')"
+    },
+    {
+      "split": "train",
+      "record_key": "ADSKAILab-Zero-To-CAD-100k__acacc66f794b478f__arrow-row__train__76115__c72edba9-4064-c053-9555-2b0169c85b97",
+      "identity": [
+        "zero2cad100k-train",
+        "sample-76115",
+        "000",
+        "v000"
+      ],
+      "actions": 4,
+      "status": "failed",
+      "error": "ValueError('quantization collapsed curve endpoints')"
+    },
+    {
+      "split": "train",
+      "record_key": "ADSKAILab-Zero-To-CAD-100k__acacc66f794b478f__arrow-row__train__54722__ba0cc755-88fa-167d-3b88-2f90c40c8da2",
+      "identity": [
+        "zero2cad100k-train",
+        "sample-54722",
+        "000",
+        "v000"
+      ],
+      "actions": 11,
+      "status": "failed",
+      "error": "ValueError('out of range angle: 41.88790204786391 +/-6.283185307179586')"
+    },
+    {
+      "split": "train",
+      "record_key": "ADSKAILab-Zero-To-CAD-100k__acacc66f794b478f__arrow-row__train__24325__785e18ae-bedb-fda2-5a92-84a087ad6ace",
+      "identity": [
+        "zero2cad100k-train",
+        "sample-24325",
+        "000",
+        "v000"
+      ],
+      "actions": 46,
+      "status": "failed",
+      "error": "ValueError('out of range length: 1.1740863845995397 +/-1.0')"
+    },
+    {
+      "split": "train",
+      "record_key": "ADSKAILab-Zero-To-CAD-100k__acacc66f794b478f__arrow-row__train__35269__46418f25-e0f8-d784-523d-3577130cc51b",
+      "identity": [
+        "zero2cad100k-train",
+        "sample-35269",
+        "000",
+        "v000"
+      ],
+      "actions": 10,
+      "status": "failed",
+      "error": "ValueError('out of range angle: 25.132741228718345 +/-6.283185307179586')"
+    },
+    {
+      "split": "train",
+      "record_key": "ADSKAILab-Zero-To-CAD-100k__acacc66f794b478f__arrow-row__train__37744__c8186645-a1ff-b025-4a8c-26acbe45faf4",
+      "identity": [
+        "zero2cad100k-train",
+        "sample-37744",
+        "000",
+        "v000"
+      ],
+      "actions": 24,
+      "status": "failed",
+      "error": "ValueError('quantization collapsed curve endpoints')"
+    },
+    {
+      "split": "train",
+      "record_key": "ADSKAILab-Zero-To-CAD-100k__acacc66f794b478f__arrow-row__train__48073__858b335c-1e87-7b7c-c20d-b2f0b3f6e9d7",
+      "identity": [
+        "zero2cad100k-train",
+        "sample-48073",
+        "000",
+        "v000"
+      ],
+      "actions": 26,
+      "status": "failed",
+      "error": "ValueError('out of range length: 1.1740863845995397 +/-1.0')"
+    },
+    {
+      "split": "train",
+      "record_key": "ADSKAILab-Zero-To-CAD-100k__acacc66f794b478f__arrow-row__train__61168__f011ee76-e05a-c5e7-7a40-ef096bc6b24b",
+      "identity": [
+        "zero2cad100k-train",
+        "sample-61168",
+        "000",
+        "v000"
+      ],
+      "actions": 25,
+      "status": "failed",
+      "error": "ValueError('out of range angle: 47.1238898038469 +/-6.283185307179586')"
+    },
+    {
+      "split": "train",
+      "record_key": "ADSKAILab-Zero-To-CAD-100k__acacc66f794b478f__arrow-row__train__22596__70e31962-1014-1768-9fc1-7195ac935212",
+      "identity": [
+        "zero2cad100k-train",
+        "sample-22596",
+        "000",
+        "v000"
+      ],
+      "actions": 21,
+      "status": "failed",
+      "error": "ValueError('out of range angle: 31.41592653589793 +/-6.283185307179586')"
+    },
+    {
+      "split": "train",
+      "record_key": "ADSKAILab-Zero-To-CAD-100k__acacc66f794b478f__arrow-row__train__49229__b68d6dec-6dc1-ecfc-7700-64bfe50c9022",
+      "identity": [
+        "zero2cad100k-train",
+        "sample-49229",
+        "000",
+        "v000"
+      ],
+      "actions": 12,
+      "status": "failed",
+      "error": "ValueError('out of range angle: 25.132741228718345 +/-6.283185307179586')"
+    },
+    {
+      "split": "train",
+      "record_key": "ADSKAILab-Zero-To-CAD-100k__acacc66f794b478f__arrow-row__train__64121__da534440-ab5b-dfe8-f91f-3b9bf527d72a",
+      "identity": [
+        "zero2cad100k-train",
+        "sample-64121",
+        "000",
+        "v000"
+      ],
+      "actions": 64,
+      "status": "failed",
+      "error": "ValueError('quantization collapsed curve endpoints')"
+    },
+    {
+      "split": "train",
+      "record_key": "ADSKAILab-Zero-To-CAD-100k__acacc66f794b478f__arrow-row__train__65100__52190ee3-c81a-712c-0a98-87b7d08d1643",
+      "identity": [
+        "zero2cad100k-train",
+        "sample-65100",
+        "000",
+        "v000"
+      ],
+      "actions": 10,
+      "status": "failed",
+      "error": "ValueError('out of range angle: 18.84955592153876 +/-6.283185307179586')"
+    },
+    {
+      "split": "train",
+      "record_key": "ADSKAILab-Zero-To-CAD-100k__acacc66f794b478f__arrow-row__train__53809__0a0288a8-38c4-1724-fbda-62dd26ed501e",
+      "identity": [
+        "zero2cad100k-train",
+        "sample-53809",
+        "000",
+        "v000"
+      ],
+      "actions": 183,
+      "status": "failed",
+      "error": "ValueError('out of range angle: 6.702064327658226 +/-6.283185307179586')"
+    },
+    {
+      "split": "train",
+      "record_key": "ADSKAILab-Zero-To-CAD-100k__acacc66f794b478f__arrow-row__train__07502__1bfa03b4-5bc5-19e4-cfbc-2da557007b8e",
+      "identity": [
+        "zero2cad100k-train",
+        "sample-07502",
+        "000",
+        "v000"
+      ],
+      "actions": 47,
+      "status": "failed",
+      "error": "ValueError('out of range angle: 47.1238898038469 +/-6.283185307179586')"
+    },
+    {
+      "split": "train",
+      "record_key": "ADSKAILab-Zero-To-CAD-100k__acacc66f794b478f__arrow-row__train__73050__24357a42-41f6-f2bc-bf60-4987697c54ed",
+      "identity": [
+        "zero2cad100k-train",
+        "sample-73050",
+        "000",
+        "v000"
+      ],
+      "actions": 20,
+      "status": "failed",
+      "error": "ValueError('quantization collapsed curve endpoints')"
+    },
+    {
+      "split": "train",
+      "record_key": "ADSKAILab-Zero-To-CAD-100k__acacc66f794b478f__arrow-row__train__64102__cc52ed43-f384-0875-12e2-5ef569f89bea",
+      "identity": [
+        "zero2cad100k-train",
+        "sample-64102",
+        "000",
+        "v000"
+      ],
+      "actions": 5,
+      "status": "failed",
+      "error": "ValueError('quantization collapsed curve endpoints')"
+    },
+    {
+      "split": "train",
+      "record_key": "ADSKAILab-Zero-To-CAD-100k__acacc66f794b478f__arrow-row__train__27351__462f4db1-4c09-888e-3757-8a1a6cd0d23b",
+      "identity": [
+        "zero2cad100k-train",
+        "sample-27351",
+        "000",
+        "v000"
+      ],
+      "actions": 11,
+      "status": "failed",
+      "error": "ValueError('out of range angle: 62.83185307179586 +/-6.283185307179586')"
+    },
+    {
+      "split": "train",
+      "record_key": "ADSKAILab-Zero-To-CAD-100k__acacc66f794b478f__arrow-row__train__78615__a2aac726-48c7-6f2e-34b3-2918f5b59568",
+      "identity": [
+        "zero2cad100k-train",
+        "sample-78615",
+        "000",
+        "v000"
+      ],
+      "actions": 7,
+      "status": "failed",
+      "error": "ValueError('quantization collapsed curve endpoints')"
+    },
+    {
+      "split": "train",
+      "record_key": "ADSKAILab-Zero-To-CAD-100k__acacc66f794b478f__arrow-row__train__42966__306b8ec6-0e36-9eca-bd08-d45882b889f2",
+      "identity": [
+        "zero2cad100k-train",
+        "sample-42966",
+        "000",
+        "v000"
+      ],
+      "actions": 66,
+      "status": "failed",
+      "error": "ValueError('quantization collapsed curve endpoints')"
+    },
+    {
+      "split": "train",
+      "record_key": "ADSKAILab-Zero-To-CAD-100k__acacc66f794b478f__arrow-row__train__54822__c5dee9ac-32e3-2909-0016-4985f3644f54",
+      "identity": [
+        "zero2cad100k-train",
+        "sample-54822",
+        "000",
+        "v000"
+      ],
+      "actions": 20,
+      "status": "failed",
+      "error": "ValueError('out of range angle: 12.566370614359172 +/-6.283185307179586')"
+    },
+    {
+      "split": "train",
+      "record_key": "ADSKAILab-Zero-To-CAD-100k__acacc66f794b478f__arrow-row__train__49641__e02db191-b81f-26ee-31ef-ebbbc7acacee",
+      "identity": [
+        "zero2cad100k-train",
+        "sample-49641",
+        "000",
+        "v000"
+      ],
+      "actions": 9,
+      "status": "failed",
+      "error": "ValueError('out of range angle: 15.707963267948966 +/-6.283185307179586')"
+    },
+    {
+      "split": "train",
+      "record_key": "ADSKAILab-Zero-To-CAD-100k__acacc66f794b478f__arrow-row__train__60354__4f9e28f6-4a83-8a61-3cf0-c2819d645e20",
+      "identity": [
+        "zero2cad100k-train",
+        "sample-60354",
+        "000",
+        "v000"
+      ],
+      "actions": 13,
+      "status": "failed",
+      "error": "ValueError('out of range angle: 18.84955592153876 +/-6.283185307179586')"
+    },
+    {
+      "split": "train",
+      "record_key": "ADSKAILab-Zero-To-CAD-100k__acacc66f794b478f__arrow-row__train__46907__98be7e6e-b30e-af52-e701-172636a21c7d",
+      "identity": [
+        "zero2cad100k-train",
+        "sample-46907",
+        "000",
+        "v000"
+      ],
+      "actions": 18,
+      "status": "failed",
+      "error": "ValueError('out of range angle: 94.2477796076938 +/-6.283185307179586')"
+    },
+    {
+      "split": "train",
+      "record_key": "ADSKAILab-Zero-To-CAD-100k__acacc66f794b478f__arrow-row__train__32857__9bab611e-8859-1763-85c6-4880a612eabd",
+      "identity": [
+        "zero2cad100k-train",
+        "sample-32857",
+        "000",
+        "v000"
+      ],
+      "actions": 208,
+      "status": "failed",
+      "error": "ValueError('out of range angle: 6.806784082777885 +/-6.283185307179586')"
+    },
+    {
+      "split": "train",
+      "record_key": "ADSKAILab-Zero-To-CAD-100k__acacc66f794b478f__arrow-row__train__78233__e6472a3a-4bcc-8dad-8c08-9ac695356410",
+      "identity": [
+        "zero2cad100k-train",
+        "sample-78233",
+        "000",
+        "v000"
+      ],
+      "actions": 21,
+      "status": "failed",
+      "error": "ValueError('out of range length: 1.3609649897962441 +/-1.0')"
+    },
+    {
+      "split": "train",
+      "record_key": "ADSKAILab-Zero-To-CAD-100k__acacc66f794b478f__arrow-row__train__15647__d26e0c60-5116-a040-b011-4d78135deb9f",
+      "identity": [
+        "zero2cad100k-train",
+        "sample-15647",
+        "000",
+        "v000"
+      ],
+      "actions": 2,
+      "status": "failed",
+      "error": "ValueError('quantization collapsed curve endpoints')"
+    },
+    {
+      "split": "train",
+      "record_key": "ADSKAILab-Zero-To-CAD-100k__acacc66f794b478f__arrow-row__train__33896__dcad633a-a53e-9a67-d2d1-87634ca8569a",
+      "identity": [
+        "zero2cad100k-train",
+        "sample-33896",
+        "000",
+        "v000"
+      ],
+      "actions": 22,
+      "status": "failed",
+      "error": "ValueError('out of range length: 2.5780482733841743 +/-1.0')"
+    },
+    {
+      "split": "train",
+      "record_key": "ADSKAILab-Zero-To-CAD-100k__acacc66f794b478f__arrow-row__train__11717__985f3286-41c6-bd18-b28a-7cd1925241f4",
+      "identity": [
+        "zero2cad100k-train",
+        "sample-11717",
+        "000",
+        "v000"
+      ],
+      "actions": 3,
+      "status": "failed",
+      "error": "ValueError('quantization collapsed curve endpoints')"
+    },
+    {
+      "split": "train",
+      "record_key": "ADSKAILab-Zero-To-CAD-100k__acacc66f794b478f__arrow-row__train__56233__694a0873-8b19-f007-aa9c-7e87e92e7100",
+      "identity": [
+        "zero2cad100k-train",
+        "sample-56233",
+        "000",
+        "v000"
+      ],
+      "actions": 2,
+      "status": "failed",
+      "error": "ValueError('quantization collapsed curve endpoints')"
+    },
+    {
+      "split": "train",
+      "record_key": "ADSKAILab-Zero-To-CAD-100k__acacc66f794b478f__arrow-row__train__31530__6916fe9a-4e0e-4feb-dc58-8c2eab3b54d4",
+      "identity": [
+        "zero2cad100k-train",
+        "sample-31530",
+        "000",
+        "v000"
+      ],
+      "actions": 7,
+      "status": "failed",
+      "error": "ValueError('out of range angle: 55.292030703180366 +/-6.283185307179586')"
+    },
+    {
+      "split": "train",
+      "record_key": "ADSKAILab-Zero-To-CAD-100k__acacc66f794b478f__arrow-row__train__09340__ccb7481b-dc69-eeb3-3920-514e68f08014",
+      "identity": [
+        "zero2cad100k-train",
+        "sample-09340",
+        "000",
+        "v000"
+      ],
+      "actions": 16,
+      "status": "failed",
+      "error": "ValueError('out of range angle: 47.1238898038469 +/-6.283185307179586')"
+    },
+    {
+      "split": "train",
+      "record_key": "ADSKAILab-Zero-To-CAD-100k__acacc66f794b478f__arrow-row__train__50373__29e2f7eb-c3cd-eb01-e71c-88dc8607656b",
+      "identity": [
+        "zero2cad100k-train",
+        "sample-50373",
+        "000",
+        "v000"
+      ],
+      "actions": 11,
+      "status": "failed",
+      "error": "ValueError('out of range angle: 31.41592653589793 +/-6.283185307179586')"
+    },
+    {
+      "split": "train",
+      "record_key": "ADSKAILab-Zero-To-CAD-100k__acacc66f794b478f__arrow-row__train__42964__543e8a81-3b49-42d1-786e-39b9d94b81d7",
+      "identity": [
+        "zero2cad100k-train",
+        "sample-42964",
+        "000",
+        "v000"
+      ],
+      "actions": 14,
+      "status": "failed",
+      "error": "ValueError('quantization collapsed curve endpoints')"
+    },
+    {
+      "split": "train",
+      "record_key": "ADSKAILab-Zero-To-CAD-100k__acacc66f794b478f__arrow-row__train__34775__b6f20a15-bf08-fdf3-9e0e-aeff01dd680f",
+      "identity": [
+        "zero2cad100k-train",
+        "sample-34775",
+        "000",
+        "v000"
+      ],
+      "actions": 33,
+      "status": "failed",
+      "error": "ValueError('out of range angle: 31.41592653589793 +/-6.283185307179586')"
+    },
+    {
+      "split": "train",
+      "record_key": "ADSKAILab-Zero-To-CAD-100k__acacc66f794b478f__arrow-row__train__77186__20c61110-6c73-8db3-f445-74b431f2440b",
+      "identity": [
+        "zero2cad100k-train",
+        "sample-77186",
+        "000",
+        "v000"
+      ],
+      "actions": 9,
+      "status": "failed",
+      "error": "ValueError('quantization collapsed curve endpoints')"
+    },
+    {
+      "split": "train",
+      "record_key": "ADSKAILab-Zero-To-CAD-100k__acacc66f794b478f__arrow-row__train__35522__a596218a-e287-5da5-f0be-59977f2db2f7",
+      "identity": [
+        "zero2cad100k-train",
+        "sample-35522",
+        "000",
+        "v000"
+      ],
+      "actions": 18,
+      "status": "failed",
+      "error": "ValueError('out of range length: 2.3488884268611363 +/-1.0')"
+    },
+    {
+      "split": "train",
+      "record_key": "ADSKAILab-Zero-To-CAD-100k__acacc66f794b478f__arrow-row__train__70712__001af0c9-807b-b548-68cf-8d8aa680b687",
+      "identity": [
+        "zero2cad100k-train",
+        "sample-70712",
+        "000",
+        "v000"
+      ],
+      "actions": 19,
+      "status": "failed",
+      "error": "ValueError('out of range length: 2.3488884268611363 +/-1.0')"
+    },
+    {
+      "split": "train",
+      "record_key": "cadquarry:sketched_462cc13f_9611",
+      "identity": [
+        "cadquarry-100k",
+        "sketched_462cc13f_9611",
+        "000",
+        "v000"
+      ],
+      "actions": 2,
+      "status": "failed",
+      "error": "ValueError('invalid implicit arc sweep')"
+    },
+    {
+      "split": "train",
+      "record_key": "cadquarry:sketched_462e18a2_97518",
+      "identity": [
+        "cadquarry-100k",
+        "sketched_462e18a2_97518",
+        "000",
+        "v000"
+      ],
+      "actions": 2,
+      "status": "failed",
+      "error": "ValueError('invalid implicit arc sweep')"
+    },
+    {
+      "split": "train",
+      "record_key": "cadquarry:sketched_462de769_84917",
+      "identity": [
+        "cadquarry-100k",
+        "sketched_462de769_84917",
+        "000",
+        "v000"
+      ],
+      "actions": 2,
+      "status": "failed",
+      "error": "ValueError('invalid implicit arc sweep')"
+    },
+    {
+      "split": "train",
+      "record_key": "cadquarry:sketched_462da47d_67785",
+      "identity": [
+        "cadquarry-100k",
+        "sketched_462da47d_67785",
+        "000",
+        "v000"
+      ],
+      "actions": 2,
+      "status": "failed",
+      "error": "ValueError('invalid implicit arc sweep')"
+    },
+    {
+      "split": "train",
+      "record_key": "cadquarry:sketched_462ca9d7_3619",
+      "identity": [
+        "cadquarry-100k",
+        "sketched_462ca9d7_3619",
+        "000",
+        "v000"
+      ],
+      "actions": 2,
+      "status": "failed",
+      "error": "ValueError('invalid implicit arc sweep')"
+    },
+    {
+      "split": "train",
+      "record_key": "cadevolve:cadevolve-100k-7a0278545f701f6b5c55ee26",
+      "identity": [
+        "cadevolve-100k",
+        "cadevolve-100k-7a0278545f701f6b5c55ee26",
+        "000",
+        "v000"
+      ],
+      "actions": 27,
+      "status": "failed",
+      "error": "ValueError('out of range angle: 8.377580409572781 +/-6.283185307179586')"
+    },
+    {
+      "split": "train",
+      "record_key": "cadevolve:cadevolve-100k-bfcccb7745ba9ab68025f968",
+      "identity": [
+        "cadevolve-100k",
+        "cadevolve-100k-bfcccb7745ba9ab68025f968",
+        "000",
+        "v000"
+      ],
+      "actions": 18,
+      "status": "failed",
+      "error": "ValueError('out of range positive: 1e-09 [1e-08, 10.0]')"
+    },
+    {
+      "split": "train",
+      "record_key": "cadevolve:cadevolve-100k-9afdfca09fbbd41f672c9b7a",
+      "identity": [
+        "cadevolve-100k",
+        "cadevolve-100k-9afdfca09fbbd41f672c9b7a",
+        "000",
+        "v000"
+      ],
+      "actions": 35,
+      "status": "failed",
+      "error": "ValueError('out of range length: 2.005350246740007 +/-1.0')"
+    },
+    {
+      "split": "train",
+      "record_key": "cadevolve:cadevolve-100k-36e973886e0ecc95b553f95d",
+      "identity": [
+        "cadevolve-100k",
+        "cadevolve-100k-36e973886e0ecc95b553f95d",
+        "000",
+        "v000"
+      ],
+      "actions": 8,
+      "status": "failed",
+      "error": "ValueError('out of range length: 1.0505314773782886 +/-1.0')"
+    },
+    {
+      "split": "train",
+      "record_key": "cadevolve:cadevolve-100k-dbea48f8b2e243ea8e23b71a",
+      "identity": [
+        "cadevolve-100k",
+        "cadevolve-100k-dbea48f8b2e243ea8e23b71a",
+        "000",
+        "v000"
+      ],
+      "actions": 14,
+      "status": "failed",
+      "error": "ValueError('quantization collapsed curve endpoints')"
+    },
+    {
+      "split": "train",
+      "record_key": "cadevolve:cadevolve-100k-394da5b3324872c1c89893eb",
+      "identity": [
+        "cadevolve-100k",
+        "cadevolve-100k-394da5b3324872c1c89893eb",
+        "000",
+        "v000"
+      ],
+      "actions": 27,
+      "status": "failed",
+      "error": "ValueError('out of range angle: 8.829528826404996 +/-6.283185307179586')"
+    },
+    {
+      "split": "train",
+      "record_key": "cadevolve:cadevolve-100k-0a81362d82dbe9b6732bbb4f",
+      "identity": [
+        "cadevolve-100k",
+        "cadevolve-100k-0a81362d82dbe9b6732bbb4f",
+        "000",
+        "v000"
+      ],
+      "actions": 18,
+      "status": "failed",
+      "error": "ValueError('out of range angle: 188.4955592153876 +/-6.283185307179586')"
+    },
+    {
+      "split": "train",
+      "record_key": "cadevolve:cadevolve-100k-be423640467b6bb4296d5355",
+      "identity": [
+        "cadevolve-100k",
+        "cadevolve-100k-be423640467b6bb4296d5355",
+        "000",
+        "v000"
+      ],
+      "actions": 16,
+      "status": "failed",
+      "error": "ValueError('out of range angle: -16.0 +/-6.283185307179586')"
+    },
+    {
+      "split": "train",
+      "record_key": "cadevolve:cadevolve-100k-f719de9aca081c1d36847f17",
+      "identity": [
+        "cadevolve-100k",
+        "cadevolve-100k-f719de9aca081c1d36847f17",
+        "000",
+        "v000"
+      ],
+      "actions": 14,
+      "status": "failed",
+      "error": "ValueError('quantization collapsed curve endpoints')"
+    },
+    {
+      "split": "train",
+      "record_key": "cadevolve:cadevolve-100k-99a7c05a8f0d751b4393212e",
+      "identity": [
+        "cadevolve-100k",
+        "cadevolve-100k-99a7c05a8f0d751b4393212e",
+        "000",
+        "v000"
+      ],
+      "actions": 56,
+      "status": "failed",
+      "error": "ValueError('quantization collapsed curve endpoints')"
+    },
+    {
+      "split": "train",
+      "record_key": "cadevolve:cadevolve-100k-3e44783c8d7afe57812a645b",
+      "identity": [
+        "cadevolve-100k",
+        "cadevolve-100k-3e44783c8d7afe57812a645b",
+        "000",
+        "v000"
+      ],
+      "actions": 26,
+      "status": "failed",
+      "error": "ValueError('out of range length: 1.43235812661637 +/-1.0')"
+    },
+    {
+      "split": "train",
+      "record_key": "cadevolve:cadevolve-100k-043b1e8bc1750ffe326636e3",
+      "identity": [
+        "cadevolve-100k",
+        "cadevolve-100k-043b1e8bc1750ffe326636e3",
+        "000",
+        "v000"
+      ],
+      "actions": 4,
+      "status": "failed",
+      "error": "ValueError('quantization collapsed curve endpoints')"
+    },
+    {
+      "split": "train",
+      "record_key": "cadevolve:cadevolve-100k-1eee648b606f32c7166c59f7",
+      "identity": [
+        "cadevolve-100k",
+        "cadevolve-100k-1eee648b606f32c7166c59f7",
+        "000",
+        "v000"
+      ],
+      "actions": 14,
+      "status": "failed",
+      "error": "ValueError('out of range length: -1.2239359731576982 +/-1.0')"
+    },
+    {
+      "split": "train",
+      "record_key": "cadevolve:cadevolve-100k-69f5143f45071c2e8365a5c4",
+      "identity": [
+        "cadevolve-100k",
+        "cadevolve-100k-69f5143f45071c2e8365a5c4",
+        "000",
+        "v000"
+      ],
+      "actions": 7,
+      "status": "failed",
+      "error": "ValueError('quantization collapsed curve endpoints')"
+    },
+    {
+      "split": "train",
+      "record_key": "cadevolve:cadevolve-100k-1cd655485860be06c8723dd8",
+      "identity": [
+        "cadevolve-100k",
+        "cadevolve-100k-1cd655485860be06c8723dd8",
+        "000",
+        "v000"
+      ],
+      "actions": 9,
+      "status": "failed",
+      "error": "ValueError('out of range length: 1.218 +/-1.0')"
+    },
+    {
+      "split": "train",
+      "record_key": "cadevolve:cadevolve-100k-7116935b981e13cfd4fb0d2d",
+      "identity": [
+        "cadevolve-100k",
+        "cadevolve-100k-7116935b981e13cfd4fb0d2d",
+        "000",
+        "v000"
+      ],
+      "actions": 17,
+      "status": "failed",
+      "error": "ValueError('out of range length: -1.1846906398627477 +/-1.0')"
+    },
+    {
+      "split": "train",
+      "record_key": "cadevolve:cadevolve-100k-6c0d38f97980c6358eca1b3c",
+      "identity": [
+        "cadevolve-100k",
+        "cadevolve-100k-6c0d38f97980c6358eca1b3c",
+        "000",
+        "v000"
+      ],
+      "actions": 42,
+      "status": "failed",
+      "error": "ValueError('quantization collapsed curve endpoints')"
+    },
+    {
+      "split": "train",
+      "record_key": "cadevolve:cadevolve-100k-731ecab3aebb1671b6c208be",
+      "identity": [
+        "cadevolve-100k",
+        "cadevolve-100k-731ecab3aebb1671b6c208be",
+        "000",
+        "v000"
+      ],
+      "actions": 6,
+      "status": "failed",
+      "error": "ValueError('quantization collapsed curve endpoints')"
+    },
+    {
+      "split": "train",
+      "record_key": "cadevolve:cadevolve-100k-145e11dcae7580e8c5edf502",
+      "identity": [
+        "cadevolve-100k",
+        "cadevolve-100k-145e11dcae7580e8c5edf502",
+        "000",
+        "v000"
+      ],
+      "actions": 3,
+      "status": "failed",
+      "error": "ValueError('out of range positive: 1e-09 [1e-08, 10.0]')"
+    },
+    {
+      "split": "train",
+      "record_key": "cadevolve:cadevolve-100k-8c1ea2de360416336fece562",
+      "identity": [
+        "cadevolve-100k",
+        "cadevolve-100k-8c1ea2de360416336fece562",
+        "000",
+        "v000"
+      ],
+      "actions": 23,
+      "status": "failed",
+      "error": "ValueError('out of range length: -2.80675 +/-1.0')"
+    },
+    {
+      "split": "train",
+      "record_key": "cadevolve:cadevolve-100k-e3835203b9d365c1b3bede1c",
+      "identity": [
+        "cadevolve-100k",
+        "cadevolve-100k-e3835203b9d365c1b3bede1c",
+        "000",
+        "v000"
+      ],
+      "actions": 8,
+      "status": "failed",
+      "error": "ValueError('out of range length: -1.1255058058259515 +/-1.0')"
+    },
+    {
+      "split": "train",
+      "record_key": "cadevolve:cadevolve-100k-04aff16c3f3c891291df98cb",
+      "identity": [
+        "cadevolve-100k",
+        "cadevolve-100k-04aff16c3f3c891291df98cb",
+        "000",
+        "v000"
+      ],
+      "actions": 6,
+      "status": "failed",
+      "error": "ValueError('quantization collapsed curve endpoints')"
+    },
+    {
+      "split": "train",
+      "record_key": "cadevolve:cadevolve-100k-e4e57b0aaca571c11e5fd056",
+      "identity": [
+        "cadevolve-100k",
+        "cadevolve-100k-e4e57b0aaca571c11e5fd056",
+        "000",
+        "v000"
+      ],
+      "actions": 6,
+      "status": "failed",
+      "error": "ValueError('quantization collapsed curve endpoints')"
+    },
+    {
+      "split": "train",
+      "record_key": "cadevolve:cadevolve-100k-a7eaafc4e26bc62b2b2c7e3c",
+      "identity": [
+        "cadevolve-100k",
+        "cadevolve-100k-a7eaafc4e26bc62b2b2c7e3c",
+        "000",
+        "v000"
+      ],
+      "actions": 38,
+      "status": "failed",
+      "error": "ValueError('out of range length: 1.175 +/-1.0')"
+    },
+    {
+      "split": "train",
+      "record_key": "cadevolve:cadevolve-100k-1c4c77616d5df397eda9d2f2",
+      "identity": [
+        "cadevolve-100k",
+        "cadevolve-100k-1c4c77616d5df397eda9d2f2",
+        "000",
+        "v000"
+      ],
+      "actions": 25,
+      "status": "failed",
+      "error": "ValueError('out of range length: 1.0785522035495663 +/-1.0')"
+    },
+    {
+      "split": "train",
+      "record_key": "cadevolve:cadevolve-100k-bc36b6da8756d27749b865e3",
+      "identity": [
+        "cadevolve-100k",
+        "cadevolve-100k-bc36b6da8756d27749b865e3",
+        "000",
+        "v000"
+      ],
+      "actions": 8,
+      "status": "failed",
+      "error": "ValueError('out of range angle: -12.566370614359172 +/-6.283185307179586')"
+    },
+    {
+      "split": "train",
+      "record_key": "cadevolve:cadevolve-100k-793ccdc7b81aeb6d621fe15c",
+      "identity": [
+        "cadevolve-100k",
+        "cadevolve-100k-793ccdc7b81aeb6d621fe15c",
+        "000",
+        "v000"
+      ],
+      "actions": 34,
+      "status": "failed",
+      "error": "ValueError('quantization collapsed curve endpoints')"
+    },
+    {
+      "split": "train",
+      "record_key": "cadevolve:cadevolve-100k-6b0f0ca73ff610404f266d92",
+      "identity": [
+        "cadevolve-100k",
+        "cadevolve-100k-6b0f0ca73ff610404f266d92",
+        "000",
+        "v000"
+      ],
+      "actions": 5,
+      "status": "failed",
+      "error": "ValueError('quantization collapsed curve endpoints')"
+    },
+    {
+      "split": "train",
+      "record_key": "cadevolve:cadevolve-100k-80a87fe261c47265fdbb4435",
+      "identity": [
+        "cadevolve-100k",
+        "cadevolve-100k-80a87fe261c47265fdbb4435",
+        "000",
+        "v000"
+      ],
+      "actions": 5,
+      "status": "failed",
+      "error": "ValueError('quantization collapsed curve endpoints')"
+    },
+    {
+      "split": "train",
+      "record_key": "cadevolve:cadevolve-100k-f83c28505c58adfb57e183f0",
+      "identity": [
+        "cadevolve-100k",
+        "cadevolve-100k-f83c28505c58adfb57e183f0",
+        "000",
+        "v000"
+      ],
+      "actions": 52,
+      "status": "failed",
+      "error": "ValueError('out of range angle: 6.562437987498679 +/-6.283185307179586')"
+    },
+    {
+      "split": "train",
+      "record_key": "cadevolve:cadevolve-100k-b7742960706f896ca99bcdb4",
+      "identity": [
+        "cadevolve-100k",
+        "cadevolve-100k-b7742960706f896ca99bcdb4",
+        "000",
+        "v000"
+      ],
+      "actions": 14,
+      "status": "failed",
+      "error": "ValueError('quantization collapsed curve endpoints')"
+    },
+    {
+      "split": "train",
+      "record_key": "cadevolve:cadevolve-100k-306b7fb7f50562fe0ce3b1fc",
+      "identity": [
+        "cadevolve-100k",
+        "cadevolve-100k-306b7fb7f50562fe0ce3b1fc",
+        "000",
+        "v000"
+      ],
+      "actions": 5,
+      "status": "failed",
+      "error": "ValueError('out of range length: 1.116 +/-1.0')"
+    },
+    {
+      "split": "train",
+      "record_key": "cadevolve:cadevolve-100k-ae9cb8a296697fdaf5dc6a27",
+      "identity": [
+        "cadevolve-100k",
+        "cadevolve-100k-ae9cb8a296697fdaf5dc6a27",
+        "000",
+        "v000"
+      ],
+      "actions": 5,
+      "status": "failed",
+      "error": "ValueError('quantization collapsed curve endpoints')"
+    },
+    {
+      "split": "train",
+      "record_key": "cadevolve:cadevolve-100k-11eafacaed17bac91f2f7034",
+      "identity": [
+        "cadevolve-100k",
+        "cadevolve-100k-11eafacaed17bac91f2f7034",
+        "000",
+        "v000"
+      ],
+      "actions": 27,
+      "status": "failed",
+      "error": "ValueError('quantization collapsed curve endpoints')"
+    },
+    {
+      "split": "train",
+      "record_key": "cadevolve:cadevolve-100k-87e6165349e55ff95ff9a116",
+      "identity": [
+        "cadevolve-100k",
+        "cadevolve-100k-87e6165349e55ff95ff9a116",
+        "000",
+        "v000"
+      ],
+      "actions": 5,
+      "status": "failed",
+      "error": "ValueError('out of range length: 1.0467626282973614 +/-1.0')"
+    },
+    {
+      "split": "train",
+      "record_key": "cadevolve:cadevolve-100k-ed4a1828782dc41b2ea7567f",
+      "identity": [
+        "cadevolve-100k",
+        "cadevolve-100k-ed4a1828782dc41b2ea7567f",
+        "000",
+        "v000"
+      ],
+      "actions": 13,
+      "status": "failed",
+      "error": "ValueError('out of range length: 1.56 +/-1.0')"
+    },
+    {
+      "split": "train",
+      "record_key": "cadevolve:cadevolve-100k-e3e60ab46953ed02d13c464a",
+      "identity": [
+        "cadevolve-100k",
+        "cadevolve-100k-e3e60ab46953ed02d13c464a",
+        "000",
+        "v000"
+      ],
+      "actions": 29,
+      "status": "failed",
+      "error": "ValueError('out of range length: -2.1510000000000002 +/-1.0')"
+    },
+    {
+      "split": "train",
+      "record_key": "cadevolve:cadevolve-100k-35fa79398284c9db7ee1cde2",
+      "identity": [
+        "cadevolve-100k",
+        "cadevolve-100k-35fa79398284c9db7ee1cde2",
+        "000",
+        "v000"
+      ],
+      "actions": 28,
+      "status": "failed",
+      "error": "ValueError('out of range angle: 36.00000000000001 +/-6.283185307179586')"
+    },
+    {
+      "split": "train",
+      "record_key": "cadevolve:cadevolve-100k-66b55b95b25e84e533f3e2d9",
+      "identity": [
+        "cadevolve-100k",
+        "cadevolve-100k-66b55b95b25e84e533f3e2d9",
+        "000",
+        "v000"
+      ],
+      "actions": 26,
+      "status": "failed",
+      "error": "ValueError('out of range angle: 7.190756518216638 +/-6.283185307179586')"
+    },
+    {
+      "split": "train",
+      "record_key": "cadevolve:cadevolve-100k-9b1a4628666895506e7e46fa",
+      "identity": [
+        "cadevolve-100k",
+        "cadevolve-100k-9b1a4628666895506e7e46fa",
+        "000",
+        "v000"
+      ],
+      "actions": 3,
+      "status": "failed",
+      "error": "ValueError('out of range positive: 1e-09 [1e-08, 10.0]')"
+    },
+    {
+      "split": "train",
+      "record_key": "cadevolve:cadevolve-100k-cf0b53c0be5fecddb44a6a0c",
+      "identity": [
+        "cadevolve-100k",
+        "cadevolve-100k-cf0b53c0be5fecddb44a6a0c",
+        "000",
+        "v000"
+      ],
+      "actions": 8,
+      "status": "failed",
+      "error": "ValueError('out of range angle: -13.375 +/-6.283185307179586')"
+    },
+    {
+      "split": "train",
+      "record_key": "cadevolve:cadevolve-100k-8da213e593e2ceef82d44a24",
+      "identity": [
+        "cadevolve-100k",
+        "cadevolve-100k-8da213e593e2ceef82d44a24",
+        "000",
+        "v000"
+      ],
+      "actions": 17,
+      "status": "failed",
+      "error": "ValueError('out of range angle: 9.42477796076938 +/-6.283185307179586')"
+    },
+    {
+      "split": "train",
+      "record_key": "cadevolve:cadevolve-100k-051bc24b7ea13628e5832207",
+      "identity": [
+        "cadevolve-100k",
+        "cadevolve-100k-051bc24b7ea13628e5832207",
+        "000",
+        "v000"
+      ],
+      "actions": 3,
+      "status": "failed",
+      "error": "ValueError('out of range positive: 1e-09 [1e-08, 10.0]')"
+    },
+    {
+      "split": "train",
+      "record_key": "cadevolve:cadevolve-100k-ee93cb97603dda88f73dc89b",
+      "identity": [
+        "cadevolve-100k",
+        "cadevolve-100k-ee93cb97603dda88f73dc89b",
+        "000",
+        "v000"
+      ],
+      "actions": 3,
+      "status": "failed",
+      "error": "ValueError('out of range positive: 1e-09 [1e-08, 10.0]')"
+    },
+    {
+      "split": "train",
+      "record_key": "cadevolve:cadevolve-100k-2e0019605b43cffacf805bde",
+      "identity": [
+        "cadevolve-100k",
+        "cadevolve-100k-2e0019605b43cffacf805bde",
+        "000",
+        "v000"
+      ],
+      "actions": 12,
+      "status": "failed",
+      "error": "ValueError('out of range length: -1.01808570681338 +/-1.0')"
+    },
+    {
+      "split": "train",
+      "record_key": "cadevolve:cadevolve-100k-00070fa68a83cf8e3823a53c",
+      "identity": [
+        "cadevolve-100k",
+        "cadevolve-100k-00070fa68a83cf8e3823a53c",
+        "000",
+        "v000"
+      ],
+      "actions": 9,
+      "status": "failed",
+      "error": "ValueError('out of range length: 1.056 +/-1.0')"
+    },
+    {
+      "split": "train",
+      "record_key": "cadevolve:cadevolve-100k-e84057b0b56259bf0bca2ca9",
+      "identity": [
+        "cadevolve-100k",
+        "cadevolve-100k-e84057b0b56259bf0bca2ca9",
+        "000",
+        "v000"
+      ],
+      "actions": 7,
+      "status": "failed",
+      "error": "ValueError('out of range positive: 1e-09 [1e-08, 10.0]')"
+    },
     {
       "split": "val",
       "record_key": "ADSKAILab-Zero-To-CAD-100k__3b758452b40ffce8__arrow-row__validation__04217__fdc2e12f-07ae-9549-3fdc-f7ce512468cb",
@@ -643,5 +2072,46 @@
       "error": "ValueError('quantization collapsed curve endpoints')"
     }
   ],
-  "gpu_training_launched": false
+  "gpu_training_launched": false,
+  "worker_protocol": {
+    "successful_commits": 2,
+    "live_native_snapshot": true,
+    "summary": {
+      "action_index": 2,
+      "active_bodies": [
+        "body_000001"
+      ],
+      "historical_bodies": [],
+      "body_count": 1,
+      "profile_count": 1,
+      "sketch_reference_count": 0,
+      "candidate_counts": {
+        "BODY": 1,
+        "FACE": 6,
+        "EDGE": 12,
+        "PROFILE": 1,
+        "SKETCH_REFERENCE": 0,
+        "RESOLVED_GEOMETRY": 0
+      }
+    }
+  },
+  "live_model_banks": {
+    "banks": {
+      "PTR_EDGE": 12,
+      "PTR_FACE": 6,
+      "PTR_BODY": 1,
+      "PTR_PROFILE": 1
+    },
+    "live_candidate_identity_and_order": true,
+    "scores_finite": true,
+    "device": "cpu"
+  },
+  "inference_cache": {
+    "device": "cpu",
+    "dtype": "bfloat16",
+    "hidden_max_abs_error": 0.25,
+    "hidden_mean_abs_error": 0.031878046691417694,
+    "value_argmax_equal": true,
+    "cache_type": "DynamicCache"
+  }
 }
