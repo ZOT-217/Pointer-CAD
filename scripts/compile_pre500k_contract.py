@@ -1,0 +1,116 @@
+"""Frozen small/production L4/L5 compiler; reuses certified B+ and RGB assets.
+No Native construction or CAD replay. Writes only supervision/maps plus asset references.
+"""
+import argparse,copy,dataclasses,gzip,hashlib,io,json,math,os,time
+from pathlib import Path
+from collections import Counter
+from PIL import Image
+import torch
+from scripts.mixed500k_asset_reader import iter_records,read_json,read_bytes
+from scripts.sketch_v22_codec import CONTRACT_VERSION,positive_decode,nonnegative_decode,decode_count
+from models.crs_pointercad.sketch_v22 import compile_sketch_v22
+from models.crs_pointercad.native_v05 import validate_v06_targets
+from models.crs_pointercad.backbone_qwen35 import load_processor
+from models.crs_pointercad.sequence import Stage2QwenCollator
+
+FORMAT='pre500k-l4l5-v22-contract-v1'
+
+def roundtrip_numeric(s):
+    errors=Counter();counts=Counter();previous={}
+    for x in s['numeric_sidecar']:
+        p=x['v22'];role=p['role'];v=x['value'];decoded=v
+        if role=='count':decoded=decode_count(p['target'],p['minimum'])
+        elif role=='degree':decoded=p['target']
+        elif role in ('positive_length','positive_weight'):decoded=positive_decode(p['target'],.1 if role=='positive_length' else 1.)
+        elif role=='nonnegative_length':decoded=nonnegative_decode(p['target'])
+        elif role.startswith('knot_'):
+            key=x['json_path'].rsplit('[',1)[0]
+            if role=='knot_initial':decoded=10*math.sinh(math.asinh(v/10))
+            else:decoded=previous[key]+(positive_decode(p['target'],10.) if p['decision'] else 0.)
+            previous[key]=decoded
+        error=abs(decoded-v);counts[role]+=1;errors[role]=max(errors[role],error)
+        if not math.isclose(decoded,v,rel_tol=1e-12,abs_tol=2e-12):raise ValueError(f'numeric roundtrip {x}: {decoded}')
+    return {'counts':dict(counts),'maximum_error_by_role':dict(errors)}
+
+def compile_overlay(overlay):
+    out=copy.deepcopy(overlay);old=overlay['supervision'];s=compile_sketch_v22(old);out['supervision']=s
+    m=s['position_map']['boundaries']
+    for channel in ('pointer_associations','canonical_uses'):
+        for x in out.get(channel,[]):
+            if x.get('position') is not None:
+                x['legacy_position']=x['position'];x['position']=m[x['position']]
+    for a,t,ot in zip(out['pointer_associations'],s['pointer_targets'],old['pointer_targets']):
+        assert a['position']==t['position'] and t['target_candidate']==ot['target_candidate']
+        bank=s['candidate_banks'][t['candidate_bank']]['candidates'];assert bank[t['target_index']]['key']==t['target_candidate']==a['proof']['candidate']
+        assert a['proof']['snapshot_step']==t['snapshot_step']
+    assert len(out['pointer_associations'])==len(s['pointer_targets'])
+    assert s['candidate_banks']==old['candidate_banks']
+    validate_v06_targets(s);out['numeric_contract_version']=CONTRACT_VERSION
+    out['legacy_binding_evidence']='Original proof hashes retained as L0-L3 provenance; legacy_position identifies the certified original use-site.'
+    return out
+
+def l5_payload(seq):
+    out={}
+    for f in dataclasses.fields(seq):
+        if f.name=='pixel_values':continue # immutable RGB input referenced, never duplicated
+        value=getattr(seq,f.name)
+        if torch.is_tensor(value):value=value.tolist()
+        elif isinstance(value,tuple):value=[dataclasses.asdict(x) if dataclasses.is_dataclass(x) else x for x in value]
+        out[f.name]=value
+    out['position_ids_semantics']='1D sequence indices; runtime Qwen3.5 builds multimodal mRoPE from image_grid_thw and visual positions'
+    return out
+
+def compile_record(row,processor):
+    start=time.monotonic();overlay=read_json(row['assets']['existing_bplus']);out=compile_overlay(overlay);s=out['supervision'];raw=read_json(row['assets']['crs'])
+    import sys
+    sys.path.insert(0,'/mnt/afs/L202500475/cadquery2crs-b3-v06-crs-byte-identity-20261021/src')
+    from cadquery2crs.crs import document_v07_from_dict
+    document_v07_from_dict(raw) # schema/state references only, no geometry replay
+    assert s['result_bodies']==[x['body'] for x in raw['result_bodies']]
+    assert len(s['command']['action_boundaries'])==row['action_count']
+    images=[]
+    for ref in sorted(row['assets']['rgb'],key=lambda x:x['view_index']):
+        with Image.open(io.BytesIO(read_bytes(ref))) as im:images.append(im.convert('RGB'))
+    record={**s,'conditioning':{'text':'Construct the CAD model.','source':'legacy_pointercad_adapter_constant'},'images':images}
+    collator=Stage2QwenCollator(processor,grammar_vocabulary={x:i for i,x in enumerate(s['grammar_vocabulary'])},sketch_version='sketch-v2.2')
+    seq=collator.collate_one(record);l5=l5_payload(seq)
+    for target in seq.scalar_positions:
+        span=seq.token_spans[target.command_position];assert target.model_position==span.start-1 and span.end-span.start==1
+    for target,feedback in zip(seq.pointer_positions,seq.feedback_positions):
+        span=seq.token_spans[target.command_position];assert target.model_position==span.end-1 and feedback==span.end
+    # Same operation semantics and pointer maps; numeric contracts change no atoms.
+    report={'identity':row['identity'],'record_key':row['record_key'],'operation_histogram':row['operation_histogram'],'actions':row['action_count'],'numeric':roundtrip_numeric(s),'pointer_targets':len(s['pointer_targets']),'all_candidate_keys_covered':True,'source_use_site_maps_valid':True,'sequence_tokens':len(seq.input_ids),'conditioning_tokens':seq.conditioning_end,'max_action_with_conditioning':max(b.end-b.start+seq.conditioning_end for b in seq.action_boundaries),'over_8192_actions':[b.action_index for b in seq.action_boundaries if b.end-b.start+seq.conditioning_end>8192],'GT_root_state_membership_valid':True,'seconds':time.monotonic()-start}
+    return {'format':FORMAT,'numeric_contract_version':CONTRACT_VERSION,'record_key':row['record_key'],'identity':row['identity'],'asset_references':row['assets'],'l4':out,'l5':l5,'validation':report}
+
+def write_record(payload,path):
+    path=Path(path);path.parent.mkdir(parents=True,exist_ok=True)
+    if path.exists():raise FileExistsError(path)
+    temporary=path.with_suffix(path.suffix+'.partial')
+    with gzip.open(temporary,'wt',encoding='utf-8') as f:json.dump(payload,f,separators=(',',':'),allow_nan=False)
+    os.replace(temporary,path)
+
+def read_compiled(path):
+    with gzip.open(path,'rt') as f:p=json.load(f)
+    if p['format']!=FORMAT or p['numeric_contract_version']!=CONTRACT_VERSION:raise ValueError('compiled contract mismatch')
+    validate_v06_targets(p['l4']['supervision'])
+    return p
+
+def main():
+    ap=argparse.ArgumentParser();ap.add_argument('--cohort',type=Path);ap.add_argument('--index',type=Path);ap.add_argument('--release-root',type=Path);ap.add_argument('--output',type=Path,required=True);ap.add_argument('--model',type=Path,default=Path('/mnt/afs/L202500475/hf-data/models/Qwen3.5-2B'));ap.add_argument('--production',action='store_true');ap.add_argument('--limit',type=int);a=ap.parse_args()
+    if bool(a.cohort)==bool(a.index):ap.error('choose cohort or canonical index')
+    if a.production:
+        if a.cohort or not a.release_root or not (a.release_root/'complete.json').is_file():raise ValueError('production requires final release complete.json and canonical index')
+        if not a.index.resolve().is_relative_to(a.release_root.resolve()):raise ValueError('index must belong to the published release')
+    elif a.limit is None and a.index:raise ValueError('small index probe requires explicit --limit')
+    a.output.mkdir(parents=True,exist_ok=True)
+    if (a.output/'records.jsonl').exists():raise FileExistsError('use distinct output; preserve prior index')
+    processor=load_processor(a.model);rows=json.load(open(a.cohort))['records'] if a.cohort else iter_records(a.index);reports=[]
+    with (a.output/'records.jsonl').open('x') as index:
+        for i,row in enumerate(rows):
+            if a.limit is not None and i>=a.limit:break
+            payload=compile_record(row,processor);name=hashlib.sha256(row['record_key'].encode()).hexdigest()[:24]+'.json.gz';dest=a.output/'records'/name;write_record(payload,dest)
+            back=read_compiled(dest);assert back['l5']==payload['l5'] and back['validation']==payload['validation']
+            entry={'record_key':row['record_key'],'identity':row['identity'],'path':'records/'+name,'actions':row['action_count'],'contract':CONTRACT_VERSION};index.write(json.dumps(entry)+'\n');index.flush();reports.append(payload['validation']);print(json.dumps(payload['validation']),flush=True)
+    summary={'format':FORMAT,'contract':CONTRACT_VERSION,'records':len(reports),'actions':sum(x['actions'] for x in reports),'mode':'production' if a.production else 'bounded_contract_validation','reports':reports}
+    (a.output/'complete.json').write_text(json.dumps(summary,indent=2)+'\n')
+if __name__=='__main__':main()

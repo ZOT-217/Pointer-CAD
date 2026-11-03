@@ -344,6 +344,9 @@ class ModelPredictorV06:
         self.collator = Stage2QwenCollator(processor, grammar_vocabulary=self.grammar,
                                            stage2_conditioning="multiview_vlm", sketch_version=sketch_version)
         self.sketch_version = sketch_version
+        if sketch_version == 'sketch-v2.2':
+            from .numeric_v22 import require_operation_contract
+            require_operation_contract(model)
         if sketch_version and getattr(model, "numeric_encoder", None) is None:
             raise ValueError("Sketch v2 inference requires NumericEncoder weights")
         self.tokenizer = self.collator.tokenizer

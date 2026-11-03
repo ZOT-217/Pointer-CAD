@@ -356,6 +356,10 @@ class Stage2QwenCollator:
         from .native_v05 import V05, V06, validate_v05_targets, validate_v06_targets
         if version not in (V05, V06):
             raise ValueError("unsupported certified supervision version")
+        if self.sketch_version == 'sketch-v2.2':
+            from scripts.sketch_v22_codec import CONTRACT_VERSION
+            if record.get('numeric_contract_version') != CONTRACT_VERSION:
+                raise ValueError('v2.2 operation target contract differs; recompile from original certified B+ source')
         if self.sketch_version == "sketch-v2.2" and record.get("numeric_payload_schema") != "sketch-v2.2":
             raise ValueError("missing v2.2 numeric payload schema")
         counts = validate_v06_targets(record) if version == V06 else validate_v05_targets(record)
