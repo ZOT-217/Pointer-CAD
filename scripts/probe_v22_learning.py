@@ -46,7 +46,7 @@ def numeric_metrics(model,it,out):
  return stats,details
 
 def main():
- p=argparse.ArgumentParser();p.add_argument('--initialization',type=Path,required=True);p.add_argument('--cohort',type=Path,required=True);p.add_argument('--output',type=Path,required=True);p.add_argument('--updates',type=int,default=50);p.add_argument('--mode',choices=['numeric','joint'],default='numeric');p.add_argument('--rows',type=Path);p.add_argument('--code-commit',required=True);a=p.parse_args();assert 0<=a.updates<=(100 if a.mode=='numeric' else 60)
+ p=argparse.ArgumentParser();p.add_argument('--initialization',type=Path,required=True);p.add_argument('--cohort',type=Path,required=True);p.add_argument('--output',type=Path,required=True);p.add_argument('--updates',type=int,default=50);p.add_argument('--mode',choices=['numeric','joint'],default='numeric');p.add_argument('--rows',type=Path);p.add_argument('--code-commit',required=True);p.add_argument('--initial-evidence',type=Path);a=p.parse_args();assert 0<=a.updates<=(100 if a.mode=='numeric' else 60)
  a.output.mkdir(parents=True,exist_ok=True);assert not (a.output/'metrics.jsonl').exists();torch.set_num_threads(1);torch.manual_seed(20261103);random.seed(20261103)
  bundle=factory(a,torch.device('cuda:0'));m=bundle['model'];apply_role_overrides(m,dict(target_role_scales=dict(integer=1.,weight=1.,knot=10.),feedback_role_scales=dict(knot=10.)));attach_v22(m);setup(m,VARIANTS['P1']);m.pointer_topology=True;m.unified_config['pointer']['topology_eligibility']=True
  m.language_model.gradient_checkpointing_enable(gradient_checkpointing_kwargs={'use_reentrant':False});m.native_activation_checkpoint=True
@@ -68,11 +68,12 @@ def main():
   with torch.no_grad(),uvnet_bn_batch_stats(m,True):
    for split,rr in rows.items():
     for row in rr:
-     it,out,loss,met=forward(row);stats,detail=numeric_metrics(m,it,out);stem=f'{stage}-{split}-{row["identity"][1]}-{row["action"]}';(a.output/(stem+'-numeric.json')).write_text(json.dumps(detail,indent=2));study.emit(dict(phase='eval',stage=stage,split=split,**row,loss=float(loss),roles=stats,details=stem+'-numeric.json'))
+     it,out,loss,met=forward(row);stats,detail=numeric_metrics(m,it,out);stem=f'{stage}-{split}-{row["identity"][1]}-{row["action"]}';(a.output/(stem+'-numeric.json')).write_text(json.dumps(detail,indent=2));study.emit(dict(**{**row,'split':split},phase='eval',stage=stage,loss=float(loss),roles=stats,details=stem+'-numeric.json'))
  def save(step):
   payload=checkpoint_payload(m,list(bundle['grammar']),global_step=step);payload.update(optimizer=optimizer.state_dict(),trajectory=dict(mode=a.mode,initialization=bundle['metadata']['initialization_id'],code_commit=a.code_commit,rows=rows,updates=step,optimizer='AdamW lr=0.0001 weight_decay=0.01',shared_optimizer=True));torch.save(payload,a.output/f'step{step}.pt');study.emit(dict(phase='checkpoint',step=step,path=str(a.output/f'step{step}.pt')))
  try:
-  evaluate('initial')
+  if a.initial_evidence:study.emit(dict(phase='initial_evidence_reused',path=str(a.initial_evidence),note='prior invocation initial evaluation; zero optimizer updates; heldout not repeated'))
+  else:evaluate('initial')
   for step in range(a.updates):
    start=time.monotonic();m.train();optimizer.zero_grad(set_to_none=True);row=rows['train'][step%len(rows['train'])];it,out,loss,met=forward(row);assert torch.isfinite(loss);loss.backward();groups=gradient_groups(m);norm=torch.nn.utils.clip_grad_norm_(m.parameters(),1.);assert torch.isfinite(norm);optimizer.step();m.query_heads.clamp_parameters();study.emit(dict(phase='optimizer',step=step+1,**row,loss=float(loss.detach()),components={k:float(met[k].detach()) for k in ['grammar','scalar','record','pointer']},gradient_norm=float(norm),gradients=groups,seconds=time.monotonic()-start));del loss,met,it,out
    if (step+1)%20==0:save(step+1)
