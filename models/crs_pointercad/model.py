@@ -734,6 +734,12 @@ class CRSExpandedPointerCAD(nn.Module):
             )
 
     def feedback_for(self, pointer_type: PointerType, bank: CandidateBank, selected_index: int) -> torch.Tensor:
+        if (getattr(self, "pointer_feedback_include_owner", False)
+                and self.gnn_feedback_mode == "graph_enriched"):
+            # Unified v1 feeds the very same Native + owner + GNN candidate
+            # representation used for scoring, including loose EDGE owner context.
+            embedding = bank.entries[selected_index].embedding
+            return embedding.new_zeros(self.hidden_dim) if self.feedback is None else self.feedback(pointer_type, embedding)
         original = (bank.entries[selected_index].legal_metadata.get("edge_owner_base_embedding")
                     if pointer_type is PointerType.EDGE else None)
         original = bank.entries[selected_index].legal_metadata.get("selection_base_feedback", original)

@@ -1,5 +1,10 @@
 # Implemented result
 
+Pointer selection repair on the independent repair branch is specified in
+[POINTER_SELECTION.md](POINTER_SELECTION.md) and validated in
+[POINTER_REPORT.md](POINTER_REPORT.md). The original implementation evidence below
+is retained as baseline history.
+
 New serializer/decoder, 1178-class unified Label/Value vocabulary, conditional Pointer head, causal feedback, Qwen3.5/Native/GNN loss, inference CAD worker, parallel CPU compiler, resumable DDP trainer, and manual four-GPU launch configuration are implemented. Exp3 and all original supervision/assets remain unchanged.
 
 The seven original records (160 actions / 296 Pointer associations) and three necessary cross-source examples parse successfully. All 12 operation families execute a quantized action on their real original prefix. Two complete quantized programs additionally execute from empty state: sample-13130 (22 actions) and CADEvolve 1e2d22c3f6baf16f9563993f (5 actions). This is codec feasibility evidence, not learned free-generation accuracy or all-corpus CAD certification.

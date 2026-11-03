@@ -44,7 +44,7 @@ def main():
             for k in sums:sums[k]+=float(metrics[k].detach())
             return loss,metrics
         wrapper=ActionLossModule(model,loss_fn=measured,dummy_anchor='value_head.weight');wrapped=d.wrap(wrapper,unused=True)
-        processor=load_processor(c['model']);corpus=d.checked(lambda:CompiledActions(c['compiled_train'],processor,model,a.output/f'cache/rank-{d.rank}',c['max_action_tokens']))
+        processor=load_processor(c['model']);corpus=d.checked(lambda:CompiledActions(c['compiled_train'],processor,model,a.output/f'cache/rank-{d.rank}',c['max_action_tokens'],topology_root=c.get('pointer_topology_root')))
         if c.get('smoke_actions'):
             if c.get('production'):raise ValueError('production cannot use smoke subset')
             selected=[tuple(x) for x in c['smoke_actions']]

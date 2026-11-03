@@ -11,12 +11,13 @@ from .native_v05 import CertifiedPointerV05Corpus,CertifiedRecordV05
 from .token_v1 import VERSION
 
 class CompiledActions:
-    def __init__(self,root,processor,model,cache_root,max_tokens):
+    def __init__(self,root,processor,model,cache_root,max_tokens,topology_root=None):
         self.root=Path(root);self.processor=processor;self.model=model;self.max_tokens=max_tokens
         self.rows=[json.loads(l) for l in (self.root/'records.jsonl').read_text().splitlines()]
         if any(r['status']!='compiled' for r in self.rows):raise ValueError('failed compilation rows cannot enter training')
         self.actions=[(i,a) for i,r in enumerate(self.rows) for a in range(r['actions'])]
         self.cache_root=Path(cache_root);self.cache_root.mkdir(parents=True,exist_ok=True);self.cache=None;self.cache_id=None;self.last_skip=None
+        self.topology_root=Path(topology_root) if topology_root else None
     def item(self,record_index,action,*,rank=0,epoch=0,step=0):
         self.last_skip=None
         if self.cache_id!=record_index:
@@ -45,6 +46,14 @@ class CompiledActions:
             with torch.no_grad():visual=self.model.encode_visual(processed['pixel_values'],processed['image_grid_thw']).detach()
             prepared=(temp,corpus,visual);self.cache=(p,prepared)
         temp,corpus,visual=prepared;state,brep=corpus.state_for(identity,action)
+        if self.topology_root:
+            receipt=self.topology_root/identity[0]/identity[1]/f'step-{action:06d}.json'
+            if receipt.is_file():
+                from .token_v1_selection import receipt_resolver
+                evidence=json.loads(receipt.read_text())
+                if evidence['identity']!=list(identity) or evidence['source_pack_sha256']!=corpus.records[identity].entry['record_pack_sha256']:
+                    raise ValueError('topology receipt source identity/Native pack mismatch')
+                state.pointer_topology_resolver=receipt_resolver(evidence,state)
         return (prefix,s,action,state,brep,visual),n
     def close(self):
         if self.cache and self.cache[1] is not None:

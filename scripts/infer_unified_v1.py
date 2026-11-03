@@ -5,7 +5,7 @@ import torch
 from PIL import Image
 from models.crs_pointercad.token_v1_model import load_checkpoint,generate_action
 from models.crs_pointercad.backbone_qwen35 import load_processor
-from models.crs_pointercad.brep_bridge import load_prepared_state
+from models.crs_pointercad.brep_bridge import load_prepared_state,FrozenCandidateKey
 from models.crs_pointercad.sequence import Stage2QwenCollator
 
 def main():
@@ -30,7 +30,10 @@ def main():
   current=request('initialize')
   for ai in range(a.max_actions):
    state,brep=load_prepared_state(current['snapshot'])
-   values,entities=generate_action(model,prefix,state,brep,visual_features=visual,max_tokens=a.max_tokens)
+   def resolve_topology(key):
+    rows=request('adjacent_faces',action_index=state.action_index,edge=dict(kind=key.kind,owner=key.owner,local_index=key.local_index))
+    return [FrozenCandidateKey.from_dict(row) for row in rows]
+   values,entities=generate_action(model,prefix,state,brep,visual_features=visual,max_tokens=a.max_tokens,topology_resolver=resolve_topology)
    entry={'action':ai,'value_ids':values,'entity_refs':entities};trace.append(entry)
    (a.output/'tokens.json').write_text(json.dumps({'vocabulary':model.value_vocabulary,'actions':trace}))
    current=request('commit',value_ids=values,entity_refs=entities,vocabulary=model.value_vocabulary);entry['committed']=True
