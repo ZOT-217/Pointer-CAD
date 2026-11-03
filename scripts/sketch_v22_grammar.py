@@ -35,5 +35,13 @@ class SketchCursorV22(SketchCursorV2):
             context=getattr(self,'structured_field',None) or {'role':role,**context}
             raise legacy._DecisionRequired(StructuredDecision(d.numeric_kind,old,structured_context=context))
 
+class ActionReaderV22(legacy._ActionReaderV03):
+    def parameter(self, slot, kind, role):
+        previous=getattr(self.c,'structured_field',None)
+        if role=='FilletRadius':self.c.structured_field={'role':'positive_length'}
+        try:return super().parameter(slot,kind,role)
+        finally:self.c.structured_field=previous
+
 class CausalSketchGrammarV22(CausalSketchGrammarV2):
+    reader_class=ActionReaderV22
     cursor_class=SketchCursorV22

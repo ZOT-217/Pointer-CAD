@@ -31,3 +31,13 @@ def test_known_incidence_never_widened_for_gt():
     e=Key('EDGE','body_000001',0);f0=Key('FACE','body_000001',0);f1=Key('FACE','body_000001',1);er,fr=roles(0)
     b=SimpleNamespace(edge_keys=[e],face_keys=[f0,f1],face_adjacency=[(0,)],loose_edge_keys=[])
     with pytest.raises(ValueError):teacher_masks([dict(selection_role=er,target_index=0),dict(selection_role=fr,target_index=1)],[Bank([e]),Bank([f0,f1])],no_repeat=True,breps=b,topology=True)
+
+def test_paired_edge_owner_is_prefix_scoped_not_active_only():
+    # First choice can use either current or historical body. Later units
+    # share that first owner, while a separate action starts unconstrained.
+    e=[Key('EDGE','body_000001',0),Key('EDGE','body_000002',0),Key('EDGE','body_000001',1)]
+    b=Bank(e);s=SelectionState(topology={});assert s.valid_mask(b,roles(0)[0]).all()
+    s.observe(b,roles(0)[0],0,enforce=True)
+    assert s.valid_mask(b,roles(1)[0]).tolist()==[False,False,True]
+    other=selection_role('ChamferFeature','input_entities.edge_sides[0].edge','EDGE',action_id=1)
+    assert s.valid_mask(b,other).all()

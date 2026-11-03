@@ -67,3 +67,13 @@ def test_parser_explicit_causal_roles_match_compiler():
         with pytest.raises(legacy._DecisionRequired) as exc:parse_geometry_v02(SketchCursorV22(tokens))
         assert exc.value.decision.structured_context['role']=='positive_length'
     finally:parser_v02.parse_geometry_v02,parser_v03.parse_geometry_v02=previous
+
+def test_fillet_radius_parameter_is_positive_without_constraining_signed_lengths():
+    import sys
+    sys.path.insert(0,'/mnt/afs/L202500475/cadquery2crs-b3-v06-crs-byte-identity-20261021/src')
+    from scripts.sketch_v22_grammar import ActionReaderV22,SketchCursorV22,legacy
+    from cadquery2crs.representation.ir import ParameterKind
+    for role,expected in [('FilletRadius','positive_length'),('ExtrudeDistance','signed_length')]:
+        reader=object.__new__(ActionReaderV22);reader.c=SketchCursorV22(['<lv>'])
+        with pytest.raises(legacy._DecisionRequired) as e:reader.parameter('radius' if role=='FilletRadius' else 'distance',ParameterKind.LENGTH,role)
+        assert e.value.decision.structured_context['role']==expected

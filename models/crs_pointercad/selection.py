@@ -104,6 +104,15 @@ class SelectionState:
     def valid_mask(self, bank, role: SelectionRole, *, device=None, enabled=True):
         selected = self.selected_keys.get(role.scope, set()) if enabled and role.unique else set()
         valid = torch.tensor([entry.external_key not in selected for entry in bank], dtype=torch.bool, device=device)
+        if self.topology is not None and role.semantics == "paired" and role.kind == "EDGE":
+            # CRS TwoDistancesChamfer reconstructs all seeds on the first EDGE's
+            # body. Scope to that decoded prefix owner; historical owners are
+            # still available for the first selection. Never inspect future GT.
+            owners = {key.owner for key in self.selected_keys.get(role.scope, set())}
+            if len(owners) > 1:
+                raise ValueError("paired EDGE list crosses body versions")
+            if owners:
+                valid &= torch.tensor([entry.external_key.owner in owners for entry in bank], dtype=torch.bool, device=device)
         if self.topology is not None and role.semantics == "paired" and role.kind == "FACE" and role.role == "distance_one_face":
             edge = self.pair_edges.get((role.action_id, role.list_id, role.unit_id))
             if edge is None:
