@@ -76,7 +76,7 @@ def scalar_objective(model,raw,hidden,targets,sources,base_losses,base_predictio
 
 @torch.no_grad()
 def decode_site(model,hidden,raw,context):
-    if context.get('parameter_role') in ('ChamferDistance','ShellThickness','AlongDistance','AgainstDistance'): require_operation_contract(model)
+    if context.get('parameter_role') in ('ChamferDistance','ShellThickness','AlongDistance','AgainstDistance','BooleanTolerance'): require_operation_contract(model)
     role=context['role'];h=hidden.to(model.numeric_v22_heads.degree.weight.dtype).reshape(1,-1);heads=model.numeric_v22_heads;z=float(raw);detail={'schema':VERSION,'role':role}
     if role=='degree':
         logits=heads.degree(h).float();logits[:,0]=-torch.inf;value=int(logits.argmax(-1));detail['degree']=value

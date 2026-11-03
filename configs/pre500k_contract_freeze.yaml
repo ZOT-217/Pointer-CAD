@@ -1,0 +1,86 @@
+contract_version: sketch-v2.2-contract-20261103
+compiler:
+  entrypoint: scripts.compile_pre500k_contract
+  payload_format: pre500k-l4l5-v22-contract-v1
+  original_supervision: certified B+ 0.6-causal-generative
+  crs: 0.7-draft
+  outputs: [L4_overlay, L5_Stage2Sequence, source_maps, original_asset_references]
+  full_records: true
+  truncate_actions: false
+  drop_long_records: false
+  regenerate_native: false
+  rebuild_candidate_bank: false
+  published_release_required: true
+  output_overwrite: false
+backbone:
+  family: Qwen3.5-2B
+  model: /mnt/afs/L202500475/hf-data/models/Qwen3.5-2B
+  initialization: /mnt/afs/L202500475/Pointer-CAD-unified-integration-20261102/outputs/integration/initialization/step0.pt
+  initialization_id: pre500k-a8843bcf99455af68fb9d8cb
+  views: 8
+  mrope: multimodal_runtime
+  enable_thinking: false
+  base_weights_frozen: true
+  lora_rank: 8
+  lora_alpha: 32
+sketch:
+  representation: sketch-v2.2
+  shared_vertices: loop_local
+  numeric_encoder: N1
+  numeric_target: T1_with_structured_role_targets
+  feedback_length_scale_m: 0.05
+  signed_target_length_scale_m: 0.1
+  positive_length_scale_m: 0.1
+  nonnegative_length: sqrt_target_square_inverse
+  degree: [1, 25]
+  counts: uint16_big_endian_parallel_hi_lo
+  knot: initial_asinh_then_repeat_or_positive_delta
+  knot_scale: 10.0
+  preserve_explicit_knot_count: true
+  numeric_feedback: physical_SI_then_N1
+pointer:
+  no_repeat: true
+  scope: action_selection_list_role
+  face_reuse: true
+  edge_face_incidence: true
+  unknown_incidence_fallback: same_owner_face
+  fillet_chamfer_edge_owner: first_selected_edge_owner
+  historical_candidates: true
+  gnn_scoring: true
+  gnn_scale: 0.1
+  feedback: graph_enriched
+  objective: single_target_ce
+  A_plus: false
+  random_teacher_order: false
+optimizer:
+  factory: models.crs_pointercad.optimization.numeric_stability_optimizer
+  type: AdamW
+  lora_lr: 0.00001
+  scalar_head_lr: 0.0001
+  numeric_encoder_lr: 0.0001
+  other_trainable_lr: 0.0001
+  betas: [0.9, 0.999]
+  eps: 0.00000001
+  weight_decay: 0.01
+  global_grad_clip: 1.0
+  loss_weights: unchanged_inherited
+  loss_reduction: mean_per_scalar_then_inherited_channel_weights
+  validated_new_updates: 42
+  selected_arm_updates: 18
+  selected_trajectory_total: 66
+context:
+  compiler_max_length: null
+  model_config_max_positions: 262144
+  observed_large_action_with_conditioning: 39641
+  observed_large_record_tokens: 40955
+  training_8192_cap_compatible_with_all_records: false
+  long_action_gpu_resource_admission: not_tested_in_this_session
+  inference_termination_is_production_gate: false
+data:
+  staging: /mnt/afs/L202500475/mixed500k-v3-staging
+  proposed_release: /mnt/aoss/mixed500k-v3
+  release_status: waiting_for_independent_publication
+  train_records: 41285
+  train_actions: 500018
+  val_records: 768
+  test_records: 1536

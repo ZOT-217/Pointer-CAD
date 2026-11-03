@@ -59,7 +59,7 @@ def decode_knots(payload):
 def operation_role(parameter_role):
     # CRS v0.7 validators: magnitude and direction are separate for extrude.
     if parameter_role in ('ChamferDistance', 'FilletRadius'): return 'positive_length'
-    if parameter_role in ('ShellThickness', 'AlongDistance', 'AgainstDistance'): return 'nonnegative_length'
+    if parameter_role in ('ShellThickness', 'AlongDistance', 'AgainstDistance', 'BooleanTolerance'): return 'nonnegative_length'
     return None
 
 def nonnegative_encode(value, scale=.1):

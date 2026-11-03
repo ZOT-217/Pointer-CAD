@@ -3,7 +3,7 @@ import json,statistics,math
 from pathlib import Path
 from collections import defaultdict
 R=Path('/mnt/afs/L202500475/experiments/pre500k-contract-freeze-20261103');summary={}
-for arm in ['S0','S1']:
+for arm in ['S0','S1','S2']:
  d=R/'experiments'/arm;p=d/'metrics.jsonl'
  if not p.exists():continue
  logs=[json.loads(x) for x in p.read_text().splitlines()];groups=defaultdict(dict)

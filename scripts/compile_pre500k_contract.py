@@ -11,7 +11,7 @@ from scripts.sketch_v22_codec import CONTRACT_VERSION,positive_decode,nonnegativ
 from models.crs_pointercad.sketch_v22 import compile_sketch_v22
 from models.crs_pointercad.native_v05 import validate_v06_targets
 from models.crs_pointercad.backbone_qwen35 import load_processor
-from models.crs_pointercad.sequence import Stage2QwenCollator
+from models.crs_pointercad.sequence import Stage2QwenCollator, Stage2Sequence, TokenSpan, TargetPosition, ActionSpan
 
 FORMAT='pre500k-l4l5-v22-contract-v1'
 
@@ -59,6 +59,18 @@ def l5_payload(seq):
         out[f.name]=value
     out['position_ids_semantics']='1D sequence indices; runtime Qwen3.5 builds multimodal mRoPE from image_grid_thw and visual positions'
     return out
+
+def restore_l5(payload, *, pixel_values=None):
+    """Materialize the existing trainer's Stage2Sequence, without storing RGB tensors."""
+    if payload['numeric_contract_version']!=CONTRACT_VERSION:raise ValueError('L5 numeric contract mismatch')
+    values=dict(payload['l5']);values.pop('position_ids_semantics');values['pixel_values']=pixel_values
+    for name in ('input_ids','attention_mask','position_ids','grammar_targets','image_grid_thw'):
+        if values[name] is not None:values[name]=torch.tensor(values[name],dtype=torch.long)
+    for name,cls in {'token_spans':TokenSpan,'action_boundaries':ActionSpan,**{n:TargetPosition for n in ('grammar_positions','pointer_positions','scalar_positions','structured_record_positions','text_positions')}}.items():
+        values[name]=tuple(cls(**x) for x in values[name])
+    for f in dataclasses.fields(Stage2Sequence):
+        if isinstance(values.get(f.name),list):values[f.name]=tuple(values[f.name])
+    return Stage2Sequence(**values)
 
 def compile_record(row,processor):
     start=time.monotonic();overlay=read_json(row['assets']['existing_bplus']);out=compile_overlay(overlay);s=out['supervision'];raw=read_json(row['assets']['crs'])
@@ -110,6 +122,7 @@ def main():
             if a.limit is not None and i>=a.limit:break
             payload=compile_record(row,processor);name=hashlib.sha256(row['record_key'].encode()).hexdigest()[:24]+'.json.gz';dest=a.output/'records'/name;write_record(payload,dest)
             back=read_compiled(dest);assert back['l5']==payload['l5'] and back['validation']==payload['validation']
+            assert l5_payload(restore_l5(back))==payload['l5']
             entry={'record_key':row['record_key'],'identity':row['identity'],'path':'records/'+name,'actions':row['action_count'],'contract':CONTRACT_VERSION};index.write(json.dumps(entry)+'\n');index.flush();reports.append(payload['validation']);print(json.dumps(payload['validation']),flush=True)
     summary={'format':FORMAT,'contract':CONTRACT_VERSION,'records':len(reports),'actions':sum(x['actions'] for x in reports),'mode':'production' if a.production else 'bounded_contract_validation','reports':reports}
     (a.output/'complete.json').write_text(json.dumps(summary,indent=2)+'\n')

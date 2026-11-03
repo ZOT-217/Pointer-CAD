@@ -47,6 +47,8 @@ def numeric_metrics(model,it,out):
 
 def main():
  p=argparse.ArgumentParser();p.add_argument('--initialization',type=Path,required=True);p.add_argument('--cohort',type=Path,required=True);p.add_argument('--output',type=Path,required=True);p.add_argument('--updates',type=int,default=50);p.add_argument('--mode',choices=['numeric','joint'],default='numeric');p.add_argument('--rows',type=Path);p.add_argument('--code-commit',required=True);p.add_argument('--initial-evidence',type=Path);p.add_argument('--resume',type=Path,required=True);p.add_argument('--numeric-lr-factor',type=float,default=1.);p.add_argument('--backbone-lr-factor',type=float,default=1.);p.add_argument('--eval-every',type=int,default=6);a=p.parse_args();assert 0<a.updates<=20;assert a.numeric_lr_factor in (1.,.1);assert a.backbone_lr_factor in (1.,.1)
+ import os,subprocess
+ a.code_commit=subprocess.check_output(['git','rev-parse',a.code_commit],env=dict(os.environ,GIT_CONFIG_GLOBAL='/mnt/afs/L202500475/experiments/pre500k-contract-freeze-20261103/gitconfig'),text=True).strip()
  a.output.mkdir(parents=True,exist_ok=True);assert not (a.output/'metrics.jsonl').exists();torch.set_num_threads(1);torch.manual_seed(20261103);random.seed(20261103)
  saved_resume=None
  if a.resume:
@@ -66,20 +68,15 @@ def main():
     s=json.load(open(r['selection']['overlay']))['supervision'];actions=[z['action_index'] for z in s['command']['action_boundaries'] if '<nurbs>' in s['command']['tokens'][z['start']:z['end']]]
     rows[split].append(dict(identity=r['identity'],action=actions[0],bucket='nurbs'))
  (a.output/'actions.json').write_text(json.dumps(rows,indent=2));(a.output/'config.json').write_text(json.dumps(m.unified_config,indent=2));study.emit(dict(phase='startup',mode=a.mode,initialization=bundle['metadata']['initialization_id'],code_commit=a.code_commit,updates_requested=a.updates,optimizer=dict(type='AdamW',lr=1e-4,weight_decay=.01),rows=rows))
- optimizer=torch.optim.AdamW([v for v in m.parameters() if v.requires_grad],lr=1e-4)
+ from models.crs_pointercad.optimization import numeric_stability_optimizer
  if saved_resume is not None:
   assert saved_resume['trajectory']['rows']==rows
-  optimizer.load_state_dict(saved_resume['optimizer']);study.emit(dict(phase='resume',checkpoint=str(a.resume),start_step=start_step,same_optimizer=True,rng='seed20261103; old checkpoint did not store RNG'))
+ optimizer=numeric_stability_optimizer(m,state=saved_resume['optimizer'] if saved_resume else None,numeric_factor=a.numeric_lr_factor,lora_factor=a.backbone_lr_factor)
+ if saved_resume is not None:
+  if 'rng_state' in saved_resume:
+   torch.set_rng_state(saved_resume['rng_state']);torch.cuda.set_rng_state(saved_resume['cuda_rng_state'])
+  study.emit(dict(phase='resume',checkpoint=str(a.resume),start_step=start_step,same_optimizer_moments=True,rng='restored' if 'rng_state' in saved_resume else 'seed20261103'))
   del saved_resume
- # Restore moments by the original parameter ordering first, then partition the
- # same Parameter objects. Both arms retain identical moments, decay and betas.
- original_group=optimizer.param_groups[0]
- numeric_ids={id(p) for n,p in m.named_parameters() if n.startswith(('numeric_heads.scalar.','numeric_encoder.')) and p.requires_grad}
- lora_ids={id(p) for n,p in m.named_parameters() if 'lora_' in n and p.requires_grad}
- optimizer.param_groups=[]
- for name,subset,factor in [('scalar_encoder',[p for p in original_group['params'] if id(p) in numeric_ids],a.numeric_lr_factor),('lora',[p for p in original_group['params'] if id(p) in lora_ids],a.backbone_lr_factor),('other',[p for p in original_group['params'] if id(p) not in numeric_ids|lora_ids],1.)]:
-  optimizer.add_param_group({**{k:v for k,v in original_group.items() if k!='params'},'params':subset,'lr':1e-4*factor,'name':name})
- assert len({id(p) for g in optimizer.param_groups for p in g['params']})==sum(len(g['params']) for g in optimizer.param_groups)
  study.emit(dict(phase='optimizer_groups',groups=[{k:v for k,v in g.items() if k!='params'}|dict(parameters=len(g['params'])) for g in optimizer.param_groups]))
  scalar_initial={n:p.detach().clone() for n,p in m.named_parameters() if n.startswith('numeric_heads.scalar.')}
  def forward(row):
