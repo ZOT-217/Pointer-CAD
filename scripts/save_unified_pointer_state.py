@@ -34,7 +34,7 @@ def main():
         (dest/name).write_bytes(subprocess.check_output(['git',*args],cwd=a.worktree,env=env))
     for relative in subprocess.check_output(['git','ls-files','--others','--exclude-standard'],cwd=a.worktree,env=env,text=True).splitlines():
         source=a.worktree/relative
-        if relative.split('/')[0] not in ('models','scripts','tests','bin','docs') or source.stat().st_size>2000000:continue
+        if relative.split('/')[0] not in ('models','scripts','tests','bin','docs','configs') or source.stat().st_size>2000000:continue
         target=dest/'untracked-source'/relative;target.parent.mkdir(parents=True,exist_ok=True);shutil.copy2(source,target)
     for name in ('REPORT.md','HANDOFF.md','BASE.json','commits.txt'):
         if (a.project_root/name).is_file():shutil.copy2(a.project_root/name,dest/name)

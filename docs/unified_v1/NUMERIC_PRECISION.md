@@ -40,3 +40,25 @@ they do not establish precision suitable for every downstream CAD tolerance.
 Evidence: experiment `precision.json`, `logs/precision.log`, frozen Numeric repair
 `coordinate-comparison-frozen-detail.json` and `nurbs-additional.json`.
 Reproduce with `scripts/run_unified.sh scripts/audit_unified_final_precision.py`.
+
+## Canonical real NURBS coverage
+
+A lightweight recursive metadata scan of all 43,589 canonical CRS records found
+13,629 NURBS occurrences in 4,552 records: Train 13,419, Val 56, Test 154. Test was
+read only for this requested coverage audit, never for codec parameter choice,
+Validation subset selection or hyperparameter selection. There were zero read or
+schema failures. No geometry reconstruction or OCC replay was performed.
+
+There are **zero periodic occurrences and zero non-unit-weight occurrences** in
+these canonical records. Synthetic tests therefore remain the only coverage for
+those cases; real periodic/rational coverage is explicitly unverified.
+
+The maximum distinct-knot count is **2,000**, in the real Train record
+`cadevolve-100k-9f277e18a6cfb005f6822875`, action 8 (degree 3, 2,002 poles).
+It is the only occurrence above 1,024 distinct knots. The separate contract
+record `sample-29574` has 2,051 poles but only 513 distinct knots; large pole and
+large distinct-knot counts must not be conflated.
+
+Exact per-record metadata and the targeted summary are persisted in the final
+experiment's `metadata/` directory. The compact package includes the summary and
+coverage counts, not raw CRS assets.

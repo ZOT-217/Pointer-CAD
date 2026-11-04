@@ -11,7 +11,7 @@ from cadquery2crs.crs.geometry.curves import profile_edge,model_edge
 
 
 def main():
-    ap=argparse.ArgumentParser();ap.add_argument('--cohort',default='/mnt/afs/L202500475/experiments/pre500k-contract-freeze-20261103/configs/contract-cohort.json');ap.add_argument('--output',type=Path,required=True);ap.add_argument('--execute',action='store_true');a=ap.parse_args();a.output.mkdir(parents=True,exist_ok=True)
+    ap=argparse.ArgumentParser();ap.add_argument('--cohort',default='/mnt/afs/L202500475/experiments/pre500k-contract-freeze-20261103/configs/contract-cohort.json');ap.add_argument('--output',type=Path,required=True);ap.add_argument('--execute',action='store_true');ap.add_argument('--skip-curve-metrics',action='store_true',help='operation execution only; positional curve zip is not valid after loop reordering');a=ap.parse_args();a.output.mkdir(parents=True,exist_ok=True)
     rows=json.load(open(a.cohort))['records'];report={'contract':VERSION,'numeric_ranges':ROLES,'records':[],'execution_protocol':'one quantized action per family from original GT prefix, no replacement of generated decisions','operations':{},'unsupported':[]};chosen={}
     # Choose the earliest real occurrence of each operation, minimizing prefix replay.
     for ri,row in enumerate(rows):
@@ -28,7 +28,7 @@ def main():
             # Curve error in local physical coordinates; OCC samples arc length.
             geometry=[]
             for ai,action in enumerate(program.actions):
-                if action.op.value!='Sketch':continue
+                if a.skip_curve_metrics or action.op.value!='Sketch':continue
                 # Reference-plane pointers need an actual prefix to lower; curve IR is self-contained.
                 profiles=next(x for x in action.args if x.slot=='profiles')
                 source=raw['features'][raw['sequence'][ai]['feature']]

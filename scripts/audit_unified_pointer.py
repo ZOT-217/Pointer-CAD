@@ -15,7 +15,7 @@ from models.crs_pointercad.brep_bridge import FrozenCandidateKey as Key
 from models.crs_pointercad.candidates import CandidateBank
 from models.crs_pointercad.contracts import CandidateEntry, PointerType
 from models.crs_pointercad.native_v06 import CertifiedPointerV06Corpus
-from models.crs_pointercad.token_v1 import compile_record
+from models.crs_pointercad.token_v1 import compile_record, VERSION
 from models.crs_pointercad.token_v1_selection import TokenSelection,receipt_resolver
 
 
@@ -143,7 +143,7 @@ def main():
     for metric in ('single_hit1','single_hit5','single_hit10','set_precision','set_recall','exact_set',
                    'duplicate_rate','predicted_vs_gt_cardinality','edge_face_pair_validity',
                    'gt_prefix_vs_predicted_prefix','by_bank_size','within_correct_body'):
-        result['learned_metrics'][metric]=dict(before=None,after=None,reason='No compatible trained unified-cad-10bit-v1 weights identified; step0 is not learned evidence')
+        result['learned_metrics'][metric]=dict(before=None,after=None,reason=f'No compatible trained {VERSION} weights identified; step0 is not learned evidence')
     result['seconds']=time.monotonic()-started
     (a.output/'audit.json').write_text(json.dumps(result,indent=2))
     print(json.dumps({k:v for k,v in result.items() if k not in ('actions','paired','learned_metrics')}),flush=True)
