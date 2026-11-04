@@ -1,5 +1,5 @@
 """Real Qwen3.5 full causal forward versus incremental inference cache parity."""
-import json
+import argparse,json
 from pathlib import Path
 import torch
 from models.crs_pointercad.token_v1_model import load_checkpoint,native_maps,prefix_embeddings
@@ -7,9 +7,10 @@ from models.crs_pointercad.token_v1_data import CompiledActions
 from models.crs_pointercad.backbone_qwen35 import load_processor
 
 def main():
- torch.set_num_threads(4);out=Path('outputs/unified_v1/cache-check');out.mkdir(parents=True,exist_ok=True)
- model=load_checkpoint(torch.load('outputs/unified_v1/real-cpu-01/new-step0.pt',map_location='cpu',weights_only=False,mmap=True),torch.device('cpu')).eval()
- corpus=CompiledActions('outputs/unified_v1/contract-compiled',load_processor(model.configured_base_model),model,out/'cache',10000)
+ ap=argparse.ArgumentParser();ap.add_argument('--checkpoint',required=True);ap.add_argument('--compiled',required=True);ap.add_argument('--output',type=Path,required=True);a=ap.parse_args()
+ torch.set_num_threads(4);out=a.output;out.mkdir(parents=True,exist_ok=True)
+ model=load_checkpoint(torch.load(a.checkpoint,map_location='cpu',weights_only=False,mmap=True),torch.device('cpu')).eval()
+ corpus=CompiledActions(a.compiled,load_processor(model.configured_base_model),model,out/'cache',10000)
  try:
   item,_=corpus.item(0,2);prefix,p,ai,state,brep,visual=item;b=p['action_boundaries'][ai]
   with torch.no_grad():

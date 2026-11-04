@@ -1,5 +1,5 @@
 """CPU check: actual live Native snapshots enter exactly typed model banks."""
-import json,subprocess
+import argparse,json,subprocess
 from pathlib import Path
 import torch
 from models.crs_pointercad.token_v1_model import load_checkpoint,native_maps
@@ -7,9 +7,10 @@ from models.crs_pointercad.brep_bridge import load_prepared_state
 from models.crs_pointercad.contracts import PointerType
 
 def main():
- torch.set_num_threads(4);out=Path('outputs/unified_v1/live-bank-check');out.mkdir(parents=True,exist_ok=True)
- saved=torch.load('outputs/unified_v1/real-cpu-01/new-step0.pt',map_location='cpu',weights_only=False,mmap=True);model=load_checkpoint(saved,torch.device('cpu')).eval()
- p=json.load(open('outputs/unified_v1/probe-03/sample-13130.tokens.json'));worker=subprocess.Popen(['/root/miniconda/envs/cadquery2crs/bin/python','-u','scripts/unified_v1_worker.py'],stdin=subprocess.PIPE,stdout=subprocess.PIPE,stderr=(out/'worker.log').open('w'),text=True)
+ ap=argparse.ArgumentParser();ap.add_argument('--checkpoint',required=True);ap.add_argument('--tokens',required=True);ap.add_argument('--output',type=Path,required=True);a=ap.parse_args()
+ torch.set_num_threads(4);out=a.output;out.mkdir(parents=True,exist_ok=True)
+ saved=torch.load(a.checkpoint,map_location='cpu',weights_only=False,mmap=True);model=load_checkpoint(saved,torch.device('cpu')).eval()
+ p=json.load(open(a.tokens));worker=subprocess.Popen(['/root/miniconda/envs/cadquery2crs/bin/python','-u','scripts/unified_v1_worker.py'],stdin=subprocess.PIPE,stdout=subprocess.PIPE,stderr=(out/'worker.log').open('w'),text=True)
  def call(**r):
   worker.stdin.write(json.dumps(r)+'\n');worker.stdin.flush();result=json.loads(worker.stdout.readline())
   if not result['ok']:raise ValueError(result['error'])

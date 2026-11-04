@@ -56,6 +56,7 @@ def configure_decoder_numerics(model, mode):
     if mode in {"fp32-eager", "bf16-eager"}:
         from transformers.models.qwen2_5_vl.modeling_qwen2_5_vl import Qwen2_5_VLAttention
         decoder = model.base_model.model
+        decoder = getattr(decoder, "language_model", decoder)
         if mode == "fp32-eager":
             torch.backends.cuda.matmul.allow_tf32 = False
             decoder.float()
@@ -66,6 +67,7 @@ def configure_decoder_numerics(model, mode):
             layer.self_attn.forward = MethodType(Qwen2_5_VLAttention.forward, layer.self_attn)
     elif mode == "bf16-flash_attention_2":
         decoder = model.base_model.model
+        decoder = getattr(decoder, "language_model", decoder)
         if next(decoder.parameters()).dtype != torch.bfloat16 or decoder.config._attn_implementation != "flash_attention_2":
             raise ValueError("bf16-flash_attention_2 requires the checkpoint BF16 FlashAttention decoder")
     elif mode != "checkpoint":

@@ -10,6 +10,7 @@ from concurrent.futures import ProcessPoolExecutor
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/'models/crs_pointercad'))
 from token_v1 import compile_record,decode,VERSION
 from mixed500k_asset_reader import read_json
+from validate_unified_compilation import validate_compilation
 
 
 def compile_one(job):
@@ -18,11 +19,12 @@ def compile_one(job):
         with gzip.open(Path(old_root)/old_entry['path'],'rt') as f:old=json.load(f)
         if old['record_key']!=row['record_key'] or old['asset_references']!=row['assets']:raise ValueError('canonical membership/assets differ')
         s=read_json(row['assets']['existing_bplus'])['supervision'];p=compile_record(s)
+        validate_compilation(s,p)
         decode(p['value_ids'],p['entity_refs'],p['vocabulary'])
         seq=old['l5'];prefix={k:seq[k] for k in ('image_grid_thw','visual_token_positions','context_position')}
         prefix['input_ids']=seq['input_ids'][:seq['conditioning_end']]
         if len(p['action_boundaries'])!=row['action_count']:raise ValueError('action count differs')
-        payload={'format':VERSION,'record_key':row['record_key'],'identity':row['identity'],'asset_references':row['assets'],'supervision':p,'prefix':prefix}
+        payload={'format':VERSION,'record_key':row['record_key'],'identity':row['identity'],'asset_references':row['assets'],'supervision':p,'prefix':prefix,'source':row['source'],'split':row['split'],'operation_histogram':row['operation_histogram']}
         name=hashlib.sha256(row['record_key'].encode()).hexdigest()[:24]+'.json.gz';dest=Path(out_root)/'records'/name
         if dest.exists():raise FileExistsError(dest)
         tmp=dest.with_suffix('.partial')
@@ -30,7 +32,7 @@ def compile_one(job):
         os.replace(tmp,dest)
         lengths=[b['end']-b['start'] for b in p['action_boundaries']]
         return {'record_key':row['record_key'],'identity':row['identity'],'path':'records/'+name,'actions':row['action_count'],
-                'tokens':len(p['value_ids']),'max_action_tokens':max(lengths),'conditioning_tokens':len(prefix['input_ids']),
+                'source':row['source'],'split':row['split'],'operation_histogram':row['operation_histogram'],'tokens':len(p['value_ids']),'max_action_tokens':max(lengths),'conditioning_tokens':len(prefix['input_ids']),
                 'action_tokens':lengths,'quantization':p['quantization'],'status':'compiled'}
     except Exception as e:return {'record_key':row['record_key'],'identity':row['identity'],'actions':row['action_count'],'status':'failed','error':repr(e)}
 

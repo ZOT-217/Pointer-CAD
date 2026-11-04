@@ -10,7 +10,7 @@ export OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 PYTHONDONTWRITEBYTECODE=1 DGLBACKEND=
 mkdir -p "$TASK_OUTPUT"
 TASK_STAMP="$(date -u +%Y%m%dT%H%M%S)"
 # Check completion before consuming the single allocated smoke invocation.
-"$TASK_PYTHON" -c 'import json,pathlib; c=json.load(open("configs/unified_v1/production.json")); p=json.load(open(pathlib.Path(c["compiled_train"])/"complete.json")); assert p["format"]=="unified-cad-10bit-v1" and p["records"]==41285 and p["actions"]==500018 and p["failed"]==0'
+"$TASK_PYTHON" -c 'import json,pathlib; from models.crs_pointercad.token_v1 import VERSION; c=json.load(open("configs/unified_v1/production.json")); p=json.load(open(pathlib.Path(c["compiled_train"])/"complete.json")); assert p["format"]==VERSION and p["records"]==41285 and p["actions"]==500018 and p["failed"]==0'
 # Exactly one four-GPU smoke. Production starts only if this invocation succeeds.
 "$TASK_PYTHON" -m torch.distributed.run --standalone --nproc_per_node=4 -m scripts.train_unified_v1 --config configs/unified_v1/smoke.json --output "$TASK_OUTPUT/smoke" > "$TASK_OUTPUT/smoke-$TASK_STAMP.log" 2>&1
 exec "$TASK_PYTHON" -m torch.distributed.run --standalone --nproc_per_node=4 -m scripts.train_unified_v1 --config configs/unified_v1/production.json --output "$TASK_OUTPUT/production" > "$TASK_OUTPUT/production-$TASK_STAMP.log" 2>&1

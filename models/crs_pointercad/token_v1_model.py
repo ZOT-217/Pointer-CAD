@@ -54,7 +54,7 @@ def checkpoint_payload(model,step):
 def load_checkpoint(saved,device,model_path=None):
     from .backbone_qwen35 import build_model
     if saved.get('format')!=VERSION:raise ValueError('architecture-incompatible checkpoint')
-    if saved.get('metadata',{}).get('pointer_selection_contract') not in (None,SELECTION_CONTRACT):
+    if saved.get('metadata',{}).get('pointer_selection_contract') !=SELECTION_CONTRACT:
         raise ValueError('unsupported pointer selection contract')
     model=build_model({},device,model_path=model_path or saved['metadata']['model_path'],gradient_checkpointing=True)
     attach(model,saved['vocabulary']);incompatible=model.load_state_dict(saved['model'],strict=False)
@@ -147,8 +147,13 @@ def action_loss(model,prefix,payload,action_index,state,prepared_brep,*,visual_f
 
 
 @torch.no_grad()
-def generate_action(model,prefix,state,prepared_brep,*,visual_features=None,max_tokens=32768,topology_resolver=None):
-    """Unmasked Value argmax, conditional same-step pointer selection, causal cache."""
+def generate_action(model,prefix,state,prepared_brep,*,visual_features=None,max_tokens=32768,topology_resolver=None,trace=None,forced_values=None):
+    """Unmasked Value argmax and causal Pointer feedback.
+
+    forced_values is evaluation-only fixed-label predicted-Pointer-prefix mode.
+    Free generation callers omit it; no GT length enters the termination rule.
+    trace retains emitted decisions even when generation later fails.
+    """
     if model.training:raise ValueError('call eval() before generation')
     if state.certified_snapshot is None and state.active_brep_state is not None:
         state=state.clone();state.certified_snapshot=state.active_brep_state
@@ -158,22 +163,29 @@ def generate_action(model,prefix,state,prepared_brep,*,visual_features=None,max_
     output=model._backbone_forward(torch.cat((pref,feedback),1),mask,model._vlm_position_ids(all_ids,mask,grid),use_cache=True)
     cache=output.past_key_values;hidden=output.last_hidden_state[0,-1];values=[];entities=[];banks={};owner_cache={}
     selection=TokenSelection(state.action_index,prepared_brep,topology_resolver or getattr(state,'pointer_topology_resolver',None))
-    for _ in range(max_tokens):
-        index=int(model.value_head(hidden.to(model.value_head.weight.dtype)).argmax());label=vocab[index];entity=None
+    for position in range(max_tokens):
+        if forced_values is not None and position>=len(forced_values):
+            raise ValueError("fixed-label stream ended without model action terminator")
+        index=int(model.value_head(hidden.to(model.value_head.weight.dtype)).argmax()) if forced_values is None else forced_values[position]
+        label=vocab[index];entity=None;role=None;top_keys=[]
         feedback=model.value_embedding(torch.tensor([[index]],device=device)).to(pref.dtype)
         if label.startswith('PTR_'):
             kind=PointerType(label)
             if kind not in banks:banks[kind]=model.candidate_view(state,kind,native_maps=maps,owner_body_cache=owner_cache)
             bank=banks[kind]
             if not len(bank):raise ValueError('predicted pointer has empty prefix bank')
-            scores=selection.mask_scores(model.query_heads.score(hidden,bank,kind),bank,selection.role(label))
+            role=selection.role(label)
+            scores=selection.mask_scores(model.query_heads.score(hidden,bank,kind),bank,role)
             selected=int(scores.argmax());key=bank.index_to_external(selected)
+            if trace is not None:
+                top_keys=[{"kind":bank.index_to_external(i).kind,"owner":bank.index_to_external(i).owner,"local_index":bank.index_to_external(i).local_index} for i in scores.topk(min(10,int(torch.isfinite(scores).sum()))).indices.tolist()]
             selection.observe_pointer(label,bank,selected)
             entity={'kind':label[4:],'owner':key.owner,'local_index':key.local_index}
             feedback=feedback+model.feedback_for(kind,bank,selected).to(feedback.dtype)[None,None,:]
         else:
             selection.observe_label(label)
         values.append(index);entities.append(entity)
+        if trace is not None:trace.append({"value":index,"label":label,"entity":entity,"scope":list(role.scope) if role else None,"unique":bool(role and role.unique),"paired_face":bool(role and role.semantics=="paired" and role.kind=="FACE"),"paired_edge":bool(role and role.semantics=="paired" and role.kind=="EDGE"),"top10":top_keys})
         if label=='<em>' or (label=='<es>' and vocab.index('<results_end>') not in values):
             decode(values,entities,vocab,reference_count=0)
             return values,entities

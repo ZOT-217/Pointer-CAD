@@ -3,7 +3,7 @@ import argparse,json,sys,math,time
 from pathlib import Path
 from collections import defaultdict,Counter
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/'models/crs_pointercad'))
-from token_v1 import compile_record,decode,ROLES
+from token_v1 import compile_record,decode,ROLES,VERSION
 from mixed500k_asset_reader import read_json
 from unified_v1_cad import parse_certified_probe,execute_completed
 from pointer_v06_cad_worker import state_from_prefix,lower_action_v03,empty_state,_geometry_record
@@ -12,7 +12,7 @@ from cadquery2crs.crs.geometry.curves import profile_edge,model_edge
 
 def main():
     ap=argparse.ArgumentParser();ap.add_argument('--cohort',default='/mnt/afs/L202500475/experiments/pre500k-contract-freeze-20261103/configs/contract-cohort.json');ap.add_argument('--output',type=Path,required=True);ap.add_argument('--execute',action='store_true');a=ap.parse_args();a.output.mkdir(parents=True,exist_ok=True)
-    rows=json.load(open(a.cohort))['records'];report={'contract':'unified-cad-10bit-v1','numeric_ranges':ROLES,'records':[],'execution_protocol':'one quantized action per family from original GT prefix, no replacement of generated decisions','operations':{},'unsupported':[]};chosen={}
+    rows=json.load(open(a.cohort))['records'];report={'contract':VERSION,'numeric_ranges':ROLES,'records':[],'execution_protocol':'one quantized action per family from original GT prefix, no replacement of generated decisions','operations':{},'unsupported':[]};chosen={}
     # Choose the earliest real occurrence of each operation, minimizing prefix replay.
     for ri,row in enumerate(rows):
         s=read_json(row['assets']['existing_bplus'])['supervision']
