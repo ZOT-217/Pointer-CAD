@@ -57,3 +57,9 @@ Evidence under the final experiment: `combined-validation.json`,
 `logs/combined-tests-release.log`, `real-cpu-final/report.json`,
 `cache-parity/report.json`, `live-banks/report.json`, `execution-final/report.json`,
 `compiled-cohort.json` and `pointer/audit.json`.
+
+The final evaluator additionally passed six focused regression tests after metric
+stratum naming was finalized. Those six are already in the 97 unique-test suite
+and are not added to its count. A two-action real Qwen CPU evaluation probe
+verified teacher-forced retrieval, fixed-label predicted feedback, free generation
+failure retention, and the checkpoint-step-0/non-learned evidence marker.

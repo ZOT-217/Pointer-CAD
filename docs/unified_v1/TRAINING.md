@@ -2,7 +2,9 @@
 
 Use the committed integration worktree and the single final supervision output.
 The configuration is generated from `production-report.json`; the action guard
-includes conditioning tokens and rounds the measured maximum up to 256 positions.
+includes conditioning tokens and rounds the measured Train maximum up to 256
+positions. Validation uses its own measured bound if larger. Test statistics do
+not set training or Validation limits.
 It never truncates. The existing zero-loss oversized sampler-slot policy remains
 in place. Historical 19,308-position statistics are not used.
 

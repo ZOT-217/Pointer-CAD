@@ -54,3 +54,19 @@ execution can be measured using `infer_unified_v1.py` after learned weights exis
 
 No compatible learned Numeric-r2 + Pointer checkpoint was available during
 integration. Fresh step-0 CPU probes validate infrastructure only.
+
+## Integration verification
+
+The final frozen subset contains 36 Val actions and covers all twelve operation
+families, all three sources, small/large banks, multi-EDGE lists and the Val
+TwoDistances example. The maximum Val CandidateBank is 7,884 and is included.
+Training's measured maximum is 20,748 input positions; its guard is 20,992.
+Test metadata does not set these limits or select subset actions.
+
+An actual fresh-step-0 CPU evaluator probe ran the first two canonical Val actions:
+2/2 teacher-forced forwards and 2/2 fixed-label predicted-prefix generations
+completed. Both free generations failed (one empty predicted typed bank, one
+64-token infrastructure budget exhaustion); both emitted traces were retained.
+No optimizer update occurred, and these outputs are explicitly marked as
+non-learned infrastructure evidence. Full 13,811-action learned Validation has
+not been run. Metric aggregation and generation-mode tests also pass.

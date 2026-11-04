@@ -62,3 +62,7 @@ large distinct-knot counts must not be conflated.
 Exact per-record metadata and the targeted summary are persisted in the final
 experiment's `metadata/` directory. The compact package includes the summary and
 coverage counts, not raw CRS assets.
+
+The metadata scan traverses executed feature definitions (the numerical curve
+arguments), not reconstructed Native B-Rep geometry. Its non-unit-weight flag is
+`abs(weight - 1) > 1e-12`; the zero count refers to that explicit tolerance.

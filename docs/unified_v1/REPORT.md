@@ -1,63 +1,143 @@
-# Implemented result
+# Unified CAD Token v1 — final integration
 
-Pointer selection repair on the independent repair branch is specified in
-[POINTER_SELECTION.md](POINTER_SELECTION.md) and validated in
-[POINTER_REPORT.md](POINTER_REPORT.md). The original implementation evidence below
-is retained as baseline history.
+Contract: **unified-cad-10bit-v1-numeric-r2**, 1,190 Label/Value classes.
+Selection contract: **unified-pointer-list-v1**.
 
-New serializer/decoder, 1178-class unified Label/Value vocabulary, conditional Pointer head, causal feedback, Qwen3.5/Native/GNN loss, inference CAD worker, parallel CPU compiler, resumable DDP trainer, and manual four-GPU launch configuration are implemented. Exp3 and all original supervision/assets remain unchanged.
+## Status
 
-The seven original records (160 actions / 296 Pointer associations) and three necessary cross-source examples parse successfully. All 12 operation families execute a quantized action on their real original prefix. Two complete quantized programs additionally execute from empty state: sample-13130 (22 actions) and CADEvolve 1e2d22c3f6baf16f9563993f (5 actions). This is codec feasibility evidence, not learned free-generation accuracy or all-corpus CAD certification.
+- **INTEGRATED** — Numeric r2 then Pointer repair, manually combined specification
+  and current-session-aware project saver; independent integration worktree.
+- **CPU VALIDATED** — 97 unique tests pass; 201 frozen records, 174/65/9 Pointer
+  cohorts, 18 real pairs, real Qwen CPU gradients/feedback, all 12 operation families.
+- **FULL SUPERVISION PRODUCED** — all 43,589 records / 540,879 actions, zero
+  failures or omissions, original membership preserved, no truncation.
+- **AOSS PUBLISHED** — dataset publication and readback completed; all split indexes and
+  record sizes checked, representative content SHA256 and all topology receipts
+  verified. Compact source/evidence handoff uses full-archive SHA256 readback.
+- **DDP READY** — final production/Validation/smoke configurations and exact manual
+  launch/resume commands prepared; measured Train guard 20,992 input positions.
+- **GPU TRAINING NOT STARTED** — no GPU training, smoke, ACP job or optimizer
+  experiment was launched. Exactly one four-GPU smoke is planned.
+- **LEARNING BENEFIT UNVERIFIED** — no compatible learned final-format weights;
+  random/fresh-step-0 and scripted scores are not learning evidence.
 
-The original Split lowerer omitted the required Plane3D type; the new adapter derives that tag. No GT numerical field is restored during execution. Live worker Sketch→Extrude produces a new Native snapshot; actual model EDGE/FACE/BODY/PROFILE banks match its keys and order.
+## Exact integration
 
-Six focused tests pass, including same-step Pointer scoring, shifted entity feedback, future-token invariance, exact base-1024 counts, periodic/custom NURBS validity and unmasked generation. A real Qwen3.5-2B Chamfer action ran forward/backward on CPU: Value CE 9.01268, Pointer CE 3.59099, finite nonzero Value/Pointer/GNN/LoRA gradients. Zero optimizer updates. New checkpoint construction/load matched all 654 saved tensors. No GPU job was launched. Real BF16 Qwen cache comparison also completed: incremental/full-forward Value argmax agreed; hidden mean/max absolute differences were .0319/.25 (not exact floating-point equality).
+Common base and unchanged original branch HEAD:
+`274d22c2359741b179dbf8210605e107facaf4a5`.
 
-## Bounded token lengths
+Numeric source: `08be9d15f7aca6a062f94c35af525194a7f2d69e`, applied first.
+Pointer source: `470b51a06bb3b91ae20663b06e4aa78e791fd079`, applied second.
+The integration cherry-picks are `e2385de` and `4a40187`. Subsequent integration
+commits add validation, audits, production checks/configs and reports. Exact final
+HEAD, every commit, and the exact changed-file list are in the handoff's
+`HEAD.txt`, `commits.txt`, `BASE.json` and `changed-files.txt`.
 
-The seven full records total **10,027 CAD tokens**. Per-action median 19, p95 51, maximum 6,183. Their conditioning prefix is 573 positions. Sample-29574 has 6,708 CAD tokens total and its largest action occupies **6,756 model input positions** including conditioning. No text subtoken expansion or extra pointer-feedback positions occur.
+Branch: `integration/unified-token-final-20261104`.
+Worktree: `/mnt/afs/L202500475/Pointer-CAD-unified-token-final-20261104`.
+The original worktree and repair branches were not modified.
 
-| Operation | Actions | Median CAD tokens | Maximum CAD tokens |
-|---|---:|---:|---:|
-| Sketch | 54 | 51 | 6183 |
-| Extrude | 20 | 19 | 28 |
-| Revolve | 31 | 13 | 13 |
-| Sweep | 1 | 12 | 12 |
-| Loft | 1 | 8 | 8 |
-| Mirror | 1 | 15 | 15 |
-| Shell | 1 | 13 | 13 |
-| Fillet | 5 | 11 | 28 |
-| Chamfer | 7 | 19 | 23 |
-| Boolean | 27 | 12 | 26 |
-| Transform | 11 | 11 | 11 |
-| Split | 1 | 43 | 43 |
+`REPRESENTATION.md` is the single authoritative merged specification. It retains
+all Numeric-r2 ranges, exact integers, causal Sketch deltas, implicit endpoints,
+normalized knots and deterministic decoding, plus the complete operation/field
+Pointer contract. Obsolete numeric descriptions were removed. The saver derives
+the current session ID and worktree and saves this integration's report.
 
-Final result-root trailers are included in the last action's token count. These are new-codec measurements; no old 79,901-token bound is reused. Full compilation statistics and larger observed actions are in VALIDATION.json.
+## Runtime contract
 
-## Quantization and geometry
+Qwen3.5-2B, eight-view conditioning, Native B-Rep/CandidateBanks, execution state,
+CAD executor and four-GPU DDP remain. There is one shared Value Head and a
+same-step conditional Pointer Head. No-repeat uses canonical CandidateKeys in
+local semantic lists; teacher forcing observes previous GT keys, inference
+previous predictions. Label/Value generation and termination stay unmasked.
+TwoDistances selects EDGE then an exactly adjacent FACE; shared FACE reuse is
+legal. Other Chamfer variants retain their own contract. GNN and owner context
+participate in candidate scoring and next-causal-position feedback. CE remains;
+A+ and random ordering remain OFF.
 
-Initial range selection inspected the seven real records before implementation: source ordinary coordinates −0.114825…0.133225 m, lengths to .12 m, angles including −2π, unit NURBS weights, knots 0…1, degree 6, 2051 poles and 2058 knots. FIELD_COVERAGE.json adds two CadQuarry and one CADEvolve record and documents the numeric fields/categories. This initial range does not cover the entire corpus; out-of-range failures are retained explicitly.
+Every production compilation validates active PTR coverage, references, target
+indices/keys, compressed action boundaries, unmodified CandidateBanks, snapshot
+step and execution binding. Old token streams/checkpoints fail version checks;
+missing or different Pointer selection contracts are rejected at checkpoint load.
+Training starts from the verified Qwen3.5-2B fresh step-0 source, with fresh Value
+Head and Value Embedding. No Numeric/Grammar diagnostic continuation is used.
 
-Across the ten bounded records, emitted coordinate/length MAE is **0.0555 mm**, maximum **1.022 mm**; positive-length MAE **0.0212 mm**. Angle MAE **0.000265 rad**, maximum **0.00595 rad**. Direction component MAE 9.62e−6. Source physical units are retained. No final target B-Rep bounding box is used.
+## Measured delivery
 
-Sample-29574 preserves degree 6 / 2051 control points / 2058 expanded knots. Its OCC curve and closed face are valid. At 129 equal normalized arc-length samples, corresponding-point maximum error is **1.106 mm**, mean **0.612 mm**; relative length error **5.32%**. A separate 66-point bidirectional point-to-curve check has maximum **0.1324 mm**. These are sampled diagnostics, not a certified Hausdorff bound. Fine control-point quantization can add local variation even when the curve remains structurally valid. Two real CadQuarry mixed NURBS/arc loops also form valid closed faces; sampled corresponding-point maxima are at most 0.164 mm.
+| Split | Records | Actions | Value tokens | Max action tokens |
+|---|---:|---:|---:|---:|
+| Train | 41,285 | 500,018 | 14,700,000 | 20,175 |
+| Val | 768 | 13,811 | 372,343 | 1,995 |
+| Test | 1,536 | 27,050 | 723,565 | 5,416 |
 
-The new production compiler reports syntax/structural decoding only and performs no full OCC replay. A syntactically accepted general curve can still fail CAD execution; only the bounded geometric tests above were run.
+Longest Train action: `sample-54578`, action 8, with 20,175 action positions plus
+573 conditioning positions. The measured total is 20,748; configuration rounds
+to 20,992. Original source/action/split distributions and ordered membership match
+exactly. Test metadata is not used to set limits or select model hyperparameters.
+Only one final full supervision directory exists; no separate Numeric/Pointer
+full datasets were produced.
 
-## Production and launch status
+The real CPU Qwen probe verifies Value, Pointer, GNN and LoRA gradients and four
+actual-key masks/next-position feedback tensors. The incremental/full CPU BF16
+cache probe has equal Value argmax (hidden mean absolute difference .031878,
+maximum .25). Bounded execution succeeds for one quantized action from each of
+the twelve operation families, using original committed prefixes. This is not
+complete execution of all 114 historical failure trajectories.
 
-The complete canonical compilation attempt finished:
+The 20,445-candidate audit preserves the full bank. Scripted duplicate counts
+fall from 557/276/1,728 to zero on train/held-out/stress cohorts; these are mechanics
+results only. All 18 real fixture pairs remain legal. Canonical topology scanning
+finds 23 TwoDistances actions / 166 pairs; one missing selected incidence is
+covered by the reused, source-bound exact receipt. No new OCC prefix replay was
+needed for topology, and no global geometry replay was performed.
 
-| Split | Canonical records | Encoded records | Explicit failures | Canonical actions retained in index | Max successful input tokens |
-|---|---:|---:|---:|---:|---:|
-| train | 41,285 | 41,179 | 106 | 500,018 | 19,308 |
-| val | 768 | 766 | 2 | 13,811 | 2,568 |
-| test | 1,536 | 1,530 | 6 | 27,050 | 5,989 |
+The Val evaluator reports Value CE/accuracy, Pointer CE/Hit@1/5/10, size/source/
+operation strata, correct-body rankings, sets/cardinality/duplicates and topology
+coverage. GT-prefix retrieval, fixed-label predicted-Pointer-prefix selection and
+free Label/Value generation are separate protocols. Its frozen 36-action Val
+subset covers all three sources, all twelve operations, paired/multi-EDGE fields
+and banks up to 7,884. A two-action real CPU probe validates all evaluator paths;
+both free generations fail under fresh step-0 weights and remain in reports.
+Full learned Val and free CAD execution metrics are not claimed.
 
-Successful Train encodings contain 13,939,187 CAD tokens / 497,904 actions. The remaining 106 failed records account for 2,114 actions and remain explicit in the index. Train failures: 72 out-of-range, 29 collapsed endpoints, 5 degenerate quantized arc sweeps. Val/Test add 2/6 failed records. This is **not a complete training release**.
+## Remaining risks
 
-The largest successful Train action is sample-54578/action8: **18,735 CAD tokens / 19,308 input positions**. Exactly one successful Train action exceeds the configured 16,384-position runtime guard; none in Val/Test. Its full sequence is stored, and training would log a zero-loss sampler slot under the inherited oversized-action policy. This resource choice is explicit and can be increased only for an appropriate allocation.
+1. **Material Numeric-r2 distortion:** four requested long/narrow features retain
+   actual 32–38 mm shape error, about 1.5–2.2% of long record dimensions. This is
+   not an established acceptable extreme. Two additional real spline errors are
+   .663 mm and .294 mm (3.81% and 1.53% of curve control-polygon span). No new
+   codec or quantization search was introduced during integration.
+2. **Real periodic/rational coverage is absent:** the canonical metadata scan has
+   13,629 NURBS occurrences, zero periodic and zero non-unit weights at tolerance
+   1e-12. The maximum distinct-knot count is 2,000. Synthetic tests do not replace
+   the missing real cases.
+3. **GPU capacity and learned quality remain unverified:** the single four-GPU
+   smoke, full training, learned Val retrieval/set quality and generated CAD
+   execution must still run on the manually allocated machine. A 20,748-position
+   example may have material memory cost. Optimizer/DDP settings were preserved.
+4. **Offline predicted topology coverage:** Validation uses Native plus published
+   receipts and exposes missing incidence for other predicted loose EDGE keys.
+   Live CAD inference additionally has the exact committed-prefix resolver.
+5. **Validation is standalone:** checkpoint evaluation is provided with explicit
+   commands/configuration, not automatically scheduled inside the DDP loop.
+   The allocated machine must resolve the documented model/runtime/AFS/AOSS paths;
+   no collaborator-account staging or extra GPU allocation is claimed.
 
-Canonical Train/Val/Test membership is preserved, and new supervision is written to a distinct AFS prefix. Compilation successes and failures both remain in the canonical index. Full training is blocked until every required record has an accepted new encoding. The current fixed 10-bit mapping can reject out-of-range values, endpoint collapse, or an arc sweep quantized to a degenerate limit. No failed record is truncated, clipped, or silently dropped. See VALIDATION.json and FAILED_SAMPLES.json for final counts and concrete identities.
+## Locations and review materials
 
-GPU resource admission remains untested. The prepared single four-GPU smoke includes the real large NURBS and immediately precedes production when the complete data marker exists. The trainer retains the historical explicit zero-loss sampler-slot mechanism for oversized actions, based on new input lengths. Remote deployment did not occur because the collaborator SSH connection was closed. RUNBOOK.md contains exact compilation, launch, resume and inference commands.
+AFS supervision:
+`/mnt/afs/L202500475/supervision/mixed500k-v3-unified-token-final-20261104`.
+AOSS supervision:
+`/mnt/aoss/cad-mllm-stageone/supervision/mixed500k-v3-unified-token-final-20261104`.
+Experiment/evidence:
+`/mnt/afs/L202500475/experiments/unified-token-final-integration-20261104`.
+Compact AOSS handoff:
+`/mnt/aoss/cad-mllm-stageone/handoffs/unified-token-final-integration-20261104/`.
+
+See [CPU_VALIDATION.md](CPU_VALIDATION.md), [NUMERIC_PRECISION.md](NUMERIC_PRECISION.md),
+[TOPOLOGY_COVERAGE.md](TOPOLOGY_COVERAGE.md), [LARGE_BANK.md](LARGE_BANK.md),
+[PRODUCTION.md](PRODUCTION.md), [VALIDATION.md](VALIDATION.md) and
+[TRAINING.md](TRAINING.md). The handoff contains source patches, changed files,
+tests, scripts, configs, metrics/logs, receipts and reproduction instructions;
+no raw CRS, Native/RGB assets or model checkpoints are packaged. Final source is
+committed and clean. Current-session state is persisted on AFS and AOSS.

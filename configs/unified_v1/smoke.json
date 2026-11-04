@@ -3,9 +3,9 @@
   "global_actions_per_update": 16,
   "model": "/mnt/afs/L202500475/hf-data/models/Qwen3.5-2B",
   "initialization": "/mnt/afs/L202500475/Pointer-CAD-unified-integration-20261102/outputs/integration/initialization/step0.pt",
-  "compiled_train": "/mnt/afs/L202500475/Pointer-CAD-unified-token-v1-20261103/outputs/unified_v1/contract-compiled",
+  "compiled_train": "/mnt/afs/L202500475/supervision/mixed500k-v3-unified-token-final-20261104/train",
   "seed": 20261103,
-  "max_action_tokens": 16384,
+  "max_action_tokens": 20992,
   "length_guard_policy": "zero_loss_keep_sampler_slot_v1",
   "epochs": 3,
   "learning_rate": 0.0001,
@@ -14,6 +14,14 @@
   "save_every": 1,
   "production": false,
   "audit_gradients": true,
+  "pointer_topology_root": "/mnt/afs/L202500475/supervision/mixed500k-v3-unified-token-final-20261104/topology",
+  "format": "unified-cad-10bit-v1-numeric-r2",
+  "gnn_enabled": true,
+  "pointer_no_repeat": true,
+  "pointer_remaining_set": false,
+  "pointer_random_order": false,
+  "objective": "CE",
+  "validation_config": "/mnt/afs/L202500475/Pointer-CAD-unified-token-final-20261104/configs/unified_v1/validation.json",
   "max_steps": 2,
   "smoke_actions": [
     [
@@ -29,7 +37,7 @@
       2
     ],
     [
-      6,
+      342,
       0
     ],
     [
@@ -41,43 +49,43 @@
       1
     ],
     [
-      2,
+      3,
       1
-    ],
-    [
-      2,
-      2
     ],
     [
       3,
-      13
-    ],
-    [
-      4,
-      14
-    ],
-    [
-      5,
       2
     ],
     [
-      5,
+      4,
+      13
+    ],
+    [
+      10,
+      14
+    ],
+    [
+      12,
+      2
+    ],
+    [
+      12,
       5
     ],
     [
-      5,
+      12,
       7
     ],
     [
-      0,
-      5
+      842,
+      15
     ],
     [
-      6,
-      1
+      4202,
+      8
     ],
     [
-      6,
+      342,
       2
     ]
   ]

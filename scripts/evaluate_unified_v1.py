@@ -79,7 +79,7 @@ def main():
                     pc={'pointers':1,'pointer_loss_sum':float(torch.nn.functional.cross_entropy(score.float()[None],torch.tensor([target],device=score.device)))}
                     for k in (1,5,10):pc['hit'+str(k)+'_count']=int(target in best[:k]);pc['body_hit'+str(k)+'_count']=int(target in bodybest[:k])
                     paired=role.semantics=='paired' and role.kind=='FACE';pc.update(attempted_pairs=int(paired),valid_pairs=int(paired),missing_adjacency=0);pair_attempts+=paired
-                    for g in base+['bank/'+bank_bucket(len(bank)), 'selection/multi' if role.unique else 'selection/single_or_paired_face']:groups[g].update(pc)
+                    for g in base+['bank/'+bank_bucket(len(bank)), 'selection/single' if role.semantics=='single' else 'selection/paired_face' if paired else 'selection/multi']:groups[g].update(pc)
                     picked=bank.index_to_external(int(score.argmax()))
                     conditional.append({'entity':{'kind':picked.kind,'owner':picked.owner,'local_index':picked.local_index},'scope':list(role.scope),'unique':role.unique})
                     gt.append({'entity':payload['entity_refs'][b['start']+pos],'scope':list(role.scope),'unique':role.unique,'position':pos})

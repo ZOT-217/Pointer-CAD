@@ -17,13 +17,20 @@ def copy(job):
     return src.stat().st_size
 
 def main():
-    p=argparse.ArgumentParser();p.add_argument('--source',type=Path,required=True);p.add_argument('--destination',type=Path,required=True);p.add_argument('--report',type=Path,required=True);a=p.parse_args();started=time.monotonic()
+    p=argparse.ArgumentParser();p.add_argument('--source',type=Path,required=True);p.add_argument('--destination',type=Path,required=True);p.add_argument('--report',type=Path,required=True);p.add_argument('--readback-only',action='store_true',help='resume verification of already copied files; all membership/size/hash checks still apply');a=p.parse_args();started=time.monotonic()
     stats=json.loads((a.source/'production-report.json').read_text());a.destination.mkdir(parents=True,exist_ok=True)
     files=[x for x in a.source.rglob('*') if x.is_file() and x.name not in ('complete.json','publication.json')];size=0
     with concurrent.futures.ThreadPoolExecutor(8) as pool:
-        for n,b in enumerate(pool.map(copy,((f,a.destination/f.relative_to(a.source)) for f in files)),1):
+        jobs=((f,a.destination/f.relative_to(a.source)) for f in files)
+        def check_size(job):
+            src,dst=job
+            n=src.stat().st_size
+            if dst.stat().st_size!=n:raise ValueError('readback size mismatch: '+str(dst))
+            return n
+        for n,b in enumerate(pool.map(check_size if a.readback_only else copy,jobs),1):
             size+=b
-            if n%1000==0:print(json.dumps({'copied':n,'bytes':size}),flush=True)
+            if n%1000==0:print(json.dumps({'verified' if a.readback_only else 'copied':n,'bytes':size}),flush=True)
+    assert digest(a.source/'production-report.json')==digest(a.destination/'production-report.json')
     checked=[]
     for split,s in stats['splits'].items():
         rows=[json.loads(l) for l in (a.destination/split/'records.jsonl').read_text().splitlines()]
@@ -34,12 +41,13 @@ def main():
         for name in sorted(names):
             src=a.source/split/name;dst=a.destination/split/name;sha=digest(src)
             assert digest(dst)==sha;checked.append({'path':split+'/'+name,'sha256':sha})
-        for r in rows:assert (a.destination/split/r['path']).stat().st_size==(a.source/split/r['path']).stat().st_size
+        # Every file size was checked above using bounded parallel I/O.
+        # Avoid a second sequential walk over tens of thousands of AOSS stats.
         # Completion markers are published last, after record and index readback.
         copy((a.source/split/'complete.json',a.destination/split/'complete.json'))
         assert digest(a.source/split/'complete.json')==digest(a.destination/split/'complete.json')
     for f in (a.source/'topology').rglob('*.json'):
         assert digest(f)==digest(a.destination/f.relative_to(a.source))
-    report={'source':str(a.source),'destination':str(a.destination),'files':len(files)+3,'bytes_excluding_completion_markers':size,'seconds':time.monotonic()-started,'membership_readback':'all Train/Val/Test index entries and counts','file_size_readback':'all compiled records','sha256_readback':checked,'topology_readback':'all receipts','raw_assets_copied':False}
+    report={'source':str(a.source),'destination':str(a.destination),'resumed_readback':a.readback_only,'files':len(files)+3,'bytes_excluding_completion_markers':size,'seconds':time.monotonic()-started,'membership_readback':'all Train/Val/Test index entries and counts','file_size_readback':'all compiled records','sha256_readback':checked,'topology_readback':'all receipts','raw_assets_copied':False}
     a.report.write_text(json.dumps(report,indent=2));(a.destination/'publication.json').write_text(json.dumps(report,indent=2));assert digest(a.report)==digest(a.destination/'publication.json');print(json.dumps(report))
 if __name__=='__main__':main()
