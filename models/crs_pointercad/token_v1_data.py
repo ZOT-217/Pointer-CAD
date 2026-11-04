@@ -7,6 +7,7 @@ import torch
 from PIL import Image
 from scripts.mixed500k_asset_reader import AssetReader,read_json,read_bytes
 from scripts.pointer_v06_batching import oversized_action_entry
+from scripts.unified_local_compiled import read_compiled
 from .native_v05 import CertifiedPointerV05Corpus,CertifiedRecordV05
 from .token_v1 import VERSION
 
@@ -22,7 +23,7 @@ class CompiledActions:
         self.last_skip=None
         if self.cache_id!=record_index:
             self.close();row=self.rows[record_index]
-            with gzip.open(self.root/row['path'],'rt') as f:p=json.load(f)
+            p=read_compiled(self.root/row['path'])
             if p['format']!=VERSION or p['record_key']!=row['record_key']:raise ValueError('new supervision identity differs')
             self.cache=(p,None);self.cache_id=record_index
         p,prepared=self.cache;s=p['supervision'];prefix=p['prefix'];identity=tuple(p['identity'])

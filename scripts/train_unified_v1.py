@@ -8,6 +8,7 @@ from models.crs_pointercad.token_v1_model import create_from_step0,load_checkpoi
 from models.crs_pointercad.token_v1_data import CompiledActions
 from models.crs_pointercad.backbone_qwen35 import load_processor
 from models.crs_pointercad.token_v1 import VERSION
+from scripts.unified_local_compiled import read_compiled
 
 
 def main():
@@ -23,8 +24,7 @@ def main():
             if receipt['format']!=VERSION:raise ValueError('wrong supervision architecture')
             if c.get('production') and (receipt['mode']!='production' or (receipt['records'],receipt['actions'])!=(41285,500018)):raise ValueError('full canonical new supervision required')
             rows=[json.loads(l) for l in (root/'records.jsonl').read_text().splitlines()]
-            import gzip
-            with gzip.open(root/rows[0]['path'],'rt') as f:p=json.load(f)
+            p=read_compiled(root/rows[0]['path'])
             return p['supervision']['vocabulary'],hashlib.sha256((root/'records.jsonl').read_bytes()).hexdigest()
         vocabulary,data_hash=d.checked(inputs);torch.manual_seed(c['seed']);random.seed(c['seed'])
         saved=d.checked(lambda:torch.load(a.resume,map_location='cpu',weights_only=False,mmap=True)) if a.resume else None

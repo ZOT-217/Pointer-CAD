@@ -5,7 +5,7 @@ Base: `8de7a3cfa5a87a638b37144304a79a1fc43c1d32`. Numeric-r2 and Pointer contrac
 Remote root:
 `/mnt/afs/260010167/cad-mllm-stageone-workspace/mixed500k-v3-unified-token-final-20261104`
 
-- `supervision/`: original final compiled bytes for all three splits and topology receipts.
+- `supervision/`: original final compiled bytes in `packages/final-supervision.tar`, local `compiled-locations.json`, flat split indexes/completion markers and topology receipts. Reuses the previous compact storage adapter; no re-encoding.
 - `assets/`: retained immutable Native/RGB assets from previous staging, plus previously missing original B+ overlay ranges. No geometry or RGB regeneration.
 - `release/`: original canonical split indexes.
 - `code/`: this committed source snapshot; `SOURCE_PROVENANCE.json` records exact commit.

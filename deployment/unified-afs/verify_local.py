@@ -5,6 +5,7 @@ from types import SimpleNamespace
 import torch
 from PIL import Image
 from scripts.mixed500k_asset_reader import AssetReader,read_json,_local_map
+from scripts.unified_local_compiled import read_compiled
 from models.crs_pointercad.token_v1_data import CompiledActions
 from models.crs_pointercad.backbone_qwen35 import load_processor
 W=Path(os.environ['CAD_DATA_ROOT']);OLD=W.parent/'mixed500k-v3-sketch-v22-20261103'
@@ -38,7 +39,7 @@ for split,expected in [('train',(41285,500018)),('val',(768,13811)),('test',(153
   for ref in [*a['rgb'],a['native_v2']['record.pack'],a['existing_bplus']]:local_locator(ref);references+=1
   if r['source'] not in chosen:chosen[r['source']]=(ri,r)
  for source,(ri,r) in chosen.items():
-  p=json.load(gzip.open(root/r['path'],'rt'));assert p['record_key']==r['record_key'];assert p['format']==marker['format'];a=p['asset_references']
+  p=read_compiled(root/r['path']);assert p['record_key']==r['record_key'];assert p['format']==marker['format'];a=p['asset_references']
   for ref in a['rgb']:
    with AssetReader(ref) as f,Image.open(io.BytesIO(f.read())) as im:im.load()
   with zipfile.ZipFile(AssetReader(a['native_v2']['record.pack'])) as z:assert z.namelist()
