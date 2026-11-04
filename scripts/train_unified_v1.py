@@ -14,8 +14,10 @@ def main():
     ap=argparse.ArgumentParser();ap.add_argument('--config',type=Path,required=True);ap.add_argument('--output',type=Path,required=True);ap.add_argument('--resume',type=Path);a=ap.parse_args();c=json.loads(a.config.read_text());d=Distributed();corpus=None;log=None
     try:
         if d.world!=c['world_size'] or c['global_actions_per_update']%d.world:raise ValueError('world/global-batch mismatch')
-        if not a.resume and a.output.exists():raise FileExistsError('fresh trajectory needs new output; use --resume')
-        a.output.mkdir(parents=True,exist_ok=True)
+        def prepare_output():
+            if not a.resume and a.output.exists():raise FileExistsError('fresh trajectory needs new output; use --resume')
+            a.output.mkdir(parents=True,exist_ok=True)
+        d.on_zero(prepare_output)
         def inputs():
             root=Path(c['compiled_train']);receipt=json.loads((root/'complete.json').read_text())
             if receipt['format']!=VERSION:raise ValueError('wrong supervision architecture')

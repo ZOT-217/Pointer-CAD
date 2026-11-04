@@ -1,11 +1,11 @@
 {
   "format": "unified-cad-10bit-v1-numeric-r2",
-  "compiled_val": "/mnt/afs/L202500475/supervision/mixed500k-v3-unified-token-final-20261104/val",
-  "model_path": "/mnt/afs/L202500475/hf-data/models/Qwen3.5-2B",
-  "pointer_topology_root": "/mnt/afs/L202500475/supervision/mixed500k-v3-unified-token-final-20261104/topology",
+  "compiled_val": "/mnt/afs/260010167/cad-mllm-stageone-workspace/mixed500k-v3-unified-token-final-20261104/supervision/val",
+  "model_path": "/mnt/afs/260010167/cad-mllm-stageone-workspace/ddp-exp1-exp3-20261103/shared/models/Qwen3.5-2B",
+  "pointer_topology_root": "/mnt/afs/260010167/cad-mllm-stageone-workspace/mixed500k-v3-unified-token-final-20261104/supervision/topology",
   "max_action_tokens": 20992,
   "free_max_tokens": 32768,
-  "free_subset": "/mnt/afs/L202500475/Pointer-CAD-unified-token-final-20261104/configs/unified_v1/validation-subset.json",
+  "free_subset": "/mnt/afs/260010167/cad-mllm-stageone-workspace/mixed500k-v3-unified-token-final-20261104/code/configs/unified_v1/validation-subset.json",
   "checkpoint_interval": 500,
   "test_used": false
 }
