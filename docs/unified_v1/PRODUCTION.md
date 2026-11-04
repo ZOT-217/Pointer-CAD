@@ -1,4 +1,6 @@
-# Final supervision production
+# Final supervision production — vocabulary r3
+
+The current final artifact is an ID-only remap to **1172 classes**, format `unified-cad-10bit-v1-numeric-r2-vocab-r3`. Numeric r2 semantics, all token positions and the original membership are unchanged. See FINAL_SUPERVISION_CONTRACT_AUDIT.md for measured per-split checks. The full compilation timing below is historical provenance; this cleanup did not recompile CRS. Training reads gzip record byte ranges from `packages/supervision.tar` via `compiled-locations.json`. Active CQ dependencies in the previous deployment remain untouched.
 
 One canonical Numeric-r2 + Pointer supervision output was produced from original certified B+ supervision. Existing Sketch-v2.2 compilation supplied only the immutable eight-view conditioning prefix. No geometry, RGB, Native pack, execution binding or certificate was regenerated.
 
@@ -22,9 +24,9 @@ The 36-action frozen Val subset covers all three sources, all twelve operation f
 
 The compiler used four workers on this CCI's measured four-CPU quota. The machine's reported 192 logical CPUs were not treated as an allocation of 192 CPUs. Approximate worker RSS was 1.6 GB including shared index pages; no ACP resources were scheduled. Train compilation took 1,574.07 seconds, Val 37.68 seconds, Test 64.06 seconds.
 
-AFS: `/mnt/afs/L202500475/supervision/mixed500k-v3-unified-token-final-20261104`
+AFS: `/mnt/afs/L202500475/supervision/mixed500k-v3-unified-token-vocab-final-20261104`
 
-AOSS destination: `/mnt/aoss/cad-mllm-stageone/supervision/mixed500k-v3-unified-token-final-20261104`
+AOSS destination: `/mnt/aoss/cad-mllm-stageone/supervision/mixed500k-v3-unified-token-vocab-final-20261104`
 
 The compiled gzip records total **513,831,212 bytes**. Indexes, completion receipts and the exact topology sidecar accompany them. Original CRS, Native/RGB and source B+ remain immutable references. Only this one final full dataset is published.
 

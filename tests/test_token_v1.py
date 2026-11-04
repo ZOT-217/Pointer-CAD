@@ -33,7 +33,7 @@ def test_nurbs_custom_periodic_and_nonunit_weights():
 
 
 def test_loop_closure_and_wrong_model_decision_rejected():
-    w=Writer();w.put('LOOP');w.put('CounterclockwiseLoopOrientation')
+    w=Writer();w.put('LOOP_DELTA');w.put('CounterclockwiseLoopOrientation');w.coordinate_state={}
     for pt in ([0,0],[.01,0],[.01,.01],[0,.01]):w.put('LINE_I');w.point(pt)
     w.put('LOOP_END');out,ptr=Reader(w.tokens,w.entities).decode();assert not ptr
     a=Atoms(out,3);curves=[a.curve() for _ in range(4)]

@@ -1,6 +1,6 @@
 {
   "split": "validation",
-  "format": "unified-cad-10bit-v1-numeric-r2",
+  "format": "unified-cad-10bit-v1-numeric-r2-vocab-r3",
   "selection": "fixed metadata coverage then SHA256 order; no model scores or Test",
   "actions": [
     {
@@ -822,5 +822,7 @@
     "source/zero2cad"
   ],
   "uncovered": [],
-  "all_val_max_bank": 7884
+  "all_val_max_bank": 7884,
+  "vocabulary_size": 1172,
+  "numeric_contract": "unified-cad-10bit-v1-numeric-r2"
 }

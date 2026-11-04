@@ -9,11 +9,12 @@ from torch import nn
 import torch.nn.functional as F
 from .contracts import PointerType
 from .brep_bridge import FrozenCandidateKey
-from .token_v1 import VERSION,decode
+from .token_v1 import VERSION,decode,validate_vocabulary,make_vocabulary
 from .token_v1_selection import TokenSelection, SELECTION_CONTRACT
 
 
 def attach(model,vocabulary):
+    validate_vocabulary(vocabulary)
     device=next(model.parameters()).device
     for name in ('grammar_head','numeric_heads','numeric_encoder','integer_head','count_head','degree_head','knot_head','loss_fn'):
         if hasattr(model,name):delattr(model,name)
@@ -33,7 +34,9 @@ def create_from_step0(path,vocabulary,device,*,model_path=None):
     saved=torch.load(path,map_location='cpu',weights_only=False,mmap=True)
     if saved.get('global_step')!=0 or saved.get('metadata',{}).get('initialization_id')!='pre500k-a8843bcf99455af68fb9d8cb':
         raise ValueError('requires verified fresh step-0, never a Numeric/Grammar diagnostic continuation')
-    meta=saved['metadata'];model=build_model({x:i for i,x in enumerate(meta['grammar_classes'])},device,model_path=model_path or meta['model_path'],gradient_checkpointing=True)
+    meta=saved['metadata']
+    if list(vocabulary)!=make_vocabulary(meta['grammar_classes']):raise ValueError('step0 grammar and finalized vocabulary differ')
+    model=build_model({x:i for i,x in enumerate(meta['grammar_classes'])},device,model_path=model_path or meta['model_path'],gradient_checkpointing=True)
     torch.manual_seed(20261103);attach(model,vocabulary)
     current=model.state_dict();shared={k:v for k,v in saved['model'].items() if k in current and not k.startswith(('value_head.','value_embedding.'))}
     incompatible=model.load_state_dict(shared,strict=False)

@@ -1,6 +1,6 @@
 # Unified CAD token v1
 
-Contract: `unified-cad-10bit-v1-numeric-r2`. Original CRS 0.7 remains authoritative. This codec compiles the existing compact Pointer 0.3 operation IR, not the original CRS JSON fields. It emits a separate vocabulary and `(value_id, entity_reference_or_null)` stream. No old Numeric/Grammar checkpoint is a compatible continuation.
+Contract: `unified-cad-10bit-v1-numeric-r2-vocab-r3`. Numerical mapping remains `unified-cad-10bit-v1-numeric-r2`. The authoritative vocabulary has **1172 classes: 148 non-BIN labels + 1024 BIN values**; see [complete inventory](VOCABULARY_FINAL.tsv), [non-BIN inventory](VOCABULARY_NON_BIN.tsv) and [pruning rationale](VOCABULARY_PRUNING.md). Original CRS 0.7 remains authoritative. This codec compiles the existing compact Pointer 0.3 operation IR, not the original CRS JSON fields. It emits a separate vocabulary and `(value_id, entity_reference_or_null)` stream. No old Numeric/Grammar checkpoint is a compatible continuation.
 
 Each label, BIN, terminator, and integer digit occupies one model position. Every position has Label/Value CE. A `PTR_*` position additionally has single-target Pointer CE over its typed, execution-local Native bank. `null` is serialization metadata, never a learned -1 target. The prediction for position t uses h_t; the next input is `embedding(value_t) + feedback(entity_t)` only for an active pointer. Other positions use just the value embedding. GT feedback is shifted exactly once. There is no numeric encoder, regression loss, degree/count/knot head, or vocabulary mask. GNN-enriched candidate embeddings and the existing typed Pointer queries remain.
 
@@ -25,7 +25,7 @@ For signed mappings, index 511 is exact zero; `u=(i-511)/511` for i<511 and `(i-
 | unit_gap | log | [1e−15,1]; normalized distinct-knot gaps |
 | weight | signed log2, exact 1 at 511 | [2⁻¹⁶,2¹⁶] |
 | scalar | asinh, scale 1 | ±1024 |
-| knot / gap | retained legacy/generic mappings | ±1e6 asinh(scale 1), [1e−12,1e6] log; new compact NURBS use normalized gaps instead |
+| knot | generic surface mapping | ±1e6 asinh(scale 1); compact curve NURBS use normalized unit_gap instead |
 | integer | exact base-1024 UINT digits | Degree, count, multiplicity, complete turns; no 1024 count cap |
 
 No Test ranges were used for parameter selection. The frozen codec hash and timestamp precede held-out evaluation. Full source-descriptor coverage includes a −70.25 m arc **center** that is not emitted: chord/sweep reconstructs that redundant field. It is not clipped or secretly loaded from source by the decoder.
@@ -191,3 +191,7 @@ they do not establish a learning benefit.
 ## Initialization and compatibility
 
 Every compiler, data loader, model and checkpoint entrypoint uses `token_v1.VERSION` and the numeric-r2 vocabulary. Initialize from the verified Qwen3.5-2B fresh step-0 shared weights with fresh Value Head and Value Embedding. Old numeric/grammar checkpoints and old v1 compiled streams are incompatible. Eight-view conditioning, Native banks, executor and four-GPU DDP remain unchanged.
+
+## Final vocabulary contract
+
+Only NUM_LENGTH, NUM_DIRECTION, NUM_SCALAR, NUM_POSITIVE, NUM_WEIGHT and NUM_KNOT are explicit role labels. Delta, angle, bulge and unit_gap quantizers are implicit in their structural productions. No old absolute-loop, unnormalized-curve-knot or lower-case Pointer trigger belongs to the model vocabulary. Expanded executable IR may contain `<nurbs>`, `<cp>` and lower-case pointer atoms; they are produced by decoding and are never neural classes. TEXT is retained for open Sketch reference modes, even though all three final splits contain zero text targets. BOS is input-only. All 113 retained inherited grammar labels are explicitly listed in VOCABULARY_PRUNING.md.

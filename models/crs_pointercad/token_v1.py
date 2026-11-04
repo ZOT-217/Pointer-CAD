@@ -9,7 +9,16 @@ from copy import deepcopy
 import math
 import re
 
-VERSION = 'unified-cad-10bit-v1-numeric-r2'
+NUMERIC_CONTRACT = 'unified-cad-10bit-v1-numeric-r2'
+VERSION = NUMERIC_CONTRACT + '-vocab-r3'
+# Numeric roles used implicitly remain in ROLES; only reachable explicit markers
+# belong in the Label/Value vocabulary. No quantizer or geometric change.
+EXPLICIT_ROLES = ('length', 'direction', 'scalar', 'positive', 'weight', 'knot')
+REMOVED_TOKENS = frozenset(('LOOP', 'NURBS_2', 'NURBS_3',
+    'KNOT_UNIFORM_CLAMPED', 'KNOT_CUSTOM', 'NUM_ANGLE', 'NUM_GAP',
+    'NUM_DELTA', 'NUM_BULGE', 'NUM_UNIT_GAP', '<cp>', '<nurbs>',
+    '<body_ptr>', '<edge_ptr>', '<face_ptr>', '<profile_ptr>',
+    '<sketch_reference_ptr>', '<resolved_geometry_ptr>'))
 POINTERS = ('EDGE', 'FACE', 'BODY', 'PROFILE', 'SKETCH_REFERENCE', 'RESOLVED_GEOMETRY')
 # Fixed SI ranges, chosen after the seven-record bounded distribution inspection.
 # Signed encodings contain exact zero and both range endpoints.
@@ -20,16 +29,24 @@ ROLES = {'length': ('asinh', .005, 4.), 'angle': ('linear', 1., 2*math.pi),
          'delta': ('asinh', 1e-9, 8.), 'bulge': ('log', 1e-12, 1e12),
          'unit_gap': ('log', 1e-15, 1.)}
 SPECIAL = ['BOS', 'UINT', 'UINT_END', 'AUTO_REFERENCE', 'TEXT', 'TEXT_END',
-           'LOOP', 'LOOP_END', 'LINE_I', 'ARC_I', 'POLY_I', 'NURBS_I',
-           'NURBS_2', 'NURBS_3', 'KNOT_UNIFORM_CLAMPED', 'KNOT_CUSTOM',
+           'LOOP_END', 'LINE_I', 'ARC_I', 'POLY_I', 'NURBS_I',
            'UNIT_WEIGHTS', 'WEIGHTS', 'FRAME_XY', 'LOOP_DELTA', 'ARC_BULGE_I',
            'KNOT_UNIT_CLAMPED', 'KNOT_UNIT_GAPS', 'ANGLE_TURNS', 'POSITIVE', 'NEGATIVE',
            'NURBS_DELTA_2', 'NURBS_DELTA_3']
 
 def make_vocabulary(legacy):
-    labels = list(legacy) + SPECIAL + ['NUM_'+r.upper() for r in ROLES] + ['PTR_'+r for r in POINTERS]
+    labels = [t for t in legacy if t not in REMOVED_TOKENS] + SPECIAL + ['NUM_'+r.upper() for r in EXPLICIT_ROLES] + ['PTR_'+r for r in POINTERS]
     if len(labels) != len(set(labels)): raise ValueError('duplicate vocabulary')
     return labels + ['BIN_'+str(i) for i in range(1024)]
+
+
+def validate_vocabulary(vocabulary):
+    bins = ['BIN_'+str(i) for i in range(1024)]
+    tail = SPECIAL + ['NUM_'+r.upper() for r in EXPLICIT_ROLES] + ['PTR_'+r for r in POINTERS] + bins
+    if (len(vocabulary) != len(set(vocabulary)) or set(vocabulary) & REMOVED_TOKENS
+            or list(vocabulary[-len(tail):]) != tail):
+        raise ValueError('incompatible finalized vocabulary')
+    return vocabulary
 
 
 def quantize(value, role):
@@ -387,18 +404,6 @@ class Reader(Atoms):
             values=[v/values[-1] for v in values]
             if any(a>=b for a,b in zip(values,values[1:])):raise ValueError('knot gap lost in floating point')
             knots=[v for v,m in zip(values,mults) for _ in range(m)]
-        elif template=='KNOT_UNIFORM_CLAMPED':
-            start=self.num('knot');width=self.num('gap');end=start+width
-            knots=[start]*(p+1)+[start+width*i/(n-p) for i in range(1,n-p)]+[end]*(p+1)
-        elif template=='KNOT_CUSTOM':
-            count=self.uint()
-            if count<2 or count>len(self.tokens)-self.i:raise ValueError('invalid distinct knot count')
-            knot=self.num('knot');knots=[]
-            for i in range(count):
-                if i:knot+=self.num('gap')
-                m=self.uint()
-                if not 1<=m<=p+1:raise ValueError('invalid knot multiplicity')
-                knots.extend([knot]*m)
         else:raise ValueError('unknown knot structure')
         mode=self.take()
         if mode=='UNIT_WEIGHTS':weights=[1.]*n
@@ -465,12 +470,12 @@ class Reader(Atoms):
                 self.pointer_rows.append({'position':len(self.out),'token_position':pos,'key':entity})
                 self.out.append('<'+kind.lower()+'_ptr>');continue
             if entity is not None:raise ValueError('inactive pointer must have null sentinel')
-            if t in ('LOOP','LOOP_DELTA'):
-                if t=='LOOP':self.coordinate_state=None
-                elif self.coordinate_state is None:self.coordinate_state={}
+            if t in REMOVED_TOKENS:raise ValueError('obsolete token '+t)
+            if t=='LOOP_DELTA':
+                if self.coordinate_state is None:self.coordinate_state={}
                 self.out+=self.loop()
-            elif t in ('NURBS_2','NURBS_3','NURBS_DELTA_2','NURBS_DELTA_3'):
-                saved_state=self.coordinate_state;self.coordinate_state={} if 'DELTA' in t else None
+            elif t in ('NURBS_DELTA_2','NURBS_DELTA_3'):
+                saved_state=self.coordinate_state;self.coordinate_state={}
                 dim=int(t[-1]);self.out+=self.emit_nurbs(self.nurbs(dim),dim);self.coordinate_state=saved_state
             elif t=='ANGLE_TURNS':
                 sign=self.take()
@@ -488,7 +493,9 @@ class Reader(Atoms):
                 z=[x[1]*y[2]-x[2]*y[1],x[2]*y[0]-x[0]*y[2],x[0]*y[1]-x[1]*y[0]]
                 self.out+=['<frame>','<pt>']+list(map(repr,origin))
                 for a in (x,y,z):self.out+=['<dir>']+list(map(repr,a))
-            elif t.startswith('NUM_'):self.out.append(repr(self.num(t[4:].lower())))
+            elif t.startswith('NUM_'):
+                if t[4:].lower() not in EXPLICIT_ROLES:raise ValueError('unknown explicit numeric role '+t)
+                self.out.append(repr(self.num(t[4:].lower())))
             elif t=='UINT':self.i-=1;self.out.append(str(self.uint()))
             elif t=='AUTO_REFERENCE':self.reference_count+=1;self.out.append('reference_'+str(self.reference_count).zfill(6))
             elif t=='TEXT':
@@ -506,6 +513,7 @@ class Reader(Atoms):
 
 
 def decode(value_ids, entity_refs, vocabulary, *, reference_count=0):
+    validate_vocabulary(vocabulary)
     if len(value_ids)!=len(entity_refs):raise ValueError('token/entity length differs')
     if any(type(i) is not int or not 0<=i<len(vocabulary) for i in value_ids):raise ValueError('unknown value ID')
     tokens=[vocabulary[i] for i in value_ids]

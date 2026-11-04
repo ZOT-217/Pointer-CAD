@@ -1,3 +1,9 @@
+# Vocabulary r3 deployment
+
+Use docs/unified_v1/RUNBOOK.md. The new root is mixed500k-v3-unified-token-vocab-final-20261104. environment.sh reads the original shared assets without modifying them. Only stage_unified_vocabulary_release.py is the current staging entrypoint; historical migration/deletion scripts below must not be run against CQ dependencies.
+
+## Historical deployment notes
+
 # Final Unified Token remote AFS deployment
 
 Base: `8de7a3cfa5a87a638b37144304a79a1fc43c1d32`. Numeric-r2 and Pointer contracts are unchanged. This deployment reuses the proven local AFS asset reader, relocates config paths, and synchronizes fresh-output directory creation through rank zero. The original integration worktree remains unchanged.

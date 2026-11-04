@@ -1,3 +1,13 @@
+# Final vocabulary cleanup report
+
+Current contract: **unified-cad-10bit-v1-numeric-r2-vocab-r3**, **1172 classes** (148 non-BIN +1024 BIN). See [pruning report](VOCABULARY_PRUNING.md), [full-corpus audit](FINAL_SUPERVISION_CONTRACT_AUDIT.md) and [current RUNBOOK](RUNBOOK.md).
+
+All43589 records/540879 actions were remapped without semantic recompilation.68 unique CPU tests pass;23 real records/404 actions decode and parse identically to the prior codec; real Qwen CPU Value/Pointer/GNN/LoRA gradients and causal entity feedback pass. No learned-quality claim. GPU training not started by this task. Remote code/data are staged independently; existing Image-to-CQ paths are immutable dependencies.
+
+The following integration report is historical evidence for Numeric r2 and Pointer repairs, not the current vocabulary/launch contract.
+
+---
+
 # Unified CAD Token v1 — final integration
 
 Contract: **unified-cad-10bit-v1-numeric-r2**, 1,190 Label/Value classes.

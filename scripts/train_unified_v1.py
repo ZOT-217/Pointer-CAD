@@ -20,11 +20,13 @@ def main():
             a.output.mkdir(parents=True,exist_ok=True)
         d.on_zero(prepare_output)
         def inputs():
+            if c.get('format')!=VERSION:raise ValueError('training config token contract mismatch')
             root=Path(c['compiled_train']);receipt=json.loads((root/'complete.json').read_text())
             if receipt['format']!=VERSION:raise ValueError('wrong supervision architecture')
             if c.get('production') and (receipt['mode']!='production' or (receipt['records'],receipt['actions'])!=(41285,500018)):raise ValueError('full canonical new supervision required')
             rows=[json.loads(l) for l in (root/'records.jsonl').read_text().splitlines()]
             p=read_compiled(root/rows[0]['path'])
+            if len(p['supervision']['vocabulary'])!=c.get('vocabulary_size'):raise ValueError('training config vocabulary dimension mismatch')
             return p['supervision']['vocabulary'],hashlib.sha256((root/'records.jsonl').read_bytes()).hexdigest()
         vocabulary,data_hash=d.checked(inputs);torch.manual_seed(c['seed']);random.seed(c['seed'])
         saved=d.checked(lambda:torch.load(a.resume,map_location='cpu',weights_only=False,mmap=True)) if a.resume else None
