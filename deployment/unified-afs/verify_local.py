@@ -1,5 +1,5 @@
 """Bounded final local-loader readback; reject every AOSS file open."""
-import gzip,io,json,os,sys,zipfile
+import gzip,io,json,os,sys,zipfile,time
 from pathlib import Path
 from types import SimpleNamespace
 import torch
@@ -50,9 +50,10 @@ processor=load_processor(config['model']);model=SimpleNamespace(encode_visual=la
 corpus=CompiledActions(config['compiled_train'],processor,model,W/'transfer/loader-cache',config['max_action_tokens'],topology_root=config['pointer_topology_root'])
 loaded=[]
 try:
- for ri,ai in [(0,1),(4202,8),(342,2)]:
+ for ri,ai in [(0,1),(0,2),(4202,8),(4202,8),(342,2)]:
+  cache_hit=corpus.cache_id==ri;began=time.perf_counter()
   item,n=corpus.item(ri,ai);prefix,p,action,state,brep,visual=item;assert corpus.last_skip is None and action==ai
-  loaded.append({'record_index':ri,'identity':corpus.rows[ri]['identity'],'action':ai,'input_tokens':n,'execution_id':state.certified_provenance['execution_id'],'topology_resolver':hasattr(state,'pointer_topology_resolver')})
+  loaded.append({'record_index':ri,'data_prepare_seconds':time.perf_counter()-began,'same_record_cache':cache_hit,'identity':corpus.rows[ri]['identity'],'action':ai,'input_tokens':n,'execution_id':state.certified_provenance['execution_id'],'topology_resolver':hasattr(state,'pointer_topology_resolver')})
 finally:corpus.close()
 result={'status':'READY_FOR_LOCAL_DATA_READ','splits':splits,'asset_reference_coverage':references,'coverage_method':'existing complete asset staging receipt + relocated mappings + missing-container existence; no raw asset rehash','nine_source_split_samples':samples,'real_CompiledActions_loads':loaded,'aoss_opens_forbidden':True,'step0_identity_verified':True,'visual_stub':True,'model_forward':False,'gpu_training_started':False}
 (W/'READY.json').write_text(json.dumps(result,indent=2));print(json.dumps(result),flush=True)

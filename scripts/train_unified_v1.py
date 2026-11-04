@@ -83,13 +83,15 @@ def main():
             order=list(corpus.actions);random.Random(c['seed']+epoch).shuffle(order)
             for block,per_rank,next_cursor in action_blocks(order,c['global_actions_per_update'],d.world,cursor):
                 if d.any(stop_requested or step>=c.get('max_steps',10**12) or time.monotonic()-start>c['budget_seconds']):stopped=True;break
-                optimizer.zero_grad(set_to_none=True);sums.update(value=0.,pointer=0.);local=per_rank[d.rank];loss_sum=0.;events=[];ntrained=ntokens=0;began=time.monotonic();microsteps=max(map(len,per_rank))
+                optimizer.zero_grad(set_to_none=True);sums.update(value=0.,pointer=0.);local=per_rank[d.rank];loss_sum=0.;events=[];ntrained=ntokens=0;began=time.monotonic();prepare_seconds=0.;microsteps=max(map(len,per_rank))
                 for micro in range(microsteps):
+                    prepare_began=time.monotonic()
                     if micro<len(local):
                         ri,ai=local[micro];item,n=d.checked(lambda:corpus.item(ri,ai,rank=d.rank,epoch=epoch,step=step+1))
                         if corpus.last_skip is not None:events.append(corpus.last_skip)
                         else:ntrained+=1;ntokens+=n
                     else:d.checked(lambda:None);item=(None,)*6
+                    prepare_seconds+=time.monotonic()-prepare_began
                     with d.no_sync(wrapped,micro==microsteps-1):
                         loss=wrapped(*item)
                         if d.any(not bool(torch.isfinite(loss))):raise FloatingPointError('nonfinite loss')
@@ -107,7 +109,8 @@ def main():
                 total_loss,ntr,nsk,ntok,val,ptr=d.sum([loss_sum,ntrained,len(events),ntokens,sums['value'],sums['pointer']]);trained+=int(ntr);skipped+=int(nsk)
                 if ntr+nsk!=len(block):raise ValueError('action accounting differs')
                 skips=[e for rank_events in d.gather(events) for e in rank_events]
-                event={'step':step,'epoch':epoch,'cursor':cursor,'seen':seen,'trained':trained,'skipped':skipped,'skip_events':skips,'loss':total_loss/len(block),'value':val/len(block),'pointer':ptr/len(block),'tokens':ntok,'seconds':max(d.gather(time.monotonic()-began)),'gradient_norm':float(norm),'gradient_audit':audit,'peak_bytes':d.gather(torch.cuda.max_memory_allocated(d.device))}
+                timings=d.gather({'step':time.monotonic()-began,'prepare_sync':prepare_seconds})
+                event={'step':step,'epoch':epoch,'cursor':cursor,'seen':seen,'trained':trained,'skipped':skipped,'skip_events':skips,'loss':total_loss/len(block),'value':val/len(block),'pointer':ptr/len(block),'tokens':ntok,'seconds':max(t['step'] for t in timings),'prepare_sync_seconds':max(t['prepare_sync'] for t in timings),'gradient_norm':float(norm),'gradient_audit':audit,'peak_bytes':d.gather(torch.cuda.max_memory_allocated(d.device))}
                 def emit():log.write(json.dumps(event)+'\n');log.flush();print(json.dumps(event),flush=True)
                 d.on_zero(emit)
                 if step%c['save_every']==0:checkpoint()
