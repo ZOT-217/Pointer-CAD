@@ -1,0 +1,679 @@
+[
+  {
+    "record_key": "cadevolve:cadevolve-100k-1026158a5306b9c417ce7c45",
+    "source": "cadevolve",
+    "status": "filtered",
+    "actions": 3,
+    "operation_histogram": {
+      "BooleanFeature": 1,
+      "Sketch": 1,
+      "SweepFeature": 1
+    },
+    "seconds": 0.16893206164240837,
+    "reason": "BRepOffsetAPI_MakePipeShell::MakeSolid"
+  },
+  {
+    "record_key": "cadevolve:cadevolve-100k-84098239aafc08a0cf8bf32b",
+    "source": "cadevolve",
+    "status": "filtered",
+    "actions": 3,
+    "operation_histogram": {
+      "BooleanFeature": 1,
+      "ExtrudeFeature": 1,
+      "Sketch": 1
+    },
+    "seconds": 0.06320234388113022,
+    "reason": "out_of_range:pos:-1.8750000000000004"
+  },
+  {
+    "record_key": "ADSKAILab-Zero-To-CAD-100k__3b758452b40ffce8__arrow-row__validation__02118__3cff637b-4d2d-ec3c-f5e8-89598871463a",
+    "source": "zero2cad",
+    "status": "retained",
+    "actions": 3,
+    "operation_histogram": {
+      "ChamferFeature": 1,
+      "ExtrudeFeature": 1,
+      "Sketch": 1
+    },
+    "seconds": 0.1599030029028654,
+    "evidence": [
+      {
+        "operation": "Sketch",
+        "tokens": 42,
+        "pointers": 0,
+        "bodies": 0
+      },
+      {
+        "operation": "ExtrudeFeature",
+        "tokens": 10,
+        "pointers": 1,
+        "bodies": 1
+      },
+      {
+        "operation": "ChamferFeature",
+        "tokens": 17,
+        "pointers": 12,
+        "bodies": 2
+      }
+    ]
+  },
+  {
+    "record_key": "ADSKAILab-Zero-To-CAD-100k__3b758452b40ffce8__arrow-row__validation__08806__5c70d441-bd0a-9613-5a00-4838a6121ee8",
+    "source": "zero2cad",
+    "status": "retained",
+    "actions": 3,
+    "operation_histogram": {
+      "ChamferFeature": 1,
+      "ExtrudeFeature": 1,
+      "Sketch": 1
+    },
+    "seconds": 0.03016762062907219,
+    "evidence": [
+      {
+        "operation": "Sketch",
+        "tokens": 48,
+        "pointers": 0,
+        "bodies": 0
+      },
+      {
+        "operation": "ExtrudeFeature",
+        "tokens": 10,
+        "pointers": 1,
+        "bodies": 1
+      },
+      {
+        "operation": "ChamferFeature",
+        "tokens": 7,
+        "pointers": 2,
+        "bodies": 2
+      }
+    ]
+  },
+  {
+    "record_key": "ADSKAILab-Zero-To-CAD-100k__7fc2996da6c6b213__arrow-row__test__08219__884c2251-1ebb-625a-2d67-673593fc14e9",
+    "source": "zero2cad",
+    "status": "retained",
+    "actions": 2,
+    "operation_histogram": {
+      "ExtrudeFeature": 1,
+      "Sketch": 1
+    },
+    "seconds": 0.033881187438964844,
+    "evidence": [
+      {
+        "operation": "Sketch",
+        "tokens": 42,
+        "pointers": 0,
+        "bodies": 0
+      },
+      {
+        "operation": "ExtrudeFeature",
+        "tokens": 10,
+        "pointers": 1,
+        "bodies": 1
+      }
+    ]
+  },
+  {
+    "record_key": "ADSKAILab-Zero-To-CAD-100k__7fc2996da6c6b213__arrow-row__test__08987__7cdde9ac-0239-0400-1b5f-e51d70889385",
+    "source": "zero2cad",
+    "status": "retained",
+    "actions": 2,
+    "operation_histogram": {
+      "ExtrudeFeature": 1,
+      "Sketch": 1
+    },
+    "seconds": 0.06655573658645153,
+    "evidence": [
+      {
+        "operation": "Sketch",
+        "tokens": 94,
+        "pointers": 0,
+        "bodies": 0
+      },
+      {
+        "operation": "ExtrudeFeature",
+        "tokens": 13,
+        "pointers": 4,
+        "bodies": 1
+      }
+    ]
+  },
+  {
+    "record_key": "ADSKAILab-Zero-To-CAD-100k__3b758452b40ffce8__arrow-row__validation__04342__f0a84e18-05d7-ae96-9cb8-dcb092b6f2f8",
+    "source": "zero2cad",
+    "status": "retained",
+    "actions": 3,
+    "operation_histogram": {
+      "FilletFeature": 1,
+      "RevolveFeature": 1,
+      "Sketch": 1
+    },
+    "seconds": 0.1670916248112917,
+    "evidence": [
+      {
+        "operation": "Sketch",
+        "tokens": 36,
+        "pointers": 1,
+        "bodies": 0
+      },
+      {
+        "operation": "RevolveFeature",
+        "tokens": 9,
+        "pointers": 2,
+        "bodies": 1
+      },
+      {
+        "operation": "FilletFeature",
+        "tokens": 10,
+        "pointers": 6,
+        "bodies": 2
+      }
+    ]
+  },
+  {
+    "record_key": "ADSKAILab-Zero-To-CAD-100k__3b758452b40ffce8__arrow-row__validation__09258__bad17277-a43f-2150-44cf-26e04fa9eb5d",
+    "source": "zero2cad",
+    "status": "retained",
+    "actions": 3,
+    "operation_histogram": {
+      "FilletFeature": 1,
+      "RevolveFeature": 1,
+      "Sketch": 1
+    },
+    "seconds": 0.09002089314162731,
+    "evidence": [
+      {
+        "operation": "Sketch",
+        "tokens": 42,
+        "pointers": 1,
+        "bodies": 0
+      },
+      {
+        "operation": "RevolveFeature",
+        "tokens": 9,
+        "pointers": 2,
+        "bodies": 1
+      },
+      {
+        "operation": "FilletFeature",
+        "tokens": 6,
+        "pointers": 2,
+        "bodies": 2
+      }
+    ]
+  },
+  {
+    "record_key": "ADSKAILab-Zero-To-CAD-100k__acacc66f794b478f__arrow-row__train__03024__0ef6bdab-de2a-99b2-ef24-dc7c58ff5f9c",
+    "source": "zero2cad",
+    "status": "retained",
+    "actions": 3,
+    "operation_histogram": {
+      "LoftFeature": 1,
+      "Sketch": 2
+    },
+    "seconds": 0.3269879035651684,
+    "evidence": [
+      {
+        "operation": "Sketch",
+        "tokens": 60,
+        "pointers": 0,
+        "bodies": 0
+      },
+      {
+        "operation": "Sketch",
+        "tokens": 60,
+        "pointers": 0,
+        "bodies": 0
+      },
+      {
+        "operation": "LoftFeature",
+        "tokens": 7,
+        "pointers": 2,
+        "bodies": 1
+      }
+    ]
+  },
+  {
+    "record_key": "ADSKAILab-Zero-To-CAD-100k__acacc66f794b478f__arrow-row__train__04190__664f9dea-2fdd-1269-3fe3-4ce14d159c8e",
+    "source": "zero2cad",
+    "status": "retained",
+    "actions": 3,
+    "operation_histogram": {
+      "LoftFeature": 1,
+      "Sketch": 2
+    },
+    "seconds": 0.235800601541996,
+    "evidence": [
+      {
+        "operation": "Sketch",
+        "tokens": 42,
+        "pointers": 0,
+        "bodies": 0
+      },
+      {
+        "operation": "Sketch",
+        "tokens": 42,
+        "pointers": 0,
+        "bodies": 0
+      },
+      {
+        "operation": "LoftFeature",
+        "tokens": 7,
+        "pointers": 2,
+        "bodies": 1
+      }
+    ]
+  },
+  {
+    "record_key": "ADSKAILab-Zero-To-CAD-100k__acacc66f794b478f__arrow-row__train__39428__a58db673-ca02-4f61-0146-cc2a2a8ca295",
+    "source": "zero2cad",
+    "status": "retained",
+    "actions": 4,
+    "operation_histogram": {
+      "ChamferFeature": 1,
+      "ExtrudeFeature": 1,
+      "MirrorFeature": 1,
+      "Sketch": 1
+    },
+    "seconds": 0.34984087385237217,
+    "evidence": [
+      {
+        "operation": "Sketch",
+        "tokens": 26,
+        "pointers": 1,
+        "bodies": 0
+      },
+      {
+        "operation": "ExtrudeFeature",
+        "tokens": 10,
+        "pointers": 1,
+        "bodies": 1
+      },
+      {
+        "operation": "MirrorFeature",
+        "tokens": 16,
+        "pointers": 1,
+        "bodies": 2
+      },
+      {
+        "operation": "ChamferFeature",
+        "tokens": 9,
+        "pointers": 4,
+        "bodies": 3
+      }
+    ]
+  },
+  {
+    "record_key": "ADSKAILab-Zero-To-CAD-100k__acacc66f794b478f__arrow-row__train__44613__254b8421-2441-96b3-ab84-32898be3b2dc",
+    "source": "zero2cad",
+    "status": "retained",
+    "actions": 4,
+    "operation_histogram": {
+      "ChamferFeature": 1,
+      "ExtrudeFeature": 1,
+      "MirrorFeature": 1,
+      "Sketch": 1
+    },
+    "seconds": 0.3958110772073269,
+    "evidence": [
+      {
+        "operation": "Sketch",
+        "tokens": 36,
+        "pointers": 0,
+        "bodies": 0
+      },
+      {
+        "operation": "ExtrudeFeature",
+        "tokens": 10,
+        "pointers": 1,
+        "bodies": 1
+      },
+      {
+        "operation": "MirrorFeature",
+        "tokens": 16,
+        "pointers": 1,
+        "bodies": 2
+      },
+      {
+        "operation": "ChamferFeature",
+        "tokens": 17,
+        "pointers": 12,
+        "bodies": 3
+      }
+    ]
+  },
+  {
+    "record_key": "ADSKAILab-Zero-To-CAD-100k__3b758452b40ffce8__arrow-row__validation__05777__d44e2dc3-e5a2-6d54-855f-316a790d236e",
+    "source": "zero2cad",
+    "status": "retained",
+    "actions": 2,
+    "operation_histogram": {
+      "RevolveFeature": 1,
+      "Sketch": 1
+    },
+    "seconds": 0.006735408678650856,
+    "evidence": [
+      {
+        "operation": "Sketch",
+        "tokens": 48,
+        "pointers": 1,
+        "bodies": 0
+      },
+      {
+        "operation": "RevolveFeature",
+        "tokens": 9,
+        "pointers": 2,
+        "bodies": 1
+      }
+    ]
+  },
+  {
+    "record_key": "cadevolve:cadevolve-100k-0d3606d1dbbf0d2d4c1200e4",
+    "source": "cadevolve",
+    "status": "retained",
+    "actions": 2,
+    "operation_histogram": {
+      "RevolveFeature": 1,
+      "Sketch": 1
+    },
+    "seconds": 0.03621057979762554,
+    "evidence": [
+      {
+        "operation": "Sketch",
+        "tokens": 39,
+        "pointers": 1,
+        "bodies": 0
+      },
+      {
+        "operation": "RevolveFeature",
+        "tokens": 9,
+        "pointers": 2,
+        "bodies": 1
+      }
+    ]
+  },
+  {
+    "record_key": "cadevolve:cadevolve-100k-07ca6fab7860a65aad177b27",
+    "source": "cadevolve",
+    "status": "filtered",
+    "actions": 3,
+    "operation_histogram": {
+      "RevolveFeature": 1,
+      "ShellFeature": 1,
+      "Sketch": 1
+    },
+    "seconds": 0.07200672663748264,
+    "reason": "semantic:invalid_selection at $.action.input_entities.faces[0]: shell input must be a body-owned face"
+  },
+  {
+    "record_key": "cadevolve:cadevolve-100k-0a1bba6a8827e6b749ba55b0",
+    "source": "cadevolve",
+    "status": "retained",
+    "actions": 3,
+    "operation_histogram": {
+      "ExtrudeFeature": 1,
+      "ShellFeature": 1,
+      "Sketch": 1
+    },
+    "seconds": 0.05319075286388397,
+    "evidence": [
+      {
+        "operation": "Sketch",
+        "tokens": 42,
+        "pointers": 0,
+        "bodies": 0
+      },
+      {
+        "operation": "ExtrudeFeature",
+        "tokens": 10,
+        "pointers": 1,
+        "bodies": 1
+      },
+      {
+        "operation": "ShellFeature",
+        "tokens": 8,
+        "pointers": 1,
+        "bodies": 2
+      }
+    ]
+  },
+  {
+    "record_key": "ADSKAILab-Zero-To-CAD-100k__acacc66f794b478f__arrow-row__train__09570__234d424a-d08d-0be9-d12b-118f61be35ec",
+    "source": "zero2cad",
+    "status": "retained",
+    "actions": 3,
+    "operation_histogram": {
+      "RevolveFeature": 1,
+      "Sketch": 1,
+      "SplitFeature": 1
+    },
+    "seconds": 0.27048844657838345,
+    "evidence": [
+      {
+        "operation": "Sketch",
+        "tokens": 60,
+        "pointers": 1,
+        "bodies": 0
+      },
+      {
+        "operation": "RevolveFeature",
+        "tokens": 9,
+        "pointers": 2,
+        "bodies": 1
+      },
+      {
+        "operation": "SplitFeature",
+        "tokens": 15,
+        "pointers": 1,
+        "bodies": 2
+      }
+    ]
+  },
+  {
+    "record_key": "ADSKAILab-Zero-To-CAD-100k__acacc66f794b478f__arrow-row__train__52633__45e36cde-00bf-efe6-acde-3f8b6251b09a",
+    "source": "zero2cad",
+    "status": "retained",
+    "actions": 3,
+    "operation_histogram": {
+      "RevolveFeature": 1,
+      "Sketch": 1,
+      "SplitFeature": 1
+    },
+    "seconds": 0.346175916492939,
+    "evidence": [
+      {
+        "operation": "Sketch",
+        "tokens": 48,
+        "pointers": 1,
+        "bodies": 0
+      },
+      {
+        "operation": "RevolveFeature",
+        "tokens": 9,
+        "pointers": 2,
+        "bodies": 1
+      },
+      {
+        "operation": "SplitFeature",
+        "tokens": 15,
+        "pointers": 1,
+        "bodies": 2
+      }
+    ]
+  },
+  {
+    "record_key": "ADSKAILab-Zero-To-CAD-100k__acacc66f794b478f__arrow-row__train__04851__9f301c8d-075f-bd10-8b1b-d448fe45a635",
+    "source": "zero2cad",
+    "status": "retained",
+    "actions": 2,
+    "operation_histogram": {
+      "Sketch": 1,
+      "SweepFeature": 1
+    },
+    "seconds": 0.23106970824301243,
+    "evidence": [
+      {
+        "operation": "Sketch",
+        "tokens": 56,
+        "pointers": 0,
+        "bodies": 0
+      },
+      {
+        "operation": "SweepFeature",
+        "tokens": 10,
+        "pointers": 3,
+        "bodies": 1
+      }
+    ]
+  },
+  {
+    "record_key": "ADSKAILab-Zero-To-CAD-100k__acacc66f794b478f__arrow-row__train__06191__28b4f952-9dc5-19e5-ef15-261e1cc26aee",
+    "source": "zero2cad",
+    "status": "filtered",
+    "actions": 2,
+    "operation_histogram": {
+      "Sketch": 1,
+      "SweepFeature": 1
+    },
+    "seconds": 0.23288379609584808,
+    "reason": "out_of_range:pos:1.0000000000000002"
+  },
+  {
+    "record_key": "cadevolve:cadevolve-100k-0cb44c57870f415a00287da1",
+    "source": "cadevolve",
+    "status": "filtered",
+    "actions": 3,
+    "operation_histogram": {
+      "ExtrudeFeature": 1,
+      "Sketch": 1,
+      "TransformFeature": 1
+    },
+    "seconds": 0.029459748417139053,
+    "reason": "out_of_range:cs_origin:-1.3539215686274515"
+  },
+  {
+    "record_key": "cadevolve:cadevolve-100k-28e1218f2823f2914207c58f",
+    "source": "cadevolve",
+    "status": "retained",
+    "actions": 3,
+    "operation_histogram": {
+      "ExtrudeFeature": 1,
+      "Sketch": 1,
+      "TransformFeature": 1
+    },
+    "seconds": 0.03380400128662586,
+    "evidence": [
+      {
+        "operation": "Sketch",
+        "tokens": 28,
+        "pointers": 0,
+        "bodies": 0
+      },
+      {
+        "operation": "ExtrudeFeature",
+        "tokens": 10,
+        "pointers": 1,
+        "bodies": 1
+      },
+      {
+        "operation": "TransformFeature",
+        "tokens": 8,
+        "pointers": 1,
+        "bodies": 2
+      }
+    ]
+  },
+  {
+    "record_key": "ADSKAILab-Zero-To-CAD-100k__acacc66f794b478f__arrow-row__train__04212__7d2f6d65-6e50-e0a8-1e9d-2f602f66b1b1",
+    "source": "zero2cad",
+    "status": "retained",
+    "actions": 4,
+    "operation_histogram": {
+      "BooleanFeature": 1,
+      "ChamferFeature": 1,
+      "ExtrudeFeature": 1,
+      "Sketch": 1
+    },
+    "seconds": 0.26714632101356983,
+    "evidence": [
+      {
+        "operation": "Sketch",
+        "tokens": 36,
+        "pointers": 0,
+        "bodies": 0
+      },
+      {
+        "operation": "ExtrudeFeature",
+        "tokens": 10,
+        "pointers": 1,
+        "bodies": 1
+      },
+      {
+        "operation": "BooleanFeature",
+        "tokens": 6,
+        "pointers": 1,
+        "bodies": 2
+      },
+      {
+        "operation": "ChamferFeature",
+        "tokens": 9,
+        "pointers": 4,
+        "bodies": 3
+      }
+    ]
+  },
+  {
+    "record_key": "ADSKAILab-Zero-To-CAD-100k__acacc66f794b478f__arrow-row__train__07271__6568b90b-89a3-cb20-377b-31cc0313fa16",
+    "source": "zero2cad",
+    "status": "retained",
+    "actions": 4,
+    "operation_histogram": {
+      "BooleanFeature": 1,
+      "ChamferFeature": 1,
+      "ExtrudeFeature": 1,
+      "Sketch": 1
+    },
+    "seconds": 0.3095976412296295,
+    "evidence": [
+      {
+        "operation": "Sketch",
+        "tokens": 48,
+        "pointers": 0,
+        "bodies": 0
+      },
+      {
+        "operation": "ExtrudeFeature",
+        "tokens": 10,
+        "pointers": 1,
+        "bodies": 1
+      },
+      {
+        "operation": "ChamferFeature",
+        "tokens": 13,
+        "pointers": 8,
+        "bodies": 2
+      },
+      {
+        "operation": "BooleanFeature",
+        "tokens": 7,
+        "pointers": 2,
+        "bodies": 3
+      }
+    ]
+  },
+  {
+    "record_key": "ADSKAILab-Zero-To-CAD-100k__acacc66f794b478f__arrow-row__train__15789__3a13caa8-7f34-026d-d3e3-58b3b83d869f",
+    "source": "zero2cad",
+    "status": "filtered",
+    "actions": 4,
+    "operation_histogram": {
+      "BooleanFeature": 1,
+      "ChamferFeature": 1,
+      "ExtrudeFeature": 1,
+      "Sketch": 1
+    },
+    "seconds": 0.23233232833445072,
+    "reason": "empty_required_list"
+  }
+]

@@ -1,0 +1,2 @@
+{"step": 0, "operation": "Sketch", "loss": 9.795717239379883, "value": 9.795717239379883, "pointer": 0.0, "pointer_events": 0, "gradients": {"value_head.weight": 32.26559829711914}, "seconds": 5.082662932574749, "optimizer_step": false}
+{"step": 1, "operation": "ExtrudeFeature", "loss": 9.868154525756836, "value": 9.868154525756836, "pointer": 0.0, "pointer_events": 1, "gradients": {"value_head.weight": 51.245216369628906, "pointer_head.weight": 0.0, "feedback.weight": 0.4418449103832245}, "seconds": 1.6965121552348137, "optimizer_step": false}
