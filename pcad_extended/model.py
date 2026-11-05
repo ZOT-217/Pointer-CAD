@@ -5,7 +5,7 @@ import numpy as np
 import torch
 from torch import nn
 import torch.nn.functional as F
-from .grammar import VOCABULARY,TOKEN_ID,parse,tokens_from_ids,stream
+from .grammar import VOCABULARY,TOKEN_ID,parse,tokens_from_ids,stream,align_pointers,pointer_selections
 from .numeric import dequantize
 
 
@@ -104,7 +104,7 @@ class PCADModel(nn.Module):
         return embedding
     def action_loss(self,inputs,payload,snapshot,native_root,return_details=False):
         from models.crs_pointercad.backbone_qwen35 import position_ids,language_forward
-        keys={e['position']:e['key'] for e in payload['pointer_targets']}
+        keys=pointer_selections(payload['value_ids'],payload['pointer_values'])
         _,events=parse(tokens_from_ids(payload['value_ids']),keys,terminal=payload['operation']=='Terminal')
         device=self.value_head.weight.device;labels=torch.tensor(payload['value_ids'],device=device)
         geometry=self.geometry(native_root,snapshot);pref=self.prefix(inputs,geometry)
@@ -158,7 +158,7 @@ class PCADModel(nn.Module):
                 result=done.value;break
             inputs_so_far.append(feedback)
         if result is None: raise ValueError('generation_token_limit')
-        return ids,selections,result
+        return ids,align_pointers(ids,selections),result
 
 
 def build_model(path,device='cpu',gradient_checkpointing=True):

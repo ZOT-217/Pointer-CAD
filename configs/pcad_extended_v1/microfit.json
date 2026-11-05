@@ -5,7 +5,7 @@
   "steps": 100,
   "learning_rate": 0.0001,
   "records": [
-    "/mnt/afs/L202500475/Pointer-CAD-pcad-extended-v1/outputs/pcad_extended_v1/compiled-pilot-04/records/000010"
+    "/mnt/afs/L202500475/Pointer-CAD-pcad-extended-v1/outputs/pcad_extended_v1/compiled-na/records/000000"
   ],
   "world_size": 1,
   "smoke_actions": [

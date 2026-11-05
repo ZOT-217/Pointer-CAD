@@ -226,7 +226,7 @@ def encode(tree, *, terminal=False):
     # Shared parser validates branches and computes slots from visible grammar.
     decoded,events=parse(tokens,selected,terminal=terminal)
     ids=[len(LABELS)+t if type(t) is int else TOKEN_ID[t] for t in tokens]
-    return {'value_ids':ids,'pointer_targets':events},decoded
+    return {'value_ids':ids,'pointer_values':align_pointers(ids,selected),'pointer_targets':events},decoded
 
 
 def tokens_from_ids(ids):
@@ -235,3 +235,26 @@ def tokens_from_ids(ids):
         if type(i) is not int or not 0<=i<len(VOCABULARY): raise ParseError('invalid_token_id')
         result.append(LABELS[i] if i<len(LABELS) else i-len(LABELS))
     return result
+
+
+# Parallel pointer lane only: not a Label/Value vocabulary class or candidate.
+POINTER_NA = '<na>'
+
+
+def align_pointers(ids, selected):
+    values=[selected.get(i,POINTER_NA) for i in range(len(ids))]
+    restored=pointer_selections(ids,values)
+    if restored!=selected: raise ParseError('pointer_position_out_of_range')
+    return values
+
+
+def pointer_selections(ids, values):
+    """Decode an equal-length pointer lane without introducing null candidates."""
+    if len(ids)!=len(values): raise ParseError('pointer_lane_length_mismatch')
+    selected={}
+    for i,(token,value) in enumerate(zip(tokens_from_ids(ids),values)):
+        if token=='<pe>':
+            if not isinstance(value,dict): raise ParseError('pe_requires_candidate')
+            selected[i]=value
+        elif value!=POINTER_NA: raise ParseError('non_pe_requires_na')
+    return selected

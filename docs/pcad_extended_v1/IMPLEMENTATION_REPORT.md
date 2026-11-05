@@ -1,6 +1,6 @@
 # PCAD Extended v1 implementation report
 
-Implementation is in the independent `Pointer-CAD-pcad-extended-v1` worktree, branch `feature/pcad-extended-v1`, based on `c0641eeee813bcafee3930adaea22005d7843b21`. The user's final representation specification and handoff are preserved verbatim. The final implementation revision is the commit containing this report (`git log -1`).
+Implementation is in the independent `Pointer-CAD-pcad-extended-v1` worktree, branch `feature/pcad-extended-v1`, based on `c0641eeee813bcafee3930adaea22005d7843b21`. The user's original specification text and handoff are preserved; specification §12 records the subsequent user-requested `<na>` pointer-lane amendment. The final implementation revision is the commit containing this report (`git log -1`).
 
 ## Backbone and model
 
@@ -52,3 +52,7 @@ Pilot maxima: 104 candidates in a bank, 94 tokens per action/terminal, 131 token
 - Micro-overfit config: `configs/pcad_extended_v1/microfit.json`.
 
 All development and bounded work stayed on the primary CCI/AFS. Canonical assets were read only; images and point clouds were not regenerated. ACP jobs, AOSS publication, production training and remote work were not launched. Full local logs and outputs remain under `outputs/pcad_extended_v1/`; compact evidence is committed with these documents.
+
+## Subsequent user-requested alignment change
+
+`pointer_values` now aligns one-to-one with `value_ids`: selected CandidateKey at `<pe>`, `<na>` elsewhere. Training and free-generation interfaces use this lane; no new vocabulary class, loss, head or candidate was added. The local microfit record was compiled again into a separate output directory. Focused test results are in `evidence/na-tests.txt`; original pilot evidence above predates this storage-interface change.

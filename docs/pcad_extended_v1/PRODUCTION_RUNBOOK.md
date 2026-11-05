@@ -94,7 +94,7 @@ After a local checkpoint exists, the independent free-generation path is:
 ```bash
 scripts/run_pcad.sh --model -m scripts.pcad_infer \
   --checkpoint outputs/pcad_extended_v1/microfit-01/microfit.pt \
-  --record outputs/pcad_extended_v1/compiled-pilot-04/records/000010/supervision.json \
+  --record outputs/pcad_extended_v1/compiled-na/records/000000/supervision.json \
   --output outputs/pcad_extended_v1/free-rollout-01 --max-actions 16
 ```
 
@@ -111,3 +111,5 @@ scripts/run_pcad.sh -m scripts.pcad_pilot \
 ```
 
 The pilot replays only the listed 25 records. Do not substitute the full production manifests into this OCC replay tool. Existing full logs and outputs remain under `outputs/pcad_extended_v1/`; selected compact evidence is tracked in the documentation.
+
+The current microfit configuration uses the recompiled `<na>`-aligned record under `outputs/pcad_extended_v1/compiled-na/records/000000`. Producer outputs now include `pointer_values` alongside `value_ids`, with equal lengths.

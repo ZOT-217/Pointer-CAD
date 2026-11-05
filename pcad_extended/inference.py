@@ -3,7 +3,7 @@ import json
 from pathlib import Path
 import numpy as np
 from cadquery2crs.representation.ir import RefKind
-from .grammar import TOKEN_ID
+from .grammar import TOKEN_ID,pointer_selections
 from .runtime import State, execute, key_dict, plain
 from .native import sample_owner, declared_arrays
 
@@ -34,10 +34,11 @@ def rollout(model,inputs,output,max_actions=128,max_tokens=8192):
     with (output/'events.jsonl').open('x') as events:
         for _ in range(max_actions+1):
             snapshot=write_live_snapshot(state,output/'native')
-            ids,selected,_=model.generate(inputs,snapshot,output/'native',max_tokens=max_tokens)
+            ids,pointer_values,_=model.generate(inputs,snapshot,output/'native',max_tokens=max_tokens)
+            selected=pointer_selections(ids,pointer_values)
             terminal=ids[0]==TOKEN_ID['<res>']
             if not terminal and state.step_index==max_actions: raise ValueError('generation_action_limit')
-            events.write(json.dumps(dict(action_index=state.step_index,value_ids=ids,selections=selected))+'\n');events.flush()
+            events.write(json.dumps(dict(action_index=state.step_index,value_ids=ids,pointer_values=pointer_values))+'\n');events.flush()
             state,result=execute(ids,selected,state,terminal=terminal)
             if terminal:
                 document=dict(schema_version='0.7-draft',features=state.features,sequence=state.sequence,

@@ -486,3 +486,13 @@ Real blocking issue policy: 若遇到源 CRS 明确的语义与本文固定 prod
 3. User-provided unified-token-vocabulary-final-20261104.tar.gz：已有工作可复用的 UV-Net/GNN、Pointer feedback、Native & Mixed500K supervision plumbing；不将其旧 Token Grammar 当成新设计。
 4. User-provided ResolvedGeometry Reuse Probe：有重复的直接 Plane 值，但不证明显式历史引用；团队最终选择不建立 persistent RG Bank。
 5. 设计取舍：优先简洁、最短可训练、按现有 validated records 重用 pipeline、最小必要验证、禁止过度工程化。
+
+12. 用户后续修订：第二头等长占位（2026-11-05）
+用户要求“为了等长加一个占位符，比如 <na>”。本节覆盖此前仅稀疏保存 Pointer events 的存储接口，以上原始规格正文保持原文。
+- 每个 Action/Terminal 新增 pointer_values，与 value_ids 严格等长。
+- 第一头位置为 <pe> 时，对应 pointer_values 保存实际 CandidateKey；其他所有位置（包括 <pd>、数值和结束标签）填字符串 <na>。
+- <na> 只属于第二头的对齐表示，不加入第一头 Label/Value vocabulary，不增加候选类别、预测头、loss 或可训练 embedding。
+- 训练忽略 <na> 位置的 Pointer loss 和反馈；自由生成在非 <pe> 位置确定性填写 <na>。只有 <pe> 调用 Pointer Head。
+- pointer_targets 保留为稀疏诊断/索引元数据；模型训练直接读取 pointer_values，语法槽仍由可见 token 独立推导。
+- Decoder 可用 pointer_selections(value_ids, pointer_values) 得到实际选择。长度不等、<pe> 对应 <na> 或非 <pe> 对应候选均为非法。
+例如：第一头 [<res>, <pe>, <end>, <em>]；第二头 [<na>, CandidateKey(BODY), <na>, <na>]。

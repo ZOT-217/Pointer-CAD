@@ -45,3 +45,5 @@ Zero2CAD validation sample 02118: Sketch → Extrude → Chamfer → Terminal. T
 - Token position 1: parser slot `RESULT_BODY`, selected `{'kind': 'BODY', 'owner': 'body_000002', 'local_index': 0}`.
 
 The complete value IDs, pointer events and deterministic normalization metadata are in [token-example.json](evidence/token-example.json). The final `<pe>` selects `body_000002`; it does not mean all active Bodies. The separate historical-terminal check explicitly selected both Body 1 and Body 2.
+
+The current `pointer_values` lane has one entry per first-head token: `<na>` at every non-`<pe>` position and the selected CandidateKey at each `<pe>`. See the JSON example for the complete aligned lanes.

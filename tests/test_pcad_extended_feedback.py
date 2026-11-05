@@ -54,7 +54,7 @@ class FeedbackTests(unittest.TestCase):
                 logits=torch.full((len(m.value_embedding.weight),),-100.);logits[TOKEN_ID[next(counter)]]=100.;return logits
         m.value_head=Head()
         ids,selected,_=m.generate(self.inputs,self.snapshot,'.')
-        self.assertEqual(selected,{1:KEYS[0],2:KEYS[0]})
+        self.assertEqual(selected,['<na>',KEYS[0],KEYS[0],'<na>','<na>'])
         expected=m.value_embedding.weight[TOKEN_ID['<pe>']]+m.feedback(torch.eye(128)[0])
         torch.testing.assert_close(self.calls[2][0,-1],expected)
 

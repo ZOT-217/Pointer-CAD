@@ -1,6 +1,6 @@
 # Executable operation grammar
 
-The unchanged [representation specification](REPRESENTATION_SPEC.md) is authoritative. The productions below are rendered from `pcad_extended/grammar.py::REGISTRY`. Field names and Q/P/Seq notation are documentation, not output tokens. Every Seq ends with its own `<end>`. `P(K)` emits exactly `<pe>` and one selected CandidateKey; `<pd>` emits no pointer event.
+The [representation specification](REPRESENTATION_SPEC.md) is authoritative. The productions below are rendered from `pcad_extended/grammar.py::REGISTRY`. Field names and Q/P/Seq notation are documentation, not output tokens. Every Seq ends with its own `<end>`. `P(K)` emits exactly `<pe>` and one selected CandidateKey; `<pd>` emits no pointer event.
 
 There are 87 labels and 1024 shared values, for 1111 output classes. Labels occupy IDs 0–86; BIN_q has ID 87+q.
 
@@ -146,3 +146,7 @@ Curve3D ::= (<ln> start:Q3[pos] end:Q3[pos] | <arc> start:Q3[pos] mid:Q3[pos] en
 - Runtime semantic validation enforces positive dimensions, valid Shell thickness combinations, Loft sections from different Sketches without holes, Boolean tools/modes, and valid selections. Candidate scoring applies only type-slot constraints: no incidence, owner, or no-repeat masks.
 - Grammar retains the frozen `<to>`/`<from>` productions, but this CRS runtime does not execute ToEntity extents or Extrude FromEntity starts. Lowering rejects them with a named `unsupported_variant`. Direct Sweep paths must first be declared SketchReferences; arbitrary direct path escape syntax is absent.
 - Additional whole-record filters include periodic/out-of-range/invalid NURBS, malformed quantized loops, invalid frames, noncanonical loop order, unrecognized reference roles/projection modes, unsupported direct selection geometry, and negative-normal 2D elliptical arcs. No geometry repair or codec fallback is applied.
+
+## Equal-length pointer lane
+
+User amendment: every encoded/generated action has `pointer_values` with exactly one entry per `value_ids` position. `<pe>` positions contain selected CandidateKeys; all other positions contain `<na>`. This placeholder is not a Label/Value token or a candidate and receives no pointer loss/feedback. `pointer_targets` remains sparse metadata. Training reads the aligned lane; slots are still parsed from visible grammar. See specification §12.

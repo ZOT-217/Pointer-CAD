@@ -115,6 +115,50 @@
         "<end>",
         "<end>",
         "<es>"
+      ],
+      "pointer_values": [
+        "<na>",
+        "<na>",
+        "<na>",
+        "<na>",
+        "<na>",
+        "<na>",
+        "<na>",
+        "<na>",
+        "<na>",
+        "<na>",
+        "<na>",
+        "<na>",
+        "<na>",
+        "<na>",
+        "<na>",
+        "<na>",
+        "<na>",
+        "<na>",
+        "<na>",
+        "<na>",
+        "<na>",
+        "<na>",
+        "<na>",
+        "<na>",
+        "<na>",
+        "<na>",
+        "<na>",
+        "<na>",
+        "<na>",
+        "<na>",
+        "<na>",
+        "<na>",
+        "<na>",
+        "<na>",
+        "<na>",
+        "<na>",
+        "<na>",
+        "<na>",
+        "<na>",
+        "<na>",
+        "<na>",
+        "<na>"
       ]
     },
     {
@@ -155,6 +199,22 @@
         128,
         "<pos>",
         "<es>"
+      ],
+      "pointer_values": [
+        "<na>",
+        {
+          "kind": "PROFILE",
+          "owner": "profile_000001",
+          "local_index": 0
+        },
+        "<na>",
+        "<na>",
+        "<na>",
+        "<na>",
+        "<na>",
+        "<na>",
+        "<na>",
+        "<na>"
       ]
     },
     {
@@ -308,6 +368,73 @@
         "<pe>",
         "<end>",
         "<es>"
+      ],
+      "pointer_values": [
+        "<na>",
+        "<na>",
+        "<na>",
+        {
+          "kind": "EDGE",
+          "local_index": 4,
+          "owner": "body_000001"
+        },
+        {
+          "kind": "EDGE",
+          "local_index": 15,
+          "owner": "body_000001"
+        },
+        {
+          "kind": "EDGE",
+          "local_index": 13,
+          "owner": "body_000001"
+        },
+        {
+          "kind": "EDGE",
+          "local_index": 11,
+          "owner": "body_000001"
+        },
+        {
+          "kind": "EDGE",
+          "local_index": 17,
+          "owner": "body_000001"
+        },
+        {
+          "kind": "EDGE",
+          "local_index": 16,
+          "owner": "body_000001"
+        },
+        {
+          "kind": "EDGE",
+          "local_index": 3,
+          "owner": "body_000001"
+        },
+        {
+          "kind": "EDGE",
+          "local_index": 5,
+          "owner": "body_000001"
+        },
+        {
+          "kind": "EDGE",
+          "local_index": 6,
+          "owner": "body_000001"
+        },
+        {
+          "kind": "EDGE",
+          "local_index": 7,
+          "owner": "body_000001"
+        },
+        {
+          "kind": "EDGE",
+          "local_index": 14,
+          "owner": "body_000001"
+        },
+        {
+          "kind": "EDGE",
+          "local_index": 12,
+          "owner": "body_000001"
+        },
+        "<na>",
+        "<na>"
       ]
     },
     {
@@ -336,6 +463,16 @@
         "<pe>",
         "<end>",
         "<em>"
+      ],
+      "pointer_values": [
+        "<na>",
+        {
+          "kind": "BODY",
+          "owner": "body_000002",
+          "local_index": 0
+        },
+        "<na>",
+        "<na>"
       ]
     }
   ]

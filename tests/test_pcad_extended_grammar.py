@@ -1,6 +1,6 @@
 import math
 import unittest
-from pcad_extended.grammar import LABELS, REGISTRY, encode, parse, tokens_from_ids
+from pcad_extended.grammar import LABELS, REGISTRY, encode, parse, tokens_from_ids, pointer_selections, VOCABULARY
 from pcad_extended.numeric import quantize, dequantize
 from pcad_extended.geometry import tagged as T, curve
 
@@ -12,6 +12,21 @@ PL=T('pd',**{})
 PL={'tag':'<pd>','value':T('plane',origin=[0,0,0],normal=[0,0,1],x_axis=[1,0,0])}
 
 class GrammarTests(unittest.TestCase):
+    def test_aligned_pointer_lane(self):
+        tree=T('sm',bodies=[B],plane=PL,combine='<no>')
+        payload,_=encode(tree)
+        ids=payload['value_ids'];lane=payload['pointer_values']
+        self.assertEqual(len(ids),len(lane))
+        self.assertNotIn('<na>',VOCABULARY)
+        self.assertEqual(pointer_selections(ids,lane),{1:B})
+        for token,value in zip(tokens_from_ids(ids),lane):
+            self.assertEqual(value,B if token=='<pe>' else '<na>')
+        with self.assertRaises(ValueError):pointer_selections(ids,lane[:-1])
+        bad=lane.copy();bad[1]='<na>'
+        with self.assertRaises(ValueError):pointer_selections(ids,bad)
+        bad=lane.copy();bad[3]=B
+        with self.assertRaises(ValueError):pointer_selections(ids,bad)
+
     def test_signed_zero_and_domains(self):
         for role,R in [('pos',1),('disp',2),('angle',2*math.pi)]:
             self.assertEqual(quantize(0,role),512)
