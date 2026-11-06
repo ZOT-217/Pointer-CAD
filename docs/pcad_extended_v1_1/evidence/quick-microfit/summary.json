@@ -1,0 +1,23 @@
+{
+  "optimizer_steps": 100,
+  "training_step_seconds": 105.46218689344823,
+  "device": "H100 MIG 3g.40GB",
+  "records": 1,
+  "actions_with_end": 4,
+  "evaluation": "teacher forcing, model.eval(), same committed states before/after",
+  "before": {
+    "mean_action_loss": 9.283502578735352,
+    "token_correct": 0,
+    "pointer_correct": 3
+  },
+  "after": {
+    "mean_action_loss": 0.2303475813678233,
+    "token_correct": 66,
+    "pointer_correct": 6
+  },
+  "token_count": 66,
+  "pointer_events": 6,
+  "checkpoint": "/mnt/afs/L202500475/Pointer-CAD-pcad-v1_1-endpoint-union/outputs/quick-microfit-01/microfit.pt",
+  "checkpoint_bytes": 59649515,
+  "free_rollout_run": false
+}

@@ -125,10 +125,14 @@ class PCADModel(nn.Module):
         ids=torch.cat((inputs['input_ids'],inputs['input_ids'][:,-1:].expand(1,len(labels))),1);mask=torch.ones_like(ids)
         positions=position_ids(self.backbone,ids,mask,inputs.get('image_grid_thw'))
         h=language_forward(self.backbone,embeddings,mask,positions).last_hidden_state[0,-len(labels):]
-        value=F.cross_entropy(self.value_head(h.to(self.value_head.weight.dtype)).float(),labels)
-        pointer_losses=[sigmoid_contrastive(self.score(h[pos],bank),positive) for pos,bank,target,positive in slots]
+        logits=self.value_head(h.to(self.value_head.weight.dtype)).float()
+        value=F.cross_entropy(logits,labels)
+        pointer_scores=[self.score(h[pos],bank) for pos,bank,target,positive in slots]
+        pointer_losses=[sigmoid_contrastive(scores,slot[3]) for scores,slot in zip(pointer_scores,slots)]
         pointer=torch.stack(pointer_losses).sum() if pointer_losses else value*0
-        details={'value_loss':value,'pointer_loss':pointer,'pointer_events':len(slots)}
+        details={'value_loss':value,'pointer_loss':pointer,'pointer_events':len(slots),
+                 'token_correct':int((logits.detach().argmax(-1)==labels).sum()),'token_count':len(labels),
+                 'pointer_correct':sum(int(scores.detach().argmax()) in slot[3] for scores,slot in zip(pointer_scores,slots))}
         if return_details: details.update(inputs=previous,geometry=geometry,slots=slots)
         return value+self.pointer_weight*pointer,details
 

@@ -37,6 +37,19 @@ def main():
     work=[(root,data,inputs,payload) for root,data,inputs in records for payload in [*data['actions'],data['end']]]
     if a.smoke and cfg.get('smoke_actions'):
         work=[work[i] for i in cfg['smoke_actions']]
+    def evaluate():
+        model.eval();rows=[]
+        with torch.no_grad():
+            for root,data,inputs,payload in work:
+                snapshot=json.loads((root/payload['snapshot']).read_text())
+                loss,details=model.action_loss(inputs,payload,snapshot,root/'native')
+                rows.append(dict(record_key=data['record_key'],action_index=payload['action_index'],operation=payload['operation'],
+                                 loss=float(loss),value=float(details['value_loss']),pointer=float(details['pointer_loss']),
+                                 **{k:details[k] for k in ('token_correct','token_count','pointer_correct','pointer_events')}))
+        model.train();return rows
+    if not a.smoke:
+        initial=evaluate();(a.output/'evaluation-before.json').write_text(json.dumps(initial,indent=2))
+        print(json.dumps({'evaluation_before':initial}),flush=True)
     steps=min(2,cfg['steps']) if a.smoke else cfg['steps']
     with (a.output/'metrics.jsonl').open('x') as log:
         for step in range(steps):
@@ -45,9 +58,11 @@ def main():
             if not torch.isfinite(loss): raise ValueError('nonfinite_loss')
             gradients={name:float(param.grad.norm()) for name,param in model.named_parameters() if param.grad is not None and name in ('value_head.weight','pointer_head.weight','feedback.weight')}
             if not a.smoke: optimizer.step()
-            row={'step':step,'operation':payload['operation'],'loss':float(loss.detach()),'value':float(details['value_loss'].detach()),'pointer':float(details['pointer_loss'].detach()),'pointer_events':details['pointer_events'],'gradients':gradients,'seconds':time.monotonic()-started,'optimizer_step':not a.smoke}
+            row={'step':step,'operation':payload['operation'],'loss':float(loss.detach()),'value':float(details['value_loss'].detach()),'pointer':float(details['pointer_loss'].detach()),'pointer_events':details['pointer_events'],'gradients':gradients,'seconds':time.monotonic()-started,'optimizer_step':not a.smoke,'action_index':payload['action_index'],**{k:details[k] for k in ('token_correct','token_count','pointer_correct')}}
             log.write(json.dumps(row)+'\n');log.flush();print(json.dumps(row),flush=True)
     if not a.smoke:
+        final=evaluate();(a.output/'evaluation-after.json').write_text(json.dumps(final,indent=2))
+        print(json.dumps({'evaluation_after':final}),flush=True)
         trained={name for name,param in model.named_parameters() if param.requires_grad}
         torch.save({'format':'pcad-extended-v1.1','config':cfg,'model':{k:v.detach().cpu() for k,v in model.state_dict().items() if k in trained or not k.startswith('backbone.')}},a.output/'microfit.pt')
 if __name__=='__main__':main()
