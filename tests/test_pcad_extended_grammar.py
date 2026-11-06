@@ -70,12 +70,19 @@ class GrammarTests(unittest.TestCase):
 
     def test_remaining_targets_and_ordered_sections(self):
         edges=[dict(E,local_index=i) for i in range(4)]
-        payload,_=encode(T('sf',radius=.1,edges=edges))
-        self.assertEqual([e['positive_keys'] for e in payload['pointer_targets']],[edges[i:] for i in range(4)])
+        for tree in (T('sf',radius=.1,edges=edges),{'tag':'<sc>','value':T('eq',distance=.1,edges=edges)}):
+            payload,_=encode(tree)
+            self.assertEqual([e['positive_keys'] for e in payload['pointer_targets']],[edges[i:] for i in range(4)])
         profiles=[dict(P,owner=f'profile_{i:06d}') for i in (1,2)]
         payload,_=encode(T('slo',profiles=profiles,interpolation='<smooth>',combine=T('new')))
         self.assertEqual([e['positive_keys'] for e in payload['pointer_targets']],[[p] for p in profiles])
         with self.assertRaises(ValueError):parse(['<sf>',100,'<pface>','<end>','<es>'],{2:F})
+
+    def test_two_body_transform_has_singleton_positives(self):
+        bodies=[dict(B,owner=f'body_{i:06d}') for i in (1,2)]
+        payload,_=encode(T('st',bodies=bodies,transform=T('move',vector=[0,0,.2])))
+        self.assertEqual([e['positive_keys'] for e in payload['pointer_targets']],[[b] for b in bodies])
+        self.assertTrue(all(e['group'] is None for e in payload['pointer_targets']))
 
     def test_nurbs_invalid_quantized_weights(self):
         tree=T('nu',degree='<deg1>',poles=[[0,0],[1,1]],knots=dict(values=[0,0,1,1]),weights=T('w',values=[0,1]))

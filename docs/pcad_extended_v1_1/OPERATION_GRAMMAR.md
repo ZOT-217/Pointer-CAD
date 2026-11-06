@@ -1,6 +1,6 @@
 # Executable v1.1 grammar
 
-The copied [final design](REPRESENTATION_SPEC.md) is authoritative; `pcad_extended/grammar.py::REGISTRY` is the single executable registry used by encoder, parser, generator and tests. This expansion is rendered from that registry. Earlier v1 documents are historical and are not an active output mode.
+The [audit remediation](AUDIT_REMEDIATION.md) records the corrected loss-list scope and pending WorldDatum Design Lock conflict; the copied [earlier supplied design](REPRESENTATION_SPEC.md) remains available for provenance; `pcad_extended/grammar.py::REGISTRY` is the single executable registry used by encoder, parser, generator and tests. This expansion is rendered from that registry. Earlier v1 documents are historical and are not an active output mode.
 
 `Q[slot]` emits one of the shared 1024 bins. Field names are metadata, not tokens. `Seq*`/`Seq+` terminate with their own `<end>` and require zero/one or more items. `Unordered` uses identical list syntax but remaining-GT-set supervision. `PointerEvent` occupies the typed token's aligned sidecar position; it is not an extra token. `<na>` is sidecar-only. `Dir6` is `<xp>|<xn>|<yp>|<yn>|<zp>|<zn>`.
 
@@ -21,19 +21,19 @@ Program ::= Action* `<em>`. Each Action ends with `<es>`. Execution must leave t
 ## ExtrudeFeature
 
 ```text
-<se> profiles:Unordered+((<pprof> PointerEvent)) combine:Combine start:Start extents:ExtrudeExtents twist:[<tw> Q[twist_angle]] raw:[<raw>] <es>
+<se> profiles:Seq+((<pprof> PointerEvent)) combine:Combine start:Start extents:ExtrudeExtents twist:[<tw> Q[twist_angle]] raw:[<raw>] <es>
 ```
 
 ## RevolveFeature
 
 ```text
-<sr> profiles:Unordered+((<pprof> PointerEvent)) axis:AxisChoice combine:Combine extents:RevolveExtents raw:[<raw>] <es>
+<sr> profiles:Seq+((<pprof> PointerEvent)) axis:AxisChoice combine:Combine extents:RevolveExtents raw:[<raw>] <es>
 ```
 
 ## SweepFeature
 
 ```text
-<sw> profiles:Unordered+((<pprof> PointerEvent)) path:Seq+(entity:(<pedge> PointerEvent | <pref> PointerEvent) reverse:[<rev>]) orientation:(<perp> | <para>) transition:(<right> | <round> | <trf>) combine:Combine raw:[<raw>] <es>
+<sw> profiles:Seq+((<pprof> PointerEvent)) path:Seq+(entity:(<pedge> PointerEvent | <pref> PointerEvent) reverse:[<rev>]) orientation:(<perp> | <para>) transition:(<right> | <round> | <trf>) combine:Combine raw:[<raw>] <es>
 ```
 
 ## LoftFeature
@@ -45,13 +45,13 @@ Program ::= Action* `<em>`. Each Action ends with `<es>`. Execution must leave t
 ## MirrorFeature
 
 ```text
-<sm> bodies:Unordered+((<pbody> PointerEvent)) plane:PlaneChoice combine:(<yes> | <no>) <es>
+<sm> bodies:Seq+((<pbody> PointerEvent)) plane:PlaneChoice combine:(<yes> | <no>) <es>
 ```
 
 ## ShellFeature
 
 ```text
-<sh> bodies:Unordered*((<pbody> PointerEvent)) faces:Unordered*((<pface> PointerEvent)) inside:Q[shell_inside_thickness] outside:Q[shell_outside_thickness] style:(<sharp> | <rounded>) <es>
+<sh> bodies:Seq*((<pbody> PointerEvent)) faces:Seq*((<pface> PointerEvent)) inside:Q[shell_inside_thickness] outside:Q[shell_outside_thickness] style:(<sharp> | <rounded>) <es>
 ```
 
 ## FilletFeature
@@ -69,13 +69,13 @@ Program ::= Action* `<em>`. Each Action ends with `<es>`. Execution must leave t
 ## BooleanFeature
 
 ```text
-<sb> operation:(<join> | <cut> | <int>) targets:Unordered+((<pbody> PointerEvent)) tools:Unordered*((<pbody> PointerEvent)) tolerance:[<tol> Q[boolean_tolerance]] glue:[<glue>] raw:[<raw>] <es>
+<sb> operation:(<join> | <cut> | <int>) targets:Seq+((<pbody> PointerEvent)) tools:Seq*((<pbody> PointerEvent)) tolerance:[<tol> Q[boolean_tolerance]] glue:[<glue>] raw:[<raw>] <es>
 ```
 
 ## TransformFeature
 
 ```text
-<st> bodies:Unordered+((<pbody> PointerEvent)) transform:(<move> vector:Q[transform_translation_x] Q[transform_translation_y] Q[transform_translation_z] | <rot> axis:AxisChoice angle:Q[transform_rotation_angle]) <es>
+<st> bodies:Seq+((<pbody> PointerEvent)) transform:(<move> vector:Q[transform_translation_x] Q[transform_translation_y] Q[transform_translation_z] | <rot> axis:AxisChoice angle:Q[transform_rotation_angle]) <es>
 ```
 
 ## SplitFeature
@@ -107,7 +107,7 @@ CreateReferenceStep ::= (<cref> geometry:(<ln> start:Q[position_x] Q[position_y]
 ```
 
 ```text
-Combine ::= (<new> | <join> bodies:Unordered+((<pbody> PointerEvent)) | <cut> bodies:Unordered+((<pbody> PointerEvent)) | <int> bodies:Unordered+((<pbody> PointerEvent)))
+Combine ::= (<new> | <join> bodies:Seq+((<pbody> PointerEvent)) | <cut> bodies:Seq+((<pbody> PointerEvent)) | <int> bodies:Seq+((<pbody> PointerEvent)))
 ```
 
 ```text
@@ -150,4 +150,4 @@ Curve3D ::= (<ln> start:Q[position_x] Q[position_y] Q[position_z] end:Q[position
 - Cleanup defaults to `UnifySameDomain`; `<raw>` selects `PreserveGeneratedTopology`. Fillet/Chamfer propagation is `TangentChain`; Shell tangent chaining is false; Boolean `keep_tools` is false. Optional taper/offset/glue/reversal use zero/false. Runtime assigns features, profiles, references, Bodies and bookkeeping.
 - The frozen `<to>`/`<from>` grammar branches remain expressible, but the actual CRS runtime does not execute ToEntity extents or Extrude FromEntity starts. Lowering rejects these with explicit `unsupported_variant` reasons. There is no generic escape syntax. Direct Sweep paths must be committed SketchReferences or B-Rep edges.
 - Runtime constraints still apply: positive dimensions, valid Shell thickness combinations, Loft sections from different Sketches without holes, Boolean mode/tool validity, valid quantized frames/loops and NURBS. Unsupported variants filter whole records without repair.
-- Unordered groups: Combine participants, Extrude/Revolve/Sweep profiles, Mirror/Transform bodies, Shell body and face lists, Fillet edges, equal-distance Chamfer edges, Boolean targets/tools. Each field is its own group. Loft sections, Sweep paths and TwoDistance Chamfer pairs remain singleton positives. Source order and actual next GT feedback are preserved.
+- Remaining-positive groups are restricted to Fillet edges and equal-distance Chamfer edges. Every other list, including Combine participants, Extrude/Revolve/Sweep profiles, Mirror/Shell/Boolean/Transform bodies, Shell faces, Loft sections, Sweep paths and TwoDistance Chamfer pairs, uses singleton positives. Source order and actual next GT feedback are preserved.

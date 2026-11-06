@@ -1,0 +1,184 @@
+[
+  {
+    "record_key": "cadevolve:cadevolve-100k-1026158a5306b9c417ce7c45",
+    "removed_actions": 0,
+    "removed_profiles": [],
+    "removed_references": []
+  },
+  {
+    "record_key": "cadevolve:cadevolve-100k-84098239aafc08a0cf8bf32b",
+    "removed_actions": 0,
+    "removed_profiles": [],
+    "removed_references": []
+  },
+  {
+    "record_key": "ADSKAILab-Zero-To-CAD-100k__3b758452b40ffce8__arrow-row__validation__02118__3cff637b-4d2d-ec3c-f5e8-89598871463a",
+    "removed_actions": 0,
+    "removed_profiles": [],
+    "removed_references": []
+  },
+  {
+    "record_key": "ADSKAILab-Zero-To-CAD-100k__3b758452b40ffce8__arrow-row__validation__08806__5c70d441-bd0a-9613-5a00-4838a6121ee8",
+    "removed_actions": 0,
+    "removed_profiles": [],
+    "removed_references": []
+  },
+  {
+    "record_key": "ADSKAILab-Zero-To-CAD-100k__7fc2996da6c6b213__arrow-row__test__08219__884c2251-1ebb-625a-2d67-673593fc14e9",
+    "removed_actions": 0,
+    "removed_profiles": [],
+    "removed_references": []
+  },
+  {
+    "record_key": "ADSKAILab-Zero-To-CAD-100k__7fc2996da6c6b213__arrow-row__test__08987__7cdde9ac-0239-0400-1b5f-e51d70889385",
+    "removed_actions": 0,
+    "removed_profiles": [],
+    "removed_references": []
+  },
+  {
+    "record_key": "ADSKAILab-Zero-To-CAD-100k__3b758452b40ffce8__arrow-row__validation__04342__f0a84e18-05d7-ae96-9cb8-dcb092b6f2f8",
+    "removed_actions": 0,
+    "removed_profiles": [],
+    "removed_references": []
+  },
+  {
+    "record_key": "ADSKAILab-Zero-To-CAD-100k__3b758452b40ffce8__arrow-row__validation__09258__bad17277-a43f-2150-44cf-26e04fa9eb5d",
+    "removed_actions": 0,
+    "removed_profiles": [],
+    "removed_references": []
+  },
+  {
+    "record_key": "ADSKAILab-Zero-To-CAD-100k__acacc66f794b478f__arrow-row__train__03024__0ef6bdab-de2a-99b2-ef24-dc7c58ff5f9c",
+    "removed_actions": 0,
+    "removed_profiles": [],
+    "removed_references": []
+  },
+  {
+    "record_key": "ADSKAILab-Zero-To-CAD-100k__acacc66f794b478f__arrow-row__train__04190__664f9dea-2fdd-1269-3fe3-4ce14d159c8e",
+    "removed_actions": 0,
+    "removed_profiles": [],
+    "removed_references": []
+  },
+  {
+    "record_key": "ADSKAILab-Zero-To-CAD-100k__acacc66f794b478f__arrow-row__train__39428__a58db673-ca02-4f61-0146-cc2a2a8ca295",
+    "reason": "pruning:final_live_body_mismatch:body_000001"
+  },
+  {
+    "record_key": "ADSKAILab-Zero-To-CAD-100k__acacc66f794b478f__arrow-row__train__44613__254b8421-2441-96b3-ab84-32898be3b2dc",
+    "reason": "pruning:final_live_body_mismatch:body_000001"
+  },
+  {
+    "record_key": "ADSKAILab-Zero-To-CAD-100k__3b758452b40ffce8__arrow-row__validation__05777__d44e2dc3-e5a2-6d54-855f-316a790d236e",
+    "removed_actions": 0,
+    "removed_profiles": [],
+    "removed_references": []
+  },
+  {
+    "record_key": "cadevolve:cadevolve-100k-0d3606d1dbbf0d2d4c1200e4",
+    "removed_actions": 0,
+    "removed_profiles": [],
+    "removed_references": []
+  },
+  {
+    "record_key": "cadevolve:cadevolve-100k-07ca6fab7860a65aad177b27",
+    "removed_actions": 0,
+    "removed_profiles": [],
+    "removed_references": []
+  },
+  {
+    "record_key": "cadevolve:cadevolve-100k-0a1bba6a8827e6b749ba55b0",
+    "removed_actions": 0,
+    "removed_profiles": [],
+    "removed_references": []
+  },
+  {
+    "record_key": "ADSKAILab-Zero-To-CAD-100k__acacc66f794b478f__arrow-row__train__09570__234d424a-d08d-0be9-d12b-118f61be35ec",
+    "removed_actions": 0,
+    "removed_profiles": [],
+    "removed_references": []
+  },
+  {
+    "record_key": "ADSKAILab-Zero-To-CAD-100k__acacc66f794b478f__arrow-row__train__52633__45e36cde-00bf-efe6-acde-3f8b6251b09a",
+    "removed_actions": 0,
+    "removed_profiles": [],
+    "removed_references": []
+  },
+  {
+    "record_key": "ADSKAILab-Zero-To-CAD-100k__acacc66f794b478f__arrow-row__train__04851__9f301c8d-075f-bd10-8b1b-d448fe45a635",
+    "removed_actions": 0,
+    "removed_profiles": [],
+    "removed_references": []
+  },
+  {
+    "record_key": "ADSKAILab-Zero-To-CAD-100k__acacc66f794b478f__arrow-row__train__06191__28b4f952-9dc5-19e5-ef15-261e1cc26aee",
+    "removed_actions": 0,
+    "removed_profiles": [],
+    "removed_references": []
+  },
+  {
+    "record_key": "cadevolve:cadevolve-100k-0cb44c57870f415a00287da1",
+    "removed_actions": 0,
+    "removed_profiles": [],
+    "removed_references": []
+  },
+  {
+    "record_key": "cadevolve:cadevolve-100k-28e1218f2823f2914207c58f",
+    "removed_actions": 0,
+    "removed_profiles": [],
+    "removed_references": []
+  },
+  {
+    "record_key": "ADSKAILab-Zero-To-CAD-100k__acacc66f794b478f__arrow-row__train__04212__7d2f6d65-6e50-e0a8-1e9d-2f602f66b1b1",
+    "removed_actions": 0,
+    "removed_profiles": [],
+    "removed_references": []
+  },
+  {
+    "record_key": "ADSKAILab-Zero-To-CAD-100k__acacc66f794b478f__arrow-row__train__07271__6568b90b-89a3-cb20-377b-31cc0313fa16",
+    "removed_actions": 0,
+    "removed_profiles": [],
+    "removed_references": []
+  },
+  {
+    "record_key": "ADSKAILab-Zero-To-CAD-100k__acacc66f794b478f__arrow-row__train__15789__3a13caa8-7f34-026d-d3e3-58b3b83d869f",
+    "removed_actions": 0,
+    "removed_profiles": [],
+    "removed_references": []
+  },
+  {
+    "record_key": "ADSKAILab-Zero-To-CAD-100k__acacc66f794b478f__arrow-row__train__03531__d8b3eab2-92bb-ffd5-72a3-fdf33a873e6a",
+    "removed_actions": 0,
+    "removed_profiles": [],
+    "removed_references": []
+  },
+  {
+    "record_key": "ADSKAILab-Zero-To-CAD-100k__acacc66f794b478f__arrow-row__train__03762__2e4f3990-2692-e677-69a9-47790436163a",
+    "removed_actions": 0,
+    "removed_profiles": [],
+    "removed_references": []
+  },
+  {
+    "record_key": "ADSKAILab-Zero-To-CAD-100k__acacc66f794b478f__arrow-row__train__31658__a9ec7990-2173-e47d-4b85-d510f886fe5b",
+    "removed_actions": 0,
+    "removed_profiles": [],
+    "removed_references": []
+  },
+  {
+    "record_key": "ADSKAILab-Zero-To-CAD-100k__acacc66f794b478f__arrow-row__train__33070__57ac3cee-4ea2-1637-1978-ed8d4766aadc",
+    "removed_actions": 0,
+    "removed_profiles": [],
+    "removed_references": []
+  },
+  {
+    "record_key": "ADSKAILab-Zero-To-CAD-100k__acacc66f794b478f__arrow-row__train__35580__2743c1b0-5729-a31c-fae2-d5e607a0849c",
+    "removed_actions": 0,
+    "removed_profiles": [],
+    "removed_references": []
+  },
+  {
+    "record_key": "ADSKAILab-Zero-To-CAD-100k__acacc66f794b478f__arrow-row__train__75136__1f9fe3af-725b-f7eb-f6a2-ca9df59e0979",
+    "removed_actions": 0,
+    "removed_profiles": [],
+    "removed_references": []
+  }
+]

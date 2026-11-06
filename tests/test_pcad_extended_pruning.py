@@ -17,6 +17,30 @@ def document(state,roots):
     return dict(schema_version='0.7-draft',features=state.features,sequence=list(state.sequence),selections=state.context.selections,result_bodies=[{'body':b} for b in roots])
 
 class PruningTests(unittest.TestCase):
+    def test_prune_unused_sketch_profiles_and_references_then_execute(self):
+        profile=T('sp',loops=[T('sl',curves=[T('cir',center=[.5,.5],radius=.2)])])
+        reference=T('cref',geometry=T('ln',start=[.5,.5,0],end=[.5,.5,.8]),roles=['<fi>'],projection=None)
+        state,_,_=run(T('ss',plane=PLANE,direction='<zp>',origin=[0,0],rotation=0,scale=1,
+            profiles=[profile,profile],references=[reference,reference]),State())
+        state,_,_=run(T('sw',profiles=[key_dict(state.bank('PROFILE')[1])],
+            path=[dict(entity=key_dict(state.bank('SKETCH_REFERENCE')[1]),reverse=False)],
+            orientation='<perp>',transition='<right>',combine=T('new')),state)
+        source=document(state,['body_000001']);unchanged=deepcopy(source);derived,meta=prune(source)
+        self.assertEqual(source,unchanged)
+        self.assertEqual(meta['removed_profiles'],['profile_000001'])
+        self.assertEqual(meta['removed_references'],['reference_000001'])
+        self.assertEqual(meta['id_map']['profile_000002'],'profile_000001')
+        self.assertEqual(meta['id_map']['reference_000002'],'reference_000001')
+        f=derived['features']['sketch_000001']
+        self.assertEqual(list(f['profiles']),['profile_000001'])
+        self.assertEqual(list(f['references']),['reference_000001'])
+        from pcad_extended.encoder import Encoder
+        encoder=Encoder(derived,{'sketches':{'sketch_000001':{'scale_global':1}}},{})
+        replay=State()
+        for entry in derived['sequence']:replay,_,_=run(encoder.action(entry['feature']),replay)
+        self.assertEqual(list(replay.active_bodies),meta['derived_result_bodies'])
+        self.assertTrue(replay.context.bodies['body_000001'].isValid())
+
     def test_remove_complete_branch_rekey_and_prefix(self):
         state=extrude(sketch(extrude(sketch(State()))))
         source=document(state,['body_000002']);unchanged=deepcopy(source);derived,meta=prune(source)

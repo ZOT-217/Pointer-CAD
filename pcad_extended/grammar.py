@@ -24,6 +24,7 @@ def R(**fields):return ('record',tuple(fields.items()))
 def C(**branches):return ('choice',{'<'+k+'>':v for k,v in branches.items()})
 def E(*labels):return ('enum',tuple('<'+s+'>' for s in labels))
 def L(node,minimum=0,unordered=False):return ('list',node,minimum,unordered)
+def S(slot,minimum=1):return L(P(slot),minimum)
 def U(slot,minimum=1):return L(P(slot),minimum,True)
 def O(label,node=None):return ('optional','<'+label+'>',node)
 def N(name):return ('named',name)
@@ -51,7 +52,7 @@ REGISTRY={
  'Profile':C(sp=R(loops=L(C(sl=R(curves=L(CURVE2,1))),1))),
  'CreateReferenceStep':C(cref=R(geometry=('choice',{**CURVE3[1],'<cplane>':PLANE,'<pt>':R(point=V('position'))}),
     roles=('roles',),projection=('projection',),end='<end>')),
- 'Combine':C(new=EMPTY,join=R(bodies=U('BODY')),cut=R(bodies=U('BODY')),int=R(bodies=U('BODY'))),
+ 'Combine':C(new=EMPTY,join=R(bodies=S('BODY')),cut=R(bodies=S('BODY')),int=R(bodies=S('BODY'))),
  'Start':('choice',{'<base>':EMPTY,'<offset>':R(value=Q('extent_offset')),'<from>':R(entity=N('EntityChoice'),offset=O('offset',Q('extent_offset')))}),
  'ExtrudeSide':C(dist=R(distance=Q('extrude_distance'),taper=O('tap',Q('extrude_taper_angle')),direction=('optional_enum',('<pos>','<neg>'))),
   thru=R(direction=E('pos','neg','both'),taper=O('tap',Q('extrude_taper_angle'))),to=R(entity=N('EntityChoice'),chained=O('ch'),offset=O('offset',Q('extent_offset')))),
@@ -60,16 +61,16 @@ REGISTRY['ExtrudeExtents']=C(one=R(first=N('ExtrudeSide')),two=R(first=N('Extrud
 REGISTRY['RevolveExtents']=C(one=R(first=N('RevolveSide')),two=R(first=N('RevolveSide'),second=N('RevolveSide')),sym=R(marker='<ang>',angle=Q('revolve_angle')))
 REGISTRY['Action']=C(
  ss=R(plane=N('PlaneChoice'),direction=AXES,origin=Q('sketch_cs_origin_a','sketch_cs_origin_b'),rotation=Q('sketch_cs_rotation'),scale=Q('sketch_local_scale'),profiles=L(N('Profile')),references=L(N('CreateReferenceStep'))),
- se=R(profiles=U('PROFILE'),combine=N('Combine'),start=N('Start'),extents=N('ExtrudeExtents'),twist=O('tw',Q('twist_angle')),raw=O('raw')),
- sr=R(profiles=U('PROFILE'),axis=N('AxisChoice'),combine=N('Combine'),extents=N('RevolveExtents'),raw=O('raw')),
- sw=R(profiles=U('PROFILE'),path=L(R(entity=P('PATH'),reverse=O('rev')),1),orientation=E('perp','para'),transition=E('right','round','trf'),combine=N('Combine'),raw=O('raw')),
+ se=R(profiles=S('PROFILE'),combine=N('Combine'),start=N('Start'),extents=N('ExtrudeExtents'),twist=O('tw',Q('twist_angle')),raw=O('raw')),
+ sr=R(profiles=S('PROFILE'),axis=N('AxisChoice'),combine=N('Combine'),extents=N('RevolveExtents'),raw=O('raw')),
+ sw=R(profiles=S('PROFILE'),path=L(R(entity=P('PATH'),reverse=O('rev')),1),orientation=E('perp','para'),transition=E('right','round','trf'),combine=N('Combine'),raw=O('raw')),
  slo=R(profiles=L(P('PROFILE'),1),interpolation=E('smooth','ruled'),combine=N('Combine'),raw=O('raw')),
- sm=R(bodies=U('BODY'),plane=N('PlaneChoice'),combine=E('yes','no')),
- sh=R(bodies=U('BODY',0),faces=U('FACE',0),inside=Q('shell_inside_thickness'),outside=Q('shell_outside_thickness'),style=E('sharp','rounded')),
+ sm=R(bodies=S('BODY'),plane=N('PlaneChoice'),combine=E('yes','no')),
+ sh=R(bodies=S('BODY',0),faces=S('FACE',0),inside=Q('shell_inside_thickness'),outside=Q('shell_outside_thickness'),style=E('sharp','rounded')),
  sf=R(radius=Q('fillet_radius'),edges=U('EDGE')),
  sc=C(eq=R(distance=Q('chamfer_distance'),edges=U('EDGE')),td=R(distance_one=Q('chamfer_distance_one'),distance_two=Q('chamfer_distance_two'),pairs=L(R(edge=P('EDGE'),face=P('FACE')),1))),
- sb=R(operation=E('join','cut','int'),targets=U('BODY'),tools=U('BODY',0),tolerance=O('tol',Q('boolean_tolerance')),glue=O('glue'),raw=O('raw')),
- st=R(bodies=U('BODY'),transform=C(move=R(vector=V('transform_translation')),rot=R(axis=N('AxisChoice'),angle=Q('transform_rotation_angle')))),
+ sb=R(operation=E('join','cut','int'),targets=S('BODY'),tools=S('BODY',0),tolerance=O('tol',Q('boolean_tolerance')),glue=O('glue'),raw=O('raw')),
+ st=R(bodies=S('BODY'),transform=C(move=R(vector=V('transform_translation')),rot=R(axis=N('AxisChoice'),angle=Q('transform_rotation_angle')))),
  spl=R(body=P('BODY'),plane=N('PlaneChoice'),keep=E('top','bottom','all')))
 REGISTRY['End']='<em>'
 

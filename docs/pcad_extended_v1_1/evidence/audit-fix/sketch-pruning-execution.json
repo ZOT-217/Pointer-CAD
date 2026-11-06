@@ -1,0 +1,56 @@
+{
+  "status": "retained",
+  "pruning": {
+    "source_actions": 2,
+    "retained_actions": 2,
+    "removed_actions": 0,
+    "source_steps": [
+      0,
+      1
+    ],
+    "id_map": {
+      "sketch_000001": "sketch_000001",
+      "profile_000001": "profile_000001",
+      "reference_000001": "reference_000001",
+      "reference_000002": "reference_000002",
+      "sweep_000001": "sweep_000001",
+      "body_000001": "body_000001"
+    },
+    "removed_profiles": [
+      "profile_999999"
+    ],
+    "removed_references": [
+      "reference_999999"
+    ],
+    "source_result_bodies": [
+      "body_000001"
+    ],
+    "derived_result_bodies": [
+      "body_000001"
+    ],
+    "final_live_bodies": [
+      "body_000001"
+    ]
+  },
+  "retained_actions": 2,
+  "evidence": [
+    {
+      "operation": "Sketch",
+      "tokens": 55,
+      "pointers": 0,
+      "bodies": 0
+    },
+    {
+      "operation": "SweepFeature",
+      "tokens": 10,
+      "pointers": 3,
+      "bodies": 1
+    }
+  ],
+  "result_bodies": [
+    "body_000001"
+  ],
+  "kind": "real_record_derived_unused_sketch_declarations_fixture",
+  "source_record": "ADSKAILab-Zero-To-CAD-100k__acacc66f794b478f__arrow-row__train__04851__9f301c8d-075f-bd10-8b1b-d448fe45a635",
+  "canonical_source_changed": false
+}

@@ -1,0 +1,56 @@
+{
+  "records": 31,
+  "retained": 22,
+  "operations_executed": [
+    "BooleanFeature",
+    "ChamferFeature",
+    "ExtrudeFeature",
+    "FilletFeature",
+    "LoftFeature",
+    "MirrorFeature",
+    "RevolveFeature",
+    "ShellFeature",
+    "Sketch",
+    "SplitFeature",
+    "SweepFeature",
+    "TransformFeature"
+  ],
+  "filtered": [
+    {
+      "record_key": "cadevolve:cadevolve-100k-1026158a5306b9c417ce7c45",
+      "reason": "BRepOffsetAPI_MakePipeShell::MakeSolid"
+    },
+    {
+      "record_key": "cadevolve:cadevolve-100k-84098239aafc08a0cf8bf32b",
+      "reason": "out_of_range:plane_origin_y:-1.8750000000000004"
+    },
+    {
+      "record_key": "ADSKAILab-Zero-To-CAD-100k__acacc66f794b478f__arrow-row__train__39428__a58db673-ca02-4f61-0146-cc2a2a8ca295",
+      "reason": "pruning:final_live_body_mismatch:body_000001"
+    },
+    {
+      "record_key": "ADSKAILab-Zero-To-CAD-100k__acacc66f794b478f__arrow-row__train__44613__254b8421-2441-96b3-ab84-32898be3b2dc",
+      "reason": "pruning:final_live_body_mismatch:body_000001"
+    },
+    {
+      "record_key": "cadevolve:cadevolve-100k-07ca6fab7860a65aad177b27",
+      "reason": "semantic:invalid_selection at $.action.input_entities.faces[0]: shell input must be a body-owned face"
+    },
+    {
+      "record_key": "ADSKAILab-Zero-To-CAD-100k__acacc66f794b478f__arrow-row__train__06191__28b4f952-9dc5-19e5-ef15-261e1cc26aee",
+      "reason": "out_of_range:position_y:1.0000000000000002"
+    },
+    {
+      "record_key": "cadevolve:cadevolve-100k-0cb44c57870f415a00287da1",
+      "reason": "out_of_range:sketch_cs_origin_a:-1.3539215686274515"
+    },
+    {
+      "record_key": "ADSKAILab-Zero-To-CAD-100k__acacc66f794b478f__arrow-row__train__15789__3a13caa8-7f34-026d-d3e3-58b3b83d869f",
+      "reason": "empty_required_list"
+    },
+    {
+      "record_key": "ADSKAILab-Zero-To-CAD-100k__acacc66f794b478f__arrow-row__train__03531__d8b3eab2-92bb-ffd5-72a3-fdf33a873e6a",
+      "reason": "out_of_range:plane_origin_z:-1.012345676512727"
+    }
+  ]
+}
