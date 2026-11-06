@@ -20,7 +20,7 @@ def remap(value,ids):
     return value
 
 
-def prune(document):
+def prune(document, *, require_live_results=True):
     features=document['features'];producer={};profiles={};references={}
     for fid,f in features.items():
         for out in f.get('body_outputs',[]):producer[out['body']]=fid
@@ -77,7 +77,7 @@ def prune(document):
     for e in retained:
         f=features[e['feature']];consumed=_consumed_bodies(f,f.get('body_outputs',[]))
         active=[b for b in active if b not in consumed]+[o['body'] for o in f.get('body_outputs',[])]
-    if set(active)!=set(roots):
+    if require_live_results and set(active)!=set(roots):
         raise ValueError('pruning:final_live_body_mismatch:'+','.join(sorted(set(active)^set(roots))))
     ids={};counts=Counter();body_count=profile_count=ref_count=0
     for e in retained:
@@ -86,12 +86,27 @@ def prune(document):
             for pid in f['profiles']:profile_count+=1;ids[pid]=f'profile_{profile_count:06d}'
             for rid in f['references']:ref_count+=1;ids[rid]=f'reference_{ref_count:06d}'
         for o in f.get('body_outputs',[]):body_count+=1;ids[o['body']]=f'body_{body_count:06d}'
-    used_selections={v['selection'] for e in retained for v in walk(retained_features[e['feature']]) if isinstance(v,dict) and 'selection' in v}
+    used_selections=list(dict.fromkeys(v['selection'] for e in retained for v in walk(retained_features[e['feature']]) if isinstance(v,dict) and 'selection' in v))
     derived={'schema_version':document['schema_version'],
         'features':{ids[e['feature']]:remap(retained_features[e['feature']],ids) for e in retained},
         'sequence':[dict(index=i,type=e['type'],feature=ids[e['feature']]) for i,e in enumerate(retained)],
         'selections':{k:remap(document['selections'][k],ids) for k in used_selections},
         'result_bodies':[dict(body=ids[b]) for b in roots]}
+    # CRS requires selection IDs in validator-defined first-use order. Removing
+    # a branch can leave gaps even when all Body/Profile IDs were rekeyed.
+    from cadquery2crs.crs.contexts import ValidationContext
+    from cadquery2crs.crs.validation import _commit_validation_outputs
+    context=ValidationContext(selections=derived['selections'])
+    for entry in derived['sequence']:
+        fid=entry['feature'];f=derived['features'][fid];path='$.features.'+fid
+        effects=HANDLERS[f['type']].validate(f,path,context)
+        if effects.exposed_profiles:
+            context.sketches[fid]=set(effects.exposed_profiles)
+            context.profiles.update({p:(fid,f['profiles'][p]) for p in effects.exposed_profiles})
+        if 'body_outputs' in f:_commit_validation_outputs(f['body_outputs'],fid,path,context)
+        context.seen_features.add(fid)
+    selection_ids={old:f'selection_{i:06d}' for i,old in enumerate(dict.fromkeys(context.selection_use_order),1)}
+    derived=remap(derived,selection_ids);ids.update(selection_ids)
     metadata=dict(source_actions=len(document['sequence']),retained_actions=len(retained),removed_actions=len(document['sequence'])-len(retained),
         source_steps=[document['sequence'].index(e) for e in retained],id_map=ids,
         removed_profiles=removed_profiles,removed_references=removed_references,source_result_bodies=roots,

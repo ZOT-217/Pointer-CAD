@@ -1,3 +1,5 @@
+> Current dataset-production amendment: [Pruned CRS regeneration](REGENERATION.md). It supersedes historical single-terminal-STEP production constraints. EOS geometry conditioning and all accepted representation rules remain unchanged. Full regeneration is in progress, not a completed release.
+
 # Pipeline reuse and isolation
 
 **Update: the WorldDatum frame blocker below is resolved.** See [WORLD_DATUM_FRAME.md](WORLD_DATUM_FRAME.md) for the current implementation and focused ACCEPT evidence. Earlier test results and limitations below remain historical.

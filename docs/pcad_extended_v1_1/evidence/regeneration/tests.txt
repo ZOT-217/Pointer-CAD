@@ -1,0 +1,37 @@
+test_all_datums_transform_and_inverse (test_pcad_extended_datum_frame.DatumFrameTests.test_all_datums_transform_and_inverse) ... ok
+test_frozen_live_geometry_and_frame_survive_commit (test_pcad_extended_datum_frame.DatumFrameTests.test_frozen_live_geometry_and_frame_survive_commit) ... ok
+test_original_validation_retained_and_bad_source_rejected (test_pcad_extended_datum_frame.DatumFrameTests.test_original_validation_retained_and_bad_source_rejected) ... ok
+test_degrees_one_through_seven_direct_reference (test_pcad_extended_execution.ExecutionTests.test_degrees_one_through_seven_direct_reference) ... ok
+test_reference_is_unavailable_until_sketch_commit (test_pcad_extended_execution.ExecutionTests.test_reference_is_unavailable_until_sketch_commit) ... ok
+test_two_distance_chamfer_two_pairs (test_pcad_extended_execution.ExecutionTests.test_two_distance_chamfer_two_pairs) ... ok
+test_contrastive_multi_positive_and_stability (test_pcad_extended_feedback.FeedbackTests.test_contrastive_multi_positive_and_stability) ... ok
+test_free_selection_feedback_and_no_repeat_mask (test_pcad_extended_feedback.FeedbackTests.test_free_selection_feedback_and_no_repeat_mask) ... ok
+test_teacher_forcing_uses_selected_candidate_and_derived_slot (test_pcad_extended_feedback.FeedbackTests.test_teacher_forcing_uses_selected_candidate_and_derived_slot) ... ok
+test_aligned_pointer_lane (test_pcad_extended_grammar.GrammarTests.test_aligned_pointer_lane) ... ok
+test_no_snap_and_no_pd_binding (test_pcad_extended_grammar.GrammarTests.test_no_snap_and_no_pd_binding) ... ok
+test_nurbs_invalid_quantized_weights (test_pcad_extended_grammar.GrammarTests.test_nurbs_invalid_quantized_weights) ... ok
+test_remaining_targets_and_ordered_sections (test_pcad_extended_grammar.GrammarTests.test_remaining_targets_and_ordered_sections) ... ok
+test_signed_zero_and_domains (test_pcad_extended_grammar.GrammarTests.test_signed_zero_and_domains) ... ok
+test_twelve_productions_and_terminal (test_pcad_extended_grammar.GrammarTests.test_twelve_productions_and_terminal) ... ok
+test_two_body_transform_has_singleton_positives (test_pcad_extended_grammar.GrammarTests.test_two_body_transform_has_singleton_positives) ... ok
+test_datum_identity_and_face_field_isolation (test_pcad_extended_planes.PlaneTests.test_datum_identity_and_face_field_isolation) ... ok
+test_frozen_and_live_views_match (test_pcad_extended_planes.PlaneTests.test_frozen_and_live_views_match) ... ok
+test_plane_reference_role_geometry_and_commit (test_pcad_extended_planes.PlaneTests.test_plane_reference_role_geometry_and_commit) ... ok
+test_shifted_datum_guard_and_unsupported_extents (test_pcad_extended_planes.PlaneTests.test_shifted_datum_guard_and_unsupported_extents) ... ok
+test_training_and_free_generation_use_same_plane_view (test_pcad_extended_planes.PlaneTests.test_training_and_free_generation_use_same_plane_view) ... ok
+test_nonplanar_sketch_reference_is_named_filter (test_pcad_extended_production.ProductionTests.test_nonplanar_sketch_reference_is_named_filter) ... ok
+test_surface_control_net_transform_preserves_rational_geometry (test_pcad_extended_production.ProductionTests.test_surface_control_net_transform_preserves_rational_geometry) ... ok
+test_noop_and_unsafe_mirror (test_pcad_extended_pruning.PruningTests.test_noop_and_unsafe_mirror) ... ok
+test_partial_split_output_rejected (test_pcad_extended_pruning.PruningTests.test_partial_split_output_rejected) ... ok
+test_prune_unused_sketch_profiles_and_references_then_execute (test_pcad_extended_pruning.PruningTests.test_prune_unused_sketch_profiles_and_references_then_execute) ... ok
+test_remove_complete_branch_rekey_and_prefix (test_pcad_extended_pruning.PruningTests.test_remove_complete_branch_rekey_and_prefix) ... ok
+test_failed_exact_reconstruction_is_explicit (test_pcad_extended_regeneration.RegenerationTests.test_failed_exact_reconstruction_is_explicit) ... ok
+test_mirror_source_products_survive_but_not_hidden_eos_selection (test_pcad_extended_regeneration.RegenerationTests.test_mirror_source_products_survive_but_not_hidden_eos_selection) ... ok
+test_pruned_selection_ids_and_branches_are_executable (test_pcad_extended_regeneration.RegenerationTests.test_pruned_selection_ids_and_branches_are_executable) ... ok
+test_required_historical_owner_and_pointer_remain (test_pcad_extended_regeneration.RegenerationTests.test_required_historical_owner_and_pointer_remain) ... ok
+test_single_and_multiple_results_without_external_assets (test_pcad_extended_regeneration.RegenerationTests.test_single_and_multiple_results_without_external_assets) ... ok
+
+----------------------------------------------------------------------
+Ran 32 tests in 4.246s
+
+OK

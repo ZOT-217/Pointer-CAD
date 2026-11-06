@@ -1,0 +1,6 @@
+test_committed_reference_and_unused_sketch_declarations (tests.test_pcad_extended_regeneration.RegenerationTests.test_committed_reference_and_unused_sketch_declarations) ... ok
+
+----------------------------------------------------------------------
+Ran 1 test in 0.228s
+
+OK

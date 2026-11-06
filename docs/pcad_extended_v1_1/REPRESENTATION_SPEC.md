@@ -1,3 +1,5 @@
+> Current dataset-production amendment: [Pruned CRS regeneration](REGENERATION.md). It supersedes historical single-terminal-STEP production constraints. EOS geometry conditioning and all accepted representation rules remain unchanged. Full regeneration is in progress, not a completed release.
+
 # Reconciled working contract — 2026-11-06
 
 Authority provenance: the user confirmed `/mnt/afs/L202500475/PCAD_Extended_v1_1_final_design_execution.md` is the renamed Design Lock. It was re-read in full. Its on-disk contents still contain the earlier direct-WorldDatum/two-branch PlaneChoice rules. The user's explicit reconciliation instructions and the two accepted audit fixes override those conflicting clauses below. Original file is unchanged; its previously copied contents remain in commit `f3704da`.

@@ -2,11 +2,11 @@
 import argparse,json,math,os,time
 from pathlib import Path
 from collections import Counter,defaultdict
-from concurrent.futures import ProcessPoolExecutor
+from concurrent.futures import ProcessPoolExecutor,as_completed
 from pcad_extended.producer import compile_record,dump
 from pcad_extended import VERSION
 
-ROOT=Path('/mnt/afs/L202500475/derived/pcad-extended-v1.1')
+ROOT=Path('/mnt/afs/L202500475/derived/pcad-extended-v1.1/regenerated-01')
 
 def cpu_workers(requested):
     count=min(64,requested,len(os.sched_getaffinity(0)))
@@ -57,8 +57,12 @@ def worker(job):
     try: result=compile_record(row,destination)
     except Exception as exc:
         result={k:row[k] for k in ('record_key','source','split','action_count','operation_histogram')};result.update(status='filtered',reason=f'{type(exc).__name__}:{exc}')
+        stage_file=destination/'stages.json'
+        result['stages']=json.loads(stage_file.read_text()) if stage_file.exists() else {'stage':'input'}
         destination.mkdir(parents=True,exist_ok=True);dump(destination/'filter.json',result)
     result['path']=row['output_record']+'/supervision.json' if result['status']=='retained' else None
+    result['crs_path']=row['output_record']+'/pruned-crs.json' if result.get('stages',{}).get('pruned_json') else None
+    result['native_path']=row['output_record']+'/native' if result.get('stages',{}).get('native') else None
     return result
 
 def produce(manifest,output,workers):
@@ -68,7 +72,9 @@ def produce(manifest,output,workers):
     started=time.monotonic();counts=Counter()
     dump(output/'run.json',dict(format=VERSION,manifest=str(manifest.resolve()),records=len(rows),workers=workers))
     with ProcessPoolExecutor(max_workers=workers) as pool,(output/'records.jsonl').open('x') as index:
-        for result in pool.map(worker,((r,str(output)) for r in rows),chunksize=1):
+        jobs=[pool.submit(worker,(r,str(output))) for r in rows]
+        for job in as_completed(jobs):
+            result=job.result()
             index.write(json.dumps(result)+'\n');index.flush();counts[result['status']]+=1
             print(json.dumps({'completed':sum(counts.values()),'counts':dict(counts),'record_key':result['record_key'],'reason':result.get('reason')}),flush=True)
     report=dict(format=VERSION,manifest=str(manifest.resolve()),records=len(rows),workers=workers,counts=dict(counts),seconds=time.monotonic()-started)
@@ -79,12 +85,15 @@ def merge(manifests,shard_root,output):
     for shard in plan['shards']:
         folder=shard_root/f"{shard['shard']:03d}"
         complete=json.loads((folder/'complete.json').read_text());seconds+=complete['seconds']
-        manifest_rows=[json.loads(l) for l in (manifests/shard['manifest']).open()]
+        with (manifests/shard['manifest']).open() as stream:
+            manifest_rows=[json.loads(l) for l in stream]
         manifest_keys={r['record_key'] for r in manifest_rows};expected.update(manifest_keys)
-        entries=[json.loads(l) for l in (folder/'records.jsonl').open()]
+        with (folder/'records.jsonl').open() as stream:
+            entries=[json.loads(l) for l in stream]
         if len(entries)!=len(manifest_rows) or {r['record_key'] for r in entries}!=manifest_keys: raise ValueError('shard_membership_mismatch')
         for entry in entries:
-            if entry['path']: entry['path']=str((folder/entry['path']).resolve())
+            for key in ('path','crs_path','native_path'):
+                if entry.get(key): entry[key]=str((folder/entry[key]).resolve())
             rows.append(entry)
     if len(rows)!=len(expected): raise ValueError('duplicate_merged_membership')
     output.mkdir(parents=True,exist_ok=False);retained=[r for r in rows if r['status']=='retained'];filtered=[r for r in rows if r['status']=='filtered']
@@ -105,9 +114,18 @@ def merge(manifests,shard_root,output):
         max_candidate_bank=max((r['max_candidate_bank'] for r in retained),default=0),native_blocks_transformed=sum(r['native_blocks_transformed'] for r in retained),native_terminal_sampled=sum(r['native_terminal_sampled'] for r in retained),
         native_seconds=sum(r['native_seconds'] for r in retained),summed_shard_wall_seconds=seconds,records_per_summed_shard_second=len(rows)/seconds if seconds else 0)
     report['pruned_actions']=sum(r['pruned_actions'] for r in retained)
+    report['stages']={stage:sum(bool(r.get('stages',{}).get(stage)) for r in rows) for stage in ('pruned_json','native','supervision')}
+    report['stage_filters']={stage:dict(Counter(r['reason'] for r in filtered if r.get('stages',{}).get('stage')==stage)) for stage in ('input','pruning','native','supervision')}
+    report['multi_result']={stage:sum(bool(r.get('stages',{}).get(stage)) and r.get('stages',{}).get('result_bodies',0)>1 for r in rows) for stage in ('pruned_json','native','supervision')}
+    report['native_blocks_sampled']=sum(r.get('stages',{}).get('native_blocks',0) for r in rows)
+    for stage,key in (('pruned_json','crs_path'),('native','native_path')):
+        for split in ('train','val','test'):
+            selected=sorted((r for r in rows if r['split']==split and r.get(key)),key=lambda r:r['record_key'])
+            (output/f'{split}_{stage}.jsonl').write_text(''.join(json.dumps(r)+'\n' for r in selected))
     record_lengths=sorted(r['tokens'] for r in retained)
     report['record_token_quantiles']={str(q):record_lengths[min(len(record_lengths)-1,int((len(record_lengths)-1)*q))] if record_lengths else 0 for q in (0,.5,.9,.95,.99,1)}
-    report['native_blocks_per_worker_second']=(report['native_blocks_transformed']+report['native_terminal_sampled'])/report['native_seconds'] if report['native_seconds'] else 0
+    report['native_seconds']=sum(r.get('stages',{}).get('native_seconds',0) for r in rows)
+    report['native_blocks_per_worker_second']=report['native_blocks_sampled']/report['native_seconds'] if report['native_seconds'] else 0
     dump(output/'report.json',report);(output/'filtered.jsonl').write_text(''.join(json.dumps(r)+'\n' for r in filtered));dump(output/'complete.json',{'format':VERSION,'records':len(rows),'retained':len(retained),'shards':len(plan['shards'])});return report
 
 def main():

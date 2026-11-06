@@ -1,3 +1,5 @@
+> Current dataset-production amendment: [Pruned CRS regeneration](REGENERATION.md). It supersedes historical single-terminal-STEP production constraints. EOS geometry conditioning and all accepted representation rules remain unchanged. Full regeneration is in progress, not a completed release.
+
 # Manual production and local experiment runbook
 
 **Current production follow-up:** the user stopped the first batch. Use the corrected revision and a fresh output root, as described in [PRODUCTION_FIX.md](PRODUCTION_FIX.md). Old partial shards are retained for diagnosis and must not be mixed into the retry. The existing WorldDatum implementation remains accepted.

@@ -1,0 +1,66 @@
+[
+  {
+    "record_key": "ADSKAILab-Zero-To-CAD-100k__7fc2996da6c6b213__arrow-row__test__08219__884c2251-1ebb-625a-2d67-673593fc14e9",
+    "samples": [
+      {
+        "action": "Sketch",
+        "embeddings": 3,
+        "owners": 0,
+        "pointer_targets": 1
+      },
+      {
+        "action": "ExtrudeFeature",
+        "embeddings": 4,
+        "owners": 0,
+        "pointer_targets": 1
+      },
+      {
+        "action": "End",
+        "embeddings": 31,
+        "owners": 1,
+        "pointer_targets": 0
+      }
+    ]
+  },
+  {
+    "record_key": "cadevolve:cadevolve-100k-001af3faeb43379b105ed04e",
+    "samples": [
+      {
+        "action": "Sketch",
+        "embeddings": 3,
+        "owners": 0,
+        "pointer_targets": 0
+      },
+      {
+        "action": "ExtrudeFeature",
+        "embeddings": 4,
+        "owners": 0,
+        "pointer_targets": 1
+      },
+      {
+        "action": "ChamferFeature",
+        "embeddings": 23,
+        "owners": 1,
+        "pointer_targets": 4
+      },
+      {
+        "action": "FilletFeature",
+        "embeddings": 58,
+        "owners": 2,
+        "pointer_targets": 8
+      },
+      {
+        "action": "FilletFeature",
+        "embeddings": 117,
+        "owners": 3,
+        "pointer_targets": 8
+      },
+      {
+        "action": "End",
+        "embeddings": 200,
+        "owners": 4,
+        "pointer_targets": 0
+      }
+    ]
+  }
+]
