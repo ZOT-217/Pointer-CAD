@@ -7,6 +7,7 @@ import numpy as np
 from scripts.mixed500k_asset_reader import read_json,read_bytes,open_native
 from . import VERSION
 from .normalization import normalize
+from .datum_frame import validate_feature
 from .pruning import prune,remap_bindings,prefix_native,remap
 from .encoder import Encoder
 from .grammar import encode,parse,tokens_from_ids,BANK_KINDS
@@ -68,7 +69,7 @@ def compile_record(row,destination):
             original=normalized['features'][entry['feature']]
             recorded={**feature,**{k:original[k] for k in ('name','body_outputs','bounding_box') if k in original}}
             handler=HANDLERS[feature['type']]
-            handler.validate_structure(recorded,'$.action');handler.validate(recorded,'$.action',validation)
+            handler.validate_structure(recorded,'$.action');validate_feature(handler,recorded,'$.action',validation,metadata['global'])
             fid=entry['feature'];validation.seen_features.add(fid)
             if feature['type']=='Sketch':
                 validation.sketches[fid]=set(feature['profiles'])
@@ -94,7 +95,7 @@ def compile_record(row,destination):
                     blocks[block]=info
             arrays,declared=declared_arrays(state.profile_data,state.reference_data)
             np.savez_compressed(native/f'declared-{step:06d}.npz',**arrays)
-            snapshot={'step_index':step,'owners':owners,'candidate_banks':banks,**declared}
+            snapshot={'step_index':step,'global_transform':metadata['global'],'owners':owners,'candidate_banks':banks,**declared}
             snapshot['parameter_candidates']=parameter_candidates
             dump(native/f'state-{step:06d}.json',snapshot);native_seconds+=time.monotonic()-begin
             actions.append({**payload,'action_index':step,'operation':entry['type'],'snapshot':f'native/state-{step:06d}.json'})
@@ -106,7 +107,7 @@ def compile_record(row,destination):
             raise ValueError('unsupported_asset:terminal_multiple_or_unselected_unsampled_bodies')
         begin=time.monotonic();block='terminal';new_body_native(row,missing[0],metadata['global'],native/block);latest_owner[missing[0]]=block;native_seconds+=time.monotonic()-begin
     terminal,_=encode(encoder.terminal(),terminal=True);step=len(actions)
-    dump(native/f'state-{step:06d}.json',dict(step_index=step,owners=[dict(owner=b,block=latest_owner[b]) for b in all_bodies],candidate_banks={kind:[] for kind in BANK_KINDS},profiles={},references={},parameter_candidates=[]))
+    dump(native/f'state-{step:06d}.json',dict(step_index=step,global_transform=metadata['global'],owners=[dict(owner=b,block=latest_owner[b]) for b in all_bodies],candidate_banks={kind:[] for kind in BANK_KINDS},profiles={},references={},parameter_candidates=[]))
     terminal.update(action_index=step,operation='End',snapshot=f'native/state-{step:06d}.json')
     output=dict(format=VERSION,record_key=row['record_key'],source=row['source'],split=row['split'],identity=row['identity'],normalization=metadata,pruning=pruning,
         actions=actions,end=terminal,assets={'rgb':row['assets']['rgb']})

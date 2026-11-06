@@ -20,17 +20,18 @@ def write_live_snapshot(state, root):
     arrays,declared=declared_arrays(profiles,state.context.references)
     np.savez_compressed(root/f'declared-{state.step_index:06d}.npz',**arrays)
     banks,parameters=candidate_snapshot(state)
-    snapshot=dict(step_index=state.step_index,owners=owners,**declared,
+    snapshot=dict(step_index=state.step_index,global_transform=state.global_transform,owners=owners,**declared,
         candidate_banks=banks,
         parameter_candidates=parameters)
     (root/f'state-{state.step_index:06d}.json').write_text(json.dumps(snapshot))
     return snapshot
 
 
-def rollout(model,inputs,output,max_actions=128,max_tokens=8192):
+def rollout(model,inputs,output,*,global_transform,max_actions=128,max_tokens=8192):
     """No target actions, slots, selections, or future states are accepted."""
     output=Path(output);output.mkdir(parents=True,exist_ok=False)
-    state=State();model.eval()
+    state=State(global_transform=global_transform);model.eval()
+    (output/'normalization.json').write_text(json.dumps({'global':global_transform},indent=2))
     with (output/'events.jsonl').open('x') as events:
         for _ in range(max_actions+1):
             snapshot=write_live_snapshot(state,output/'native')

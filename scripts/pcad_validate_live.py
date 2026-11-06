@@ -14,7 +14,7 @@ def main():
         def generate(self,inputs,snapshot,root,**kwargs):
             payload=next(actions)
             return payload['value_ids'],payload['pointer_values'],None
-    state,bodies=rollout(FixedTokens(),{},a.output)
+    state,bodies=rollout(FixedTokens(),{},a.output,global_transform=record['normalization']['global'])
     encoder=GeometryEncoder().eval();counts=[]
     with torch.no_grad():
         for path in sorted((a.output/'native').glob('state-*.json')):

@@ -17,7 +17,7 @@ def run(row):
         source,pruning=prune(source);binding=remap_bindings(binding,pruning)
         normalized,metadata=normalize(source)
         encoder=Encoder(normalized,metadata,binding)
-        state=State();actions=[];evidence=[]
+        state=State(global_transform=metadata['global']);actions=[];evidence=[]
         for step,entry in enumerate(source['sequence']):
             payload,tree=encode(encoder.action(entry['feature']))
             state,feature=execute(payload['value_ids'],{e['position']:e['key'] for e in payload['pointer_targets']},state)

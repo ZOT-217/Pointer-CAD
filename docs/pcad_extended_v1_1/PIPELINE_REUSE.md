@@ -1,5 +1,7 @@
 # Pipeline reuse and isolation
 
+**Update: the WorldDatum frame blocker below is resolved.** See [WORLD_DATUM_FRAME.md](WORLD_DATUM_FRAME.md) for the current implementation and focused ACCEPT evidence. Earlier test results and limitations below remain historical.
+
 Current field-specific plane views, exact `NA` sidecars and production blocker are documented in [CONTRACT_RECONCILIATION.md](CONTRACT_RECONCILIATION.md). The component inventory below is retained from the earlier delivery.
 
 Implementation is isolated in `/mnt/afs/L202500475/Pointer-CAD-pcad-extended-v1_1`, branch `feature/pcad-extended-v1_1`, based on v1 commit `6771e7c` (which already includes aligned `<na>` sidecars). The initial clean source lineage is `c0641eeee813bcafee3930adaea22005d7843b21`. The active v1.1 path does not use old text codecs or migrate checkpoints. The earlier worktree and Integration session are unchanged.

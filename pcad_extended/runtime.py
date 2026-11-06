@@ -11,9 +11,10 @@ from cadquery2crs.crs.contexts import ReconstructionContext, ValidationContext
 from cadquery2crs.crs.features import REGISTRY as HANDLERS
 from cadquery2crs.crs.reconstruction import execute_feature, _body_is_valid
 from cadquery2crs.crs.geometry.frame import active_bbox
-from cadquery2crs.crs.geometry.selection import selection_key, plane3d_from_frame, world_datum_geometry
+from cadquery2crs.crs.geometry.selection import selection_key, plane3d_from_frame
 from cadquery2crs.runtime import CandidateRegistry, ProfileState, SketchReferenceState, CandidateKey
 from cadquery2crs.representation.ir import RefKind
+from .datum_frame import identity_transform,model_datum,validate_feature
 from .grammar import OP_NAMES, parse, tokens_from_ids,TOKEN_KIND,BANK_KINDS,plane_field,bank_name
 from .geometry import point, xyz, unit, frame, decode_cs, curve, plane_geometry, CS_AXES
 
@@ -36,6 +37,7 @@ class State:
     body_graph: dict = field(default_factory=dict)
     features: dict = field(default_factory=dict)
     sequence: tuple = ()
+    global_transform: dict = field(default_factory=identity_transform)
     def __post_init__(self): self.registry=CandidateRegistry(self,self.context.bodies)
     @property
     def step_index(self): return len(self.sequence)
@@ -55,7 +57,7 @@ class State:
                 candidates=[c for c in candidates if 'feature_input' in self.context.references[c.key.owner]['roles']]
         if slot=='FACE' and tuple(field)==('<ss>','plane'):
             candidates.extend(SimpleNamespace(key=CandidateKey(RefKind.WORLD_DATUM,name,0),
-                geometry=world_datum_geometry(name),metadata={}) for name in ('XY','YZ','XZ'))
+                geometry=model_datum(name,self.global_transform),metadata={}) for name in ('XY','YZ','XZ'))
         return tuple(candidates)
     def bind(self,slot,key,field=()):
         matches=[c for c in self.bank(slot,field) if key_dict(c)==key]
@@ -222,8 +224,8 @@ def commit(feature,selections,state):
     for old_id,old in state.features.items():
         if old['type']=='Sketch':
             vc.sketches[old_id]=set(old['profiles']);vc.profiles.update({p:(old_id,g) for p,g in old['profiles'].items()})
-    handler.validate_structure(recorded,'$.action');handler.validate(recorded,'$.action',vc)
-    return State(context,active,graph,{**state.features,fid:recorded},(*state.sequence,dict(index=state.step_index,type=feature['type'],feature=fid)))
+    handler.validate_structure(recorded,'$.action');validate_feature(handler,recorded,'$.action',vc,state.global_transform)
+    return State(context,active,graph,{**state.features,fid:recorded},(*state.sequence,dict(index=state.step_index,type=feature['type'],feature=fid)),state.global_transform)
 
 
 def execute(ids,selected,state,terminal=False):

@@ -11,7 +11,7 @@ from scripts.pcad_train import visual_inputs
 def main():
     p=argparse.ArgumentParser()
     p.add_argument('--checkpoint',type=Path,required=True)
-    p.add_argument('--record',type=Path,required=True,help='supervision.json; only assets.rgb is read')
+    p.add_argument('--record',type=Path,required=True,help='supervision.json; reads assets.rgb and normalization.global only')
     p.add_argument('--output',type=Path,required=True)
     p.add_argument('--max-actions',type=int,default=128)
     a=p.parse_args();saved=torch.load(a.checkpoint,map_location='cpu',weights_only=True)
@@ -19,9 +19,10 @@ def main():
     cfg=saved['config'];model=build_model(cfg['model'],cfg['device'],gradient_checkpointing=False)
     result=model.load_state_dict(saved['model'],strict=False)
     if result.unexpected_keys: raise ValueError(result.unexpected_keys)
-    images={'assets':{'rgb':json.loads(a.record.read_text())['assets']['rgb']}}
+    record=json.loads(a.record.read_text())
+    images={'assets':{'rgb':record['assets']['rgb']}}
     inputs=visual_inputs(load_processor(cfg['model']),images,cfg['device'])
-    state,bodies=rollout(model,inputs,a.output,max_actions=a.max_actions)
+    state,bodies=rollout(model,inputs,a.output,global_transform=record['normalization']['global'],max_actions=a.max_actions)
     print(json.dumps({'actions':state.step_index,'result_bodies':bodies}))
 
 if __name__=='__main__':main()

@@ -1,8 +1,6 @@
 # Manual production and local experiment runbook
 
-**Current reconciliation:** see [CONTRACT_RECONCILIATION.md](CONTRACT_RECONCILIATION.md). WorldDatum normal-offset mapping remains BLOCKED. Earlier reports and compiled sidecars are historical; they do not establish acceptance of the amended grammar.
-
-**2026-11-06 audit status: not a lock-compliant production release.** See [audit remediation and unresolved WorldDatum convention](AUDIT_REMEDIATION.md). Do not launch the eight ACP jobs until that issue is resolved and the changed route is verified. The original evidence below remains historical.
+**WorldDatum frame reconciliation is resolved:** see [WORLD_DATUM_FRAME.md](WORLD_DATUM_FRAME.md). Historical compiled sidecars and snapshots do not implement the amended contract and must not be treated as current training inputs. No production jobs or asset regeneration were run for this fix.
 
 Worktree: `/mnt/afs/L202500475/Pointer-CAD-pcad-extended-v1_1`. Run commands there unless the command uses an absolute script path. ACP jobs are submitted manually by the user; none have been launched by this implementation.
 
@@ -98,7 +96,7 @@ scripts/run_pcad.sh --model -m scripts.pcad_infer \
   --output outputs/pcad_extended_v1_1/free-rollout-01 --max-actions 16
 ```
 
-Only source RGB conditioning is read from that record. Generated tokens/selected candidates drive actual execution; committed generated geometry supplies subsequent Native. Errors stop with retained event logs, without repair or substitution. Successful smoke and fixed-token live-bridge evidence do not establish learned free-rollout quality.
+Source RGB conditioning and the existing `normalization.global` transform are read from that record; no target actions or future geometry are supplied. The transform is required explicitly by `rollout()` and written to `normalization.json` alongside normalized generated CRS. Consumers validating that CRS must retain the sidecar and use the frame-aware adapter (or convert geometry back to the source frame). Generated tokens/selected candidates drive actual execution; committed generated geometry supplies subsequent Native. Errors stop with retained event logs, without repair or substitution. Successful smoke and fixed-token live-bridge evidence do not establish learned free-rollout quality.
 
 ## Bounded reproduction only when needed
 

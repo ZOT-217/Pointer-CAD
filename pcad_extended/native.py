@@ -117,6 +117,7 @@ class FrozenState:
     bind=State.bind
     def __init__(self,data,document,normalization):
         self.data=data;self.step_index=data['step_index'];self.normalization=normalization
+        self.global_transform=normalization['global']
         self.profile_data,self.reference_data=declared_features(document,normalization,self.step_index)
         self.context=SimpleNamespace(profiles=self.profile_data,references=self.reference_data,selections={})
     def candidates(self,kind,include_historical=True):

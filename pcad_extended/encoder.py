@@ -1,6 +1,7 @@
 """Certified CRS fields → frozen grammar trees. Reuse identity proofs only."""
 import numpy as np
-from .geometry import tagged as T, curve_tree, xyz, unit, point, encode_cs
+from .geometry import tagged as T, curve_tree, xyz, unit, encode_cs
+from .datum_frame import model_datum
 from .grammar import OP_NAMES, encode,POINTER_TOKENS
 
 
@@ -38,13 +39,10 @@ class Encoder:
         if source=='WorldDatum':
             if kind!='PLANE' or not path.endswith('.reference_plane'):
                 raise ValueError('unsupported_variant:WorldDatum_outside_Sketch_PlaneChoice')
-            from cadquery2crs.crs.geometry.selection import world_datum_geometry,geometry_equivalent
+            from cadquery2crs.crs.geometry.selection import geometry_equivalent
             name=use['source']['name'];geometry=self.doc['selections'][use['selection']]['geometry']
-            # A plane's origin can move tangentially without changing its locus.
-            # Canonicalize only that redundant component; never drop a normal offset.
-            n=unit(geometry['normal']);canonical=dict(geometry,origin=point(n*np.dot(xyz(geometry['origin']),n)))
-            if not geometry_equivalent(canonical,world_datum_geometry(name)):
-                raise ValueError('normalization:WorldDatum_shift_requires_source_preserving_mapping:'+name)
+            if not geometry_equivalent(geometry,model_datum(name,self.normalization['global'])):
+                raise ValueError('normalization:WorldDatum_geometry_mismatch:'+name)
             return choice('<pface>',key('WORLD_DATUM',name))
         candidate=self.pointer(use,path,kind)
         return choice(POINTER_TOKENS[candidate['kind']],candidate)

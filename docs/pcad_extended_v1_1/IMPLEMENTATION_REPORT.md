@@ -1,5 +1,7 @@
 # PCAD Extended v1.1 implementation report
 
+**Update: the WorldDatum frame blocker below is resolved.** See [WORLD_DATUM_FRAME.md](WORLD_DATUM_FRAME.md) for the current implementation and focused ACCEPT evidence. Earlier test results and limitations below remain historical.
+
 **Current reconciliation:** see [CONTRACT_RECONCILIATION.md](CONTRACT_RECONCILIATION.md). WorldDatum normal-offset mapping remains BLOCKED. Earlier reports and compiled sidecars are historical; they do not establish acceptance of the amended grammar.
 
 **2026-11-06 audit status: not a lock-compliant production release.** See [audit remediation and unresolved WorldDatum convention](AUDIT_REMEDIATION.md). Do not launch the eight ACP jobs until that issue is resolved and the changed route is verified. The original evidence below remains historical.

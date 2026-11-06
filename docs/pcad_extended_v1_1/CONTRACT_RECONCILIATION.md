@@ -1,4 +1,6 @@
-# Representation-contract reconciliation — BLOCKED
+# Historical representation-contract reconciliation — bf46d16
+
+**Update: the WorldDatum frame blocker below is resolved.** See [WORLD_DATUM_FRAME.md](WORLD_DATUM_FRAME.md) for the current implementation and focused ACCEPT evidence. Earlier test results and limitations below remain historical.
 
 Date: 2026-11-06. Base: `f3704dac4561aa0dfc59848ce4eaa2632524e62b`, following `989d56a0fe8b6b5bdbf68bf8ab831b35442b62b0`. The two accepted audit fixes remain intact: only Fillet/EqualDistance Chamfer edge lists receive remaining-positive supervision; unused Sketch Profiles/References are pruned before derived rekeying.
 

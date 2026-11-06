@@ -14,7 +14,7 @@ from pcad_extended.native import transform_arrays
 
 def main():
     p=argparse.ArgumentParser();p.add_argument('--manifest',type=Path,required=True);p.add_argument('--record',type=int,required=True);p.add_argument('--output',type=Path,required=True);a=p.parse_args()
-    row=json.loads(a.manifest.read_text().splitlines()[a.record]);doc,pruning=prune(read_json(row['assets']['crs']));normalized,metadata=normalize(doc);b=read_json(row['assets']['native_v2']['execution_bindings.json']);encoder=Encoder(normalized,metadata,remap_bindings(b,pruning));state=State();checks=[];max_distance=0.
+    row=json.loads(a.manifest.read_text().splitlines()[a.record]);doc,pruning=prune(read_json(row['assets']['crs']));normalized,metadata=normalize(doc);b=read_json(row['assets']['native_v2']['execution_bindings.json']);encoder=Encoder(normalized,metadata,remap_bindings(b,pruning));state=State(global_transform=metadata['global']);checks=[];max_distance=0.
     with open_native(row) as archive:
         for step,entry in enumerate(doc['sequence']):
             source_step=pruning['source_steps'][step]

@@ -69,12 +69,14 @@ class PlaneTests(unittest.TestCase):
     def test_shifted_datum_guard_and_unsupported_extents(self):
         from pcad_extended.encoder import Encoder
         from cadquery2crs.crs.geometry.selection import world_datum_geometry
-        datum=world_datum_geometry('XY');datum['origin']={'x':.2,'y':.3,'z':0.}
-        doc={'selections':{'s':{'geometry':datum}}};encoder=Encoder(doc,{},{})
+        from pcad_extended.datum_frame import model_datum
+        transform={'center':[.2,.3,.4],'scale':2.}
+        datum=model_datum('XY',transform)
+        doc={'selections':{'s':{'geometry':datum}}};encoder=Encoder(doc,{'global':transform},{})
         use={'selection':'s','source':{'type':'WorldDatum','name':'XY'}}
         self.assertEqual(encoder.reference(use,'$.features.sketch_000001.reference_plane','PLANE')['tag'],'<pface>')
-        datum['origin']['z']=.25
-        with self.assertRaisesRegex(ValueError,'WorldDatum_shift_requires_source_preserving_mapping'):
+        datum['origin']['z']+=.25
+        with self.assertRaisesRegex(ValueError,'WorldDatum_geometry_mismatch'):
             encoder.reference(use,'$.features.sketch_000001.reference_plane','PLANE')
         with self.assertRaisesRegex(ValueError,'unsupported_variant:ToEntityExtentDefinition'):
             encoder.side({'type':'ToEntityExtentDefinition'},'$.extent')
@@ -84,23 +86,23 @@ class PlaneTests(unittest.TestCase):
         self.assertNotIn('<from>',REGISTRY['Start'][1])
 
     def test_training_and_free_generation_use_same_plane_view(self):
-        snapshot_banks,parameters=candidate_snapshot(State());keys=snapshot_banks[bank_name('FACE',FIELD)]
+        snapshot_banks,parameters=candidate_snapshot(State(global_transform={'center':[.2,-.3,.4],'scale':2.}));keys=snapshot_banks[bank_name('FACE',FIELD)]
         features=GeometryEncoder().eval()('.',dict(owners=[],profiles={},references={},parameter_candidates=parameters,step_index=0))
         for key in keys:
             self.assertEqual(features[key_string(key)].shape,(128,))
             self.assertTrue(torch.isfinite(features[key_string(key)]).all())
         class Geometry(nn.Module):
-            def forward(self,*args):return {key_string(k):torch.eye(128)[i] for i,k in enumerate(keys)}
+            def forward(self,*args):return features
         model=PCADModel(Backbone());model.geometry=Geometry();inputs={'input_ids':torch.tensor([[0]])}
         payload,_=encode(sketch({'tag':'<pface>','value':keys[0]}));payload['operation']='Sketch'
         snapshot={'candidate_banks':snapshot_banks};seen=[]
         def forward(backbone,embeddings,*args):return SimpleNamespace(last_hidden_state=embeddings)
         def score(h,bank):
-            seen.append(bank.detach().clone());return bank[:,0]*10
+            seen.append(bank.detach().clone());return torch.arange(len(bank),0,-1,dtype=bank.dtype)
         with patch('models.crs_pointercad.backbone_qwen35.position_ids',return_value=None),patch('models.crs_pointercad.backbone_qwen35.language_forward',side_effect=forward),patch.object(model,'score',side_effect=score):
             loss,details=model.action_loss(inputs,payload,snapshot,'.',return_details=True)
             self.assertTrue(torch.isfinite(loss));loss.backward()
-            expected=model.value_embedding.weight[TOKEN_ID['<pface>']]+model.feedback(torch.eye(128)[0])
+            expected=model.value_embedding.weight[TOKEN_ID['<pface>']]+model.feedback(features[key_string(keys[0])])
             torch.testing.assert_close(details['inputs'][2],expected)
             plan=iter(payload['value_ids']);model.eval()
             class Head(nn.Module):
