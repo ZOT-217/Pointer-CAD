@@ -1,8 +1,6 @@
-# Historical representation-contract reconciliation — bf46d16
+# Representation-contract reconciliation — ACCEPTED
 
-**Update: the WorldDatum frame blocker below is resolved.** See [WORLD_DATUM_FRAME.md](WORLD_DATUM_FRAME.md) for the current implementation and focused ACCEPT evidence. Earlier test results and limitations below remain historical.
-
-Date: 2026-11-06. Base: `f3704dac4561aa0dfc59848ce4eaa2632524e62b`, following `989d56a0fe8b6b5bdbf68bf8ab831b35442b62b0`. The two accepted audit fixes remain intact: only Fillet/EqualDistance Chamfer edge lists receive remaining-positive supervision; unused Sketch Profiles/References are pruned before derived rekeying.
+**Current status (2026-11-06): READY FOR PRODUCTION.** The WorldDatum frame implementation at `2e40564` is accepted; the fresh producer and actual Qwen checks now pass. See [release evidence](RELEASE_FINALIZATION.md). All previous BLOCKED conclusions at `bf46d16` are historical and superseded. The accepted positive-set and Sketch pruning fixes remain unchanged.
 
 ## Authority
 
@@ -17,26 +15,22 @@ The user identified `/mnt/afs/L202500475/PCAD_Extended_v1_1_final_design_executi
 - ToEntity extents and FromEntity starts are removed from executable productions; source encoding returns named unsupported-variant errors. Runtime support was not expanded. Existing label IDs (`<to>`, `<from>`, `<ch>`) remain reserved; vocabulary remains 96 labels + 1024 bins.
 - Each `<cref>` consumes its own `<end>` and the surrounding reference list consumes another; the last declaration ends with `<end><end><es>`. Exact sidecar padding is now `NA`, outside vocabulary/loss/feedback. There is no `<na>` compatibility path. Historical compiled supervision must not be passed to the amended trainer.
 
-## Source-preserving datum mapping and exact blocker
+## Accepted source-preserving datum mapping
 
-For global p′=s(p−c), a source datum plane with unit normal n and n·p=0 becomes n·p′=−s(n·c).
+For p_model = scale × (p_source − center), all three source datum geometries are transformed with the existing record transform before candidate encoding. `CandidateKey(WORLD_DATUM, name)` remains immutable. Teacher forcing, inference and selected-candidate feedback share the normalized geometry. Encoder compares against that same transformed datum. Lowerer preserves the original WorldDatum source; a local validation adapter inverse-transforms the comparison geometry and calls the original CRS source validator. Native and B-Rep transforms are unchanged. Details and prior real encode→decode→execute evidence: [WORLD_DATUM_FRAME.md](WORLD_DATUM_FRAME.md).
 
-When this normal offset is zero within CRS geometry tolerance, the origin's tangential movement is redundant. Encoder canonicalizes only the plane origin's tangential component and emits `<pface>` with the original datum key. Lowerer records the canonical WorldDatum selection; normal CRS structure/source validation runs unchanged. Source records, normalized selection dictionaries and canonical assets are not rewritten.
+### Historical bf46d16 blocker (superseded)
 
-A nonzero normal offset cannot be represented by the three fixed model-origin datums and existing two-component in-plane SketchCS origin. Replacing the selected plane with the fixed origin plane changes geometry. Labelling a transformed plane WorldDatum fails the existing CRS source validator. A translated-datum candidate representation would additionally require an agreed transform available consistently to free inference and a CRS source lowering rule. This task does not introduce such conditioning, change global normalization, weaken validation or silently emit `<cplane>`/ResolvedGeometry.
+The previous fixed-origin implementation could not represent test08219's normalized XY plane at z = −0.17777777777777778 and reported BLOCKED. Its [diagnostic](evidence/reconciliation/normal-offset-blocker.json) records that historical failure; it is not the current behavior. `2e40564` resolved the frame mismatch without changing normalization, source identity or validation semantics. Fresh production and Qwen evidence now verify this same record.
 
-Concrete existing test08219: center `(0, −3.4694e−18, 0.004)`, scale `44.44444444444444`; its source XY plane becomes `z′=−0.17777777777777778`. CRS rejects it with `selection_source_mismatch: selection geometry differs from WorldDatum geometry`. Encoder now reports `normalization:WorldDatum_shift_requires_source_preserving_mapping:XY` before token emission. [Exact geometry and errors](evidence/reconciliation/normal-offset-blocker.json). This record was read and statically validated, not OCC-replayed.
-
-**Decision: BLOCKED.** Fixed-origin datum routing is implemented and tested, but there is no approved general source-preserving mapping for normal-offset cases under the current centered normalization and frozen CRS contract. Acceptance requires an explicit contract decision on this conflict; the code does not hide it with a direct-plane fallback or claim corpus retention.
-
-## Bounded evidence
+## Historical bounded evidence at bf46d16
 
 [22 focused tests pass](evidence/reconciliation/tests.txt): accepted audit regressions, WorldDatum identity/isolation, ordinary B-Rep Face selection, committed Plane-reference geometry/role filtering, `<caxis>` construction, reference-list termination, `NA`, unsupported variants, frozen/live view equality, and identical teacher-forced/free-generation datum scoring banks and actual feedback. Model-routing tests use the real PCADModel assembly with a tiny deterministic CPU backbone. They are not a Qwen/GPU smoke or learned-generation result.
 
-Exactly one real record received a full normalized encode→decode→execute pass in this reconciliation: validation04342 (Sketch→Revolve→Fillet). Its nonzero center `(0,0,0.055)` and scale `18.181818181818183` move the XZ origin within its plane. The Sketch emits `<pface>` with WORLD_DATUM/XZ, CRS records `WorldDatum: XZ`, all three actions execute and final live Body is `body_000002`. [Evidence](evidence/reconciliation/real-execution.json). The other source record above establishes the normal-offset blocker with validation only. A preliminary first-Sketch probe on validation04342 exposed CRS's strict origin comparison before tangential canonicalization; its local diagnostic output remains on AFS, but it is not an additional full replay.
+Exactly one real record received a full normalized encode→decode→execute pass in this reconciliation: validation04342 (Sketch→Revolve→Fillet). Its nonzero center `(0,0,0.055)` and scale `18.181818181818183` move the XZ origin within its plane. The Sketch emits `<pface>` with WORLD_DATUM/XZ, CRS records `WorldDatum: XZ`, all three actions execute and final live Body is `body_000002`. [Evidence](evidence/reconciliation/real-execution.json). At that historical revision, test08219 established the then-unresolved normal-offset blocker with validation only. A preliminary first-Sketch probe on validation04342 exposed CRS's strict origin comparison before tangential canonicalization; its local diagnostic output remains on AFS, but it is not an additional full replay.
 
-No 31-record pilot, corpus scan, Native/RGB/PointCloud regeneration, full-corpus OCC replay, GPU training, ACP job or AOSS publication was run. Existing terminal Native cost/coverage limitations remain unchanged. Old 21/31 production counts and Qwen smoke are historical, not recomputed acceptance evidence for this amended contract. The prepared production/microfit commands remain on hold; historical sidecars and snapshots are not compatible with this revision.
+No 31-record pilot, corpus scan, Native/RGB/PointCloud regeneration, full-corpus OCC replay, GPU training, ACP job or AOSS publication was run. Existing terminal Native cost/coverage limitations remain unchanged. Old 21/31 production counts and Qwen smoke are historical, not recomputed acceptance evidence for this amended contract. That production hold is now lifted by the release evidence. Historical sidecars and snapshots remain excluded; the current microfit uses newly compiled Train data.
 
-## Exact changed files
+## Current release evidence and changed files
 
-See [CHANGED_FILES.txt](CHANGED_FILES.txt), listing the source, tests, documentation and bounded evidence changed relative to `f3704da`. Use `git show --name-only --format= HEAD` to verify the committed list. `pcad_extended/pruning.py`, its accepted pruning regression, and the approved `S/U` list definitions/operation assignments were not changed.
+The release check passes 25 focused tests, compiles test08219, reads all three snapshots and performs two actual Qwen forward/backward passes. See [release evidence](RELEASE_FINALIZATION.md) and [exact finalization file list](CHANGED_FILES.txt). No full pilot was repeated. Use `git show --name-only --format= HEAD` for the committed list.

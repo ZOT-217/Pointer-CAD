@@ -7,11 +7,10 @@
   "lambda_pointer": 1.0,
   "world_size": 1,
   "records": [
-    "/mnt/afs/L202500475/Pointer-CAD-pcad-extended-v1_1/outputs/pcad_extended_v1_1/compiled-01/records/000022",
-    "/mnt/afs/L202500475/Pointer-CAD-pcad-extended-v1_1/outputs/pcad_extended_v1_1/compiled-01/records/000018"
+    "/mnt/afs/L202500475/Pointer-CAD-pcad-extended-v1_1/outputs/pcad_extended_v1_1/release-final-01/train04851"
   ],
   "smoke_actions": [
-    3,
-    6
+    0,
+    1
   ]
 }

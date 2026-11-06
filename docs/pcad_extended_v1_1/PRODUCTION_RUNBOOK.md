@@ -1,6 +1,6 @@
 # Manual production and local experiment runbook
 
-**WorldDatum frame reconciliation is resolved:** see [WORLD_DATUM_FRAME.md](WORLD_DATUM_FRAME.md). Historical compiled sidecars and snapshots do not implement the amended contract and must not be treated as current training inputs. No production jobs or asset regeneration were run for this fix.
+**READY FOR PRODUCTION (2026-11-06):** Fresh producer/DataLoader and actual Qwen checks pass; see [release evidence](RELEASE_FINALIZATION.md). WorldDatum frame reconciliation is accepted: see [WORLD_DATUM_FRAME.md](WORLD_DATUM_FRAME.md). Historical compiled sidecars and snapshots do not implement the amended contract and must not be treated as current training inputs. No production jobs or canonical asset regeneration were run for this finalization.
 
 Worktree: `/mnt/afs/L202500475/Pointer-CAD-pcad-extended-v1_1`. Run commands there unless the command uses an absolute script path. ACP jobs are submitted manually by the user; none have been launched by this implementation.
 
@@ -75,7 +75,7 @@ The publisher requires a merged v1.1 completion marker and refuses an existing d
 
 ## Local single-device micro-overfit
 
-`configs/pcad_extended_v1_1/microfit.json` uses local Qwen3.5-2B, rank-8 language LoRA, lambda_pointer=1 and already compiled train04212 (Chamfer) and train04851 (Sweep) records. It is independent of full production. Current confirmed device is one **H100 MIG 3g.40gb** allocation. The actual two-pass smoke succeeded; optimizer training has not started.
+`configs/pcad_extended_v1_1/microfit.json` uses local Qwen3.5-2B, rank-8 language LoRA, lambda_pointer=1 and freshly compiled train04851 (Sketch/Sweep) at `outputs/pcad_extended_v1_1/release-final-01/train04851`. It is independent of full production. Current confirmed device is one **H100 MIG 3g.40gb** allocation. The actual two-pass smoke succeeded; optimizer training has not started.
 
 ```bash
 mkdir -p outputs/pcad_extended_v1_1/microfit-01
@@ -85,14 +85,14 @@ scripts/run_pcad.sh --model -m scripts.pcad_train \
   > outputs/pcad_extended_v1_1/microfit-01/console.log 2>&1
 ```
 
-This runs 100 single-action optimizer steps cycling over both records, including their `<em>` events, and saves `microfit.pt`, metrics and full console logs. `--smoke` instead selects Chamfer and Sweep for two forward/backward passes with no optimizer step. Use fresh output directories. No four-GPU launch or ACP submission is embedded in these tools.
+This runs 100 single-action optimizer steps cycling over this Train record, including its `<em>` event, and saves `microfit.pt`, metrics and full console logs. `--smoke` instead selects Sketch and Sweep for two forward/backward passes with no optimizer step. The separate `release_smoke.json` selects fresh test08219 Sketch/Extrude and requires `--smoke`; the trainer rejects Test data for optimizer training. Use fresh output directories. No four-GPU launch or ACP submission is embedded in these tools.
 
 After a checkpoint exists, test free generation separately:
 
 ```bash
 scripts/run_pcad.sh --model -m scripts.pcad_infer \
   --checkpoint outputs/pcad_extended_v1_1/microfit-01/microfit.pt \
-  --record outputs/pcad_extended_v1_1/compiled-01/records/000018/supervision.json \
+  --record outputs/pcad_extended_v1_1/release-final-01/train04851/supervision.json \
   --output outputs/pcad_extended_v1_1/free-rollout-01 --max-actions 16
 ```
 
@@ -114,16 +114,7 @@ scripts/run_pcad.sh -m scripts.pcad_pilot \
 
 These replay only the 27+4 main real examples. `followup.jsonl` and `followup-more.jsonl` are the two separately recorded failed supplemental probes. Never substitute full-corpus shard manifests into the OCC replay tool.
 
-If compiled pilot arrays are unavailable in a fresh checkout, reproduce the two small CPU production cohorts into the paths used by the local config:
-
-```bash
-scripts/run_pcad.sh -m scripts.pcad_shards produce \
-  --manifest configs/pcad_extended_v1_1/pilot.jsonl \
-  --output /mnt/afs/L202500475/Pointer-CAD-pcad-extended-v1_1/outputs/pcad_extended_v1_1/compiled-01 --workers 2
-scripts/run_pcad.sh -m scripts.pcad_shards produce \
-  --manifest configs/pcad_extended_v1_1/coverage-pilot.jsonl \
-  --output /mnt/afs/L202500475/Pointer-CAD-pcad-extended-v1_1/outputs/pcad_extended_v1_1/compiled-coverage --workers 2
-```
+Fresh microfit and release-smoke inputs are produced directly with `producer.compile_record()` from the existing pilot rows 18 and 4. See the bounded reproduction command in [release evidence](RELEASE_FINALIZATION.md). Do not rebuild the full pilot or point current configs at historical `compiled-01` sidecars.
 
 The non-noop pruning fixture is explicitly synthetic and excluded from corpus membership. Reproduce it only for this regression:
 

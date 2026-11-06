@@ -32,7 +32,7 @@ def main():
     records=[]
     for path in cfg['records']:
         root=Path(path);data=json.loads((root/'supervision.json').read_text())
-        if data['split']!='train': raise ValueError('micro-overfit accepts training split only')
+        if data['split']!='train' and not a.smoke: raise ValueError('micro-overfit accepts training split only; nontraining records require --smoke (no optimizer updates)')
         records.append((root,data,visual_inputs(processor,data,device)))
     work=[(root,data,inputs,payload) for root,data,inputs in records for payload in [*data['actions'],data['end']]]
     if a.smoke and cfg.get('smoke_actions'):

@@ -1,0 +1,16 @@
+{
+  "model": "/mnt/afs/L202500475/hf-data/models/Qwen3.5-2B",
+  "device": "cuda:0",
+  "seed": 20261106,
+  "steps": 2,
+  "learning_rate": 0.0001,
+  "lambda_pointer": 1.0,
+  "world_size": 1,
+  "records": [
+    "/mnt/afs/L202500475/Pointer-CAD-pcad-extended-v1_1/outputs/pcad_extended_v1_1/release-final-01/test08219"
+  ],
+  "smoke_actions": [
+    0,
+    1
+  ]
+}
