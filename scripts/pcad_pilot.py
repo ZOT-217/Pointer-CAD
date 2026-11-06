@@ -3,6 +3,7 @@ import argparse,json,time,traceback
 from pathlib import Path
 from scripts.mixed500k_asset_reader import read_json
 from pcad_extended.normalization import normalize
+from pcad_extended.pruning import prune,remap_bindings
 from pcad_extended.encoder import Encoder
 from pcad_extended.grammar import encode
 from pcad_extended.runtime import State,execute
@@ -13,6 +14,7 @@ def run(row):
     result={'record_key':row['record_key'],'source':row['source'],'actions':row['action_count'],'operation_histogram':row['operation_histogram']}
     try:
         source=read_json(row['assets']['crs']);binding=read_json(row['assets']['native_v2']['execution_bindings.json'])
+        source,pruning=prune(source);binding=remap_bindings(binding,pruning)
         normalized,metadata=normalize(source)
         encoder=Encoder(normalized,metadata,binding)
         state=State();actions=[];evidence=[]
@@ -21,8 +23,9 @@ def run(row):
             state,feature=execute(payload['value_ids'],{e['position']:e['key'] for e in payload['pointer_targets']},state)
             actions.append(payload);evidence.append({'operation':entry['type'],'tokens':len(payload['value_ids']),'pointers':len(payload['pointer_targets']),'bodies':len(state.context.bodies)})
         terminal,_=encode(encoder.terminal(),terminal=True)
-        state,bodies=execute(terminal['value_ids'],{e['position']:e['key'] for e in terminal['pointer_targets']},state,terminal=True)
-        result.update(status='retained',normalization=metadata,actions_data=actions,terminal=terminal,evidence=evidence,result_bodies=bodies,
+        state,bodies=execute(terminal['value_ids'],{},state,terminal=True)
+        if set(bodies)!=set(pruning['derived_result_bodies']):raise ValueError('executed_final_live_body_mismatch')
+        result.update(status='retained',normalization=metadata,pruning=pruning,actions_data=actions,end=terminal,retained_actions=len(actions),evidence=evidence,result_bodies=bodies,
             executed_crs={'schema_version':'0.7-draft','features':state.features,'sequence':state.sequence,'selections':state.context.selections,'result_bodies':[{'body':b} for b in bodies]})
     except Exception as exc:
         result.update(status='filtered',action_index=step,reason=str(exc),exception=type(exc).__name__,traceback=traceback.format_exc())

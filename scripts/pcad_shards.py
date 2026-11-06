@@ -6,7 +6,7 @@ from concurrent.futures import ProcessPoolExecutor
 from pcad_extended.producer import compile_record,dump
 from pcad_extended import VERSION
 
-ROOT=Path('/mnt/afs/L202500475/derived/pcad-extended-v1')
+ROOT=Path('/mnt/afs/L202500475/derived/pcad-extended-v1.1')
 
 def cpu_workers(requested):
     count=min(64,requested,len(os.sched_getaffinity(0)))
@@ -92,6 +92,9 @@ def merge(manifests,shard_root,output):
     for r in rows:
         sources[r['source']][r['status']]+=1
         for op,count in r['operation_histogram'].items(): operations[op][r['status']]+=count
+    for r in retained:
+        for op,count in r['source_operation_histogram'].items():
+            operations[op]['pruned']+=count-r['operation_histogram'].get(op,0)
     for split in ('train','val','test'):
         selected=sorted((r for r in retained if r['split']==split),key=lambda r:r['record_key'])
         (output/f'{split}_records.jsonl').write_text(''.join(json.dumps(r)+'\n' for r in selected))
@@ -101,6 +104,7 @@ def merge(manifests,shard_root,output):
     report=dict(format=VERSION,input=plan['counts'],retained=counts,retention_by_source=dict(sources),retention_by_operation=dict(operations),filtering_reasons=dict(Counter(r['reason'] for r in filtered)),action_token_quantiles=distribution,
         max_candidate_bank=max((r['max_candidate_bank'] for r in retained),default=0),native_blocks_transformed=sum(r['native_blocks_transformed'] for r in retained),native_terminal_sampled=sum(r['native_terminal_sampled'] for r in retained),
         native_seconds=sum(r['native_seconds'] for r in retained),summed_shard_wall_seconds=seconds,records_per_summed_shard_second=len(rows)/seconds if seconds else 0)
+    report['pruned_actions']=sum(r['pruned_actions'] for r in retained)
     record_lengths=sorted(r['tokens'] for r in retained)
     report['record_token_quantiles']={str(q):record_lengths[min(len(record_lengths)-1,int((len(record_lengths)-1)*q))] if record_lengths else 0 for q in (0,.5,.9,.95,.99,1)}
     report['native_blocks_per_worker_second']=(report['native_blocks_transformed']+report['native_terminal_sampled'])/report['native_seconds'] if report['native_seconds'] else 0

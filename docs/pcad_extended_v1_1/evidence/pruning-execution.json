@@ -1,0 +1,46 @@
+{
+  "record_key": "pruning-fixture:ADSKAILab-Zero-To-CAD-100k__7fc2996da6c6b213__arrow-row__test__08219__884c2251-1ebb-625a-2d67-673593fc14e9",
+  "status": "retained",
+  "pruning": {
+    "source_actions": 4,
+    "retained_actions": 2,
+    "removed_actions": 2,
+    "source_steps": [
+      0,
+      1
+    ],
+    "id_map": {
+      "sketch_000001": "sketch_000001",
+      "profile_000001": "profile_000001",
+      "extrude_000001": "extrude_000001",
+      "body_000001": "body_000001"
+    },
+    "source_result_bodies": [
+      "body_000001"
+    ],
+    "derived_result_bodies": [
+      "body_000001"
+    ],
+    "final_live_bodies": [
+      "body_000001"
+    ]
+  },
+  "retained_actions": 2,
+  "evidence": [
+    {
+      "operation": "Sketch",
+      "tokens": 41,
+      "pointers": 0,
+      "bodies": 0
+    },
+    {
+      "operation": "ExtrudeFeature",
+      "tokens": 10,
+      "pointers": 1,
+      "bodies": 1
+    }
+  ],
+  "result_bodies": [
+    "body_000001"
+  ]
+}

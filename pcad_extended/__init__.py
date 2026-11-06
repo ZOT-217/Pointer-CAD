@@ -1,2 +1,2 @@
-"""PCAD Extended v1. No old representation imports or compatibility codec."""
-VERSION = 'pcad-extended-v1'
+"""Pointer-CAD Extended v1.1."""
+VERSION = "pcad-extended-v1.1"

@@ -4,7 +4,7 @@ from types import SimpleNamespace
 from unittest.mock import patch
 import torch
 from torch import nn
-from pcad_extended.model import PCADModel
+from pcad_extended.model import PCADModel,sigmoid_contrastive
 from pcad_extended.grammar import encode, TOKEN_ID
 from pcad_extended.geometry import tagged as T
 
@@ -24,7 +24,7 @@ class FeedbackTests(unittest.TestCase):
     def setUp(self):
         self.model=PCADModel(Backbone());self.model.geometry=Geometry()
         self.inputs={'input_ids':torch.tensor([[0]])}
-        self.snapshot={'candidate_banks':{'RESULT_BODY':KEYS}}
+        self.snapshot={'candidate_banks':{'BODY':KEYS}}
         self.calls=[]
         def forward(model,embeddings,*args):
             self.calls.append(embeddings.detach().clone())
@@ -34,12 +34,21 @@ class FeedbackTests(unittest.TestCase):
         for p in self.patches:p.start();self.addCleanup(p.stop)
 
     def test_teacher_forcing_uses_selected_candidate_and_derived_slot(self):
-        payload,_=encode(T('res',bodies=[KEYS[1]]),terminal=True)
-        payload['operation']='Terminal';payload['pointer_targets'][0]['slot']='intentionally_wrong'
+        payload,_=encode(T('st',bodies=[KEYS[1]],transform=T('move',vector=[0,0,0])))
+        payload['operation']='TransformFeature';payload['pointer_targets'][0]['slot']='intentionally_wrong'
         _,details=self.model.action_loss(self.inputs,payload,self.snapshot,'.',return_details=True)
-        expected=self.model.value_embedding.weight[TOKEN_ID['<pe>']]+self.model.feedback(torch.eye(128)[1])
+        expected=self.model.value_embedding.weight[TOKEN_ID['<pbody>']]+self.model.feedback(torch.eye(128)[1])
         torch.testing.assert_close(details['inputs'][2],expected)
         self.assertEqual(details['slots'][0][2],1)
+
+    def test_contrastive_multi_positive_and_stability(self):
+        scores=torch.tensor([0.,0.,0.,0.],requires_grad=True)
+        loss=sigmoid_contrastive(scores,[0,2]);loss.backward()
+        torch.testing.assert_close(loss,torch.tensor(2.).log())
+        self.assertEqual(scores.grad.tolist(),[-.125,.125,-.125,.125])
+        extreme=sigmoid_contrastive(torch.tensor([1000.,-1000.]),[1])
+        self.assertTrue(torch.isfinite(extreme))
+        self.assertEqual(float(extreme),1000.)
 
     def test_free_selection_feedback_and_no_repeat_mask(self):
         m=self.model;m.eval()
@@ -47,15 +56,15 @@ class FeedbackTests(unittest.TestCase):
         with torch.no_grad():
             m.pointer_head.weight.zero_();m.pointer_head.weight[0,:]=3;m.pointer_head.weight[1,:]=2
             m.start_embedding.fill_(1);m.value_embedding.weight.fill_(1);m.feedback.weight.zero_();m.feedback.weight[:,0]=.25
-        plan=['<res>','<pe>','<pe>','<end>','<em>'];counter=iter(plan)
+        plan=['<st>','<pbody>','<pbody>','<end>','<move>','BIN_512','BIN_512','BIN_512','<es>'];counter=iter(plan)
         class Head(nn.Module):
             def __init__(self):super().__init__();self.weight=nn.Parameter(torch.zeros(1))
             def forward(self,h):
                 logits=torch.full((len(m.value_embedding.weight),),-100.);logits[TOKEN_ID[next(counter)]]=100.;return logits
         m.value_head=Head()
         ids,selected,_=m.generate(self.inputs,self.snapshot,'.')
-        self.assertEqual(selected,['<na>',KEYS[0],KEYS[0],'<na>','<na>'])
-        expected=m.value_embedding.weight[TOKEN_ID['<pe>']]+m.feedback(torch.eye(128)[0])
+        self.assertEqual(selected,['<na>',KEYS[0],KEYS[0]]+['<na>']*6)
+        expected=m.value_embedding.weight[TOKEN_ID['<pbody>']]+m.feedback(torch.eye(128)[0])
         torch.testing.assert_close(self.calls[2][0,-1],expected)
 
 if __name__=='__main__':unittest.main()

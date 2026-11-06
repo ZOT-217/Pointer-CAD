@@ -8,7 +8,7 @@ from pcad_extended.model import GeometryEncoder,key_string
 
 def main():
     p=argparse.ArgumentParser();p.add_argument('--record',type=Path,required=True);p.add_argument('--output',type=Path,required=True);a=p.parse_args()
-    record=json.loads(a.record.read_text());actions=iter([*record['actions'],record['terminal']])
+    record=json.loads(a.record.read_text());actions=iter([*record['actions'],record['end']])
     class FixedTokens:
         def eval(self):pass
         def generate(self,inputs,snapshot,root,**kwargs):

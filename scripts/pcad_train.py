@@ -27,14 +27,14 @@ def main():
     if device.startswith('cuda'):
         if not torch.cuda.is_available(): raise RuntimeError('local CUDA unavailable; do not move this job to another CCI')
         if 'H100' not in torch.cuda.get_device_name(0): raise RuntimeError('this configuration requires the confirmed single H100')
-    model=build_model(cfg['model'],device);model.train();processor=load_processor(cfg['model'])
+    model=build_model(cfg['model'],device);model.pointer_weight=cfg.get('lambda_pointer',1.);model.train();processor=load_processor(cfg['model'])
     optimizer=torch.optim.AdamW([p for p in model.parameters() if p.requires_grad],lr=cfg['learning_rate'])
     records=[]
     for path in cfg['records']:
         root=Path(path);data=json.loads((root/'supervision.json').read_text())
         if data['split']!='train': raise ValueError('micro-overfit accepts training split only')
         records.append((root,data,visual_inputs(processor,data,device)))
-    work=[(root,data,inputs,payload) for root,data,inputs in records for payload in [*data['actions'],data['terminal']]]
+    work=[(root,data,inputs,payload) for root,data,inputs in records for payload in [*data['actions'],data['end']]]
     if a.smoke and cfg.get('smoke_actions'):
         work=[work[i] for i in cfg['smoke_actions']]
     steps=min(2,cfg['steps']) if a.smoke else cfg['steps']
@@ -49,5 +49,5 @@ def main():
             log.write(json.dumps(row)+'\n');log.flush();print(json.dumps(row),flush=True)
     if not a.smoke:
         trained={name for name,param in model.named_parameters() if param.requires_grad}
-        torch.save({'format':'pcad-extended-v1','config':cfg,'model':{k:v.detach().cpu() for k,v in model.state_dict().items() if k in trained or not k.startswith('backbone.')}},a.output/'microfit.pt')
+        torch.save({'format':'pcad-extended-v1.1','config':cfg,'model':{k:v.detach().cpu() for k,v in model.state_dict().items() if k in trained or not k.startswith('backbone.')}},a.output/'microfit.pt')
 if __name__=='__main__':main()

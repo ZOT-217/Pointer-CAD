@@ -8,7 +8,6 @@ from .normalization import spatial
 from .runtime import State,key_dict
 from cadquery2crs.runtime import CandidateKey
 from cadquery2crs.representation.ir import RefKind
-from cadquery2crs.crs.geometry.selection import world_datum_geometry
 
 ARRAY_NAMES=('face_features','edge_features','loose_edge_features')
 
@@ -122,14 +121,13 @@ class FrozenState:
         self.context=SimpleNamespace(profiles=self.profile_data,references=self.reference_data,selections={})
     def candidates(self,kind,include_historical=True):
         name=kind.value
-        if name=='WORLD_DATUM': rows=[dict(key=dict(kind=name,owner=n,local_index=0),geometry=world_datum_geometry(n),metadata={}) for n in ('XY','YZ','XZ')]
-        else: rows=self.data['candidates'].get(name,[])
+        rows=self.data['candidates'].get(name,[])
         c=np.array(self.normalization['global']['center']);s=self.normalization['global']['scale'];result=[]
         for row in rows:
             k=row['key'];geometry=row['geometry']
             if name=='PROFILE': geometry=self.profile_data[k['owner']]['geometry']
             elif name=='SKETCH_REFERENCE': geometry=self.reference_data[k['owner']]['geometry']
-            elif name!='WORLD_DATUM': geometry=spatial(geometry,c,s)
+            else: geometry=spatial(geometry,c,s)
             metadata=spatial(row['metadata'],c,s)
             result.append(SimpleNamespace(key=CandidateKey(kind,k['owner'],k['local_index']),geometry=geometry,metadata=metadata))
         return tuple(result)

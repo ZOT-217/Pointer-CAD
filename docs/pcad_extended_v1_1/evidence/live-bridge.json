@@ -1,0 +1,14 @@
+{
+  "record_key": "ADSKAILab-Zero-To-CAD-100k__acacc66f794b478f__arrow-row__train__04851__9f301c8d-075f-bd10-8b1b-d448fe45a635",
+  "actions": 2,
+  "result_bodies": [
+    "body_000001"
+  ],
+  "candidate_counts": [
+    0,
+    3,
+    30
+  ],
+  "all_live_candidates_encoded": true,
+  "learned_free_rollout": false
+}

@@ -94,7 +94,7 @@ def curve(tree,dim=3,next_start=None):
         if len(v['points'])<2: raise ValueError('short_polyline')
         return dict(type='Polyline3D',points=[point(p) for p in v['points']])
     if tag=='<nu>':
-        degree=v['degree'];poles=v['poles'];knots=v['knots']['values']
+        degree=int(v['degree'][4:-1]);poles=v['poles'];knots=v['knots']['values']
         weights=[1.]*len(poles) if v['weights']['tag']=='<uw>' else v['weights']['value']['values']
         if len(poles)<degree+1 or len(knots)!=len(poles)+degree+1 or any(a>b for a,b in zip(knots,knots[1:])):
             raise ValueError('invalid_nurbs_knots')
@@ -129,7 +129,7 @@ def curve_tree(g,dim=3):
         knots=g['knots'];span=knots[-1]-knots[0]
         if span<=0: raise ValueError('invalid_nurbs_domain')
         weights=np.asarray(g['weights']);weights=weights/max(weights)
-        return tagged('nu',degree=g['degree'],poles=[xyz(v)[:dim].tolist() for v in g['control_points']],
+        return tagged('nu',degree=f"<deg{g['degree']}>",poles=[xyz(v)[:dim].tolist() for v in g['control_points']],
             knots={'values':[(v-knots[0])/span for v in knots]},weights=tagged('uw') if np.all(weights==1) else tagged('w',values=weights.tolist()))
     raise ValueError('unsupported:curve:'+k)
 

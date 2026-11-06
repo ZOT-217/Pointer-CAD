@@ -1,7 +1,7 @@
 """Certified CRS fields → frozen grammar trees. Reuse identity proofs only."""
 import numpy as np
 from .geometry import tagged as T, curve_tree, xyz, unit, encode_cs
-from .grammar import OP_NAMES, encode
+from .grammar import OP_NAMES, encode,POINTER_TOKENS
 
 
 def key(kind,owner,index=0): return dict(kind=kind,owner=owner,local_index=index)
@@ -20,20 +20,25 @@ class Encoder:
         if kind=='BODY': return key('BODY',value['body'])
         if kind=='PROFILE': return key('PROFILE',value)
         source=value['source'];typ=source['type']
-        if typ=='WorldDatum': return key('WORLD_DATUM',source['name'])
+        if typ=='WorldDatum': raise ValueError('unsupported_variant:WorldDatum_pointer')
         if typ=='SketchReference': return key('SKETCH_REFERENCE',source['reference'])
         if typ=='ResolvedGeometry': raise ValueError('unsupported_variant:direct_'+kind)
         if path not in self.targets: raise ValueError('missing_certified_candidate_identity:'+path)
         return self.targets[path]
     def direct(self,g):
         if g['type'] in ('Plane3D','PlaneSurface'):
-            return T('plane',origin=xyz(g['origin']).tolist(),normal=unit(g['normal']).tolist(),x_axis=unit(g['x_axis']).tolist())
+            return T('cplane',origin=xyz(g['origin']).tolist(),normal=unit(g['normal']).tolist(),x_axis=unit(g['x_axis']).tolist())
         if g['type']=='Line3D':
-            return T('axis',origin=xyz(g['start_point']).tolist(),direction=unit(xyz(g['end_point'])-xyz(g['start_point'])).tolist())
+            return T('caxis',origin=xyz(g['start_point']).tolist(),direction=unit(xyz(g['end_point'])-xyz(g['start_point'])).tolist())
         raise ValueError('unsupported_variant:direct_reference:'+g['type'])
     def reference(self,use,path,kind):
-        if use['source']['type']=='ResolvedGeometry': return choice('<pd>',self.direct(self.doc['selections'][use['selection']]['geometry']))
-        return choice('<pe>',self.pointer(use,path,kind))
+        source=use['source']['type']
+        if source in ('ResolvedGeometry','WorldDatum'):
+            return self.direct(self.doc['selections'][use['selection']]['geometry'])
+        if kind=='PLANE' and source=='SketchReference':
+            raise ValueError('unsupported_variant:PlaneChoice.SketchReference')
+        candidate=self.pointer(use,path,kind)
+        return choice(POINTER_TOKENS[candidate['kind']],candidate)
     def combine(self,f):
         tag={'NewBodyFeatureOperation':'new','JoinFeatureOperation':'join','CutFeatureOperation':'cut','IntersectFeatureOperation':'int'}[f['operation']]
         bodies=[key('BODY',b['body']) for b in f['participant_bodies']]
@@ -82,7 +87,7 @@ class Encoder:
                 if 'projected' in r['roles']:
                     if r['mode']!='projected': raise ValueError('unsupported_variant:projection_mode:'+r['mode'])
                     projection=dict(source=pointer(r['source'],f'references.{rid}.source','PROJECT_SOURCE'),direction=unit(r['direction']).tolist())
-                references.append(T('ref',geometry=geometry,roles=roles,projection=projection))
+                references.append(T('cref',geometry=geometry,roles=roles,projection=projection))
             v.update(profiles=profiles,references=references)
         elif tag in ('<se>','<sr>','<sw>','<slo>'):
             field='sections' if tag=='<slo>' else 'profiles';v.update(profiles=refs(f[field],field,'PROFILE'),combine=self.combine(f),raw=f['cleanup']=='PreserveGeneratedTopology')
@@ -106,7 +111,7 @@ class Encoder:
                     v.update(start=start,twist=num('twist_angle') if 'twist_angle' in f else None)
             elif tag=='<sw>': v.update(path=[dict(entity=pointer(p,f'path[{i}]','PATH'),reverse=p['is_opposed_to_entity']) for i,p in enumerate(f['path'])],orientation={'PerpendicularOrientationType':'<perp>','ParallelOrientationType':'<para>'}[f['orientation']],transition={'right':'<right>','round':'<round>','transformed':'<trf>'}[f.get('transition','right')])
             else: v['interpolation']={'SmoothLoftInterpolation':'<smooth>','RuledLoftInterpolation':'<ruled>'}[f['interpolation']]
-        elif tag=='<sm>': v.update(bodies=refs(f['input_entities']['bodies'],'input_entities.bodies','BODY'),plane=choice('<pd>',T('plane',origin=xyz(f['mirror_plane']['origin']).tolist(),normal=xyz(f['mirror_plane']['z_axis']).tolist(),x_axis=xyz(f['mirror_plane']['x_axis']).tolist())),combine='<yes>' if f['is_combine'] else '<no>')
+        elif tag=='<sm>': v.update(bodies=refs(f['input_entities']['bodies'],'input_entities.bodies','BODY'),plane=T('cplane',origin=xyz(f['mirror_plane']['origin']).tolist(),normal=xyz(f['mirror_plane']['z_axis']).tolist(),x_axis=xyz(f['mirror_plane']['x_axis']).tolist()),combine='<yes>' if f['is_combine'] else '<no>')
         elif tag=='<sh>':
             if f['is_tangent_chain']: raise ValueError('unsupported_variant:Shell.tangent_chain')
             v.update(bodies=refs(f['input_entities']['bodies'],'input_entities.bodies','BODY'),faces=refs(f['input_entities']['faces'],'input_entities.faces','FACE'),inside=num('inside_thickness'),outside=num('outside_thickness'),style={'Sharp':'<sharp>','Rounded':'<rounded>'}[f['shell_type']])
@@ -121,9 +126,9 @@ class Encoder:
             v.update(operation={'UnionBooleanOperation':'<join>','CutBooleanOperation':'<cut>','IntersectBooleanOperation':'<int>'}[f['operation']],targets=refs(f['target_bodies'],'target_bodies','BODY'),tools=refs(f['tool_bodies'],'tool_bodies','BODY'),raw=f['cleanup']=='PreserveGeneratedTopology',glue=f.get('glue',False),tolerance=num('tolerance') if 'tolerance' in f else None)
         elif tag=='<st>':
             t=f['transform'];v['bodies']=refs(f['input_bodies'],'input_bodies','BODY')
-            v['transform']=T('move',vector=xyz(t['vector']).tolist()) if t['type']=='TranslateTransform' else T('rot',axis=choice('<pd>',self.direct(t['axis'])),angle=t['angle']['value'])
+            v['transform']=T('move',vector=xyz(t['vector']).tolist()) if t['type']=='TranslateTransform' else T('rot',axis=self.direct(t['axis']),angle=t['angle']['value'])
         elif tag=='<spl>':
             if not f['keep_top'] and not f['keep_bottom']: raise ValueError('invalid_split_keep')
-            v.update(body=pointer(f['input_body'],'input_body','BODY'),plane=choice('<pd>',self.direct(f['split_plane'])),keep='<all>' if f['keep_top'] and f['keep_bottom'] else '<top>' if f['keep_top'] else '<bottom>')
+            v.update(body=pointer(f['input_body'],'input_body','BODY'),plane=self.direct(f['split_plane']),keep='<all>' if f['keep_top'] and f['keep_bottom'] else '<top>' if f['keep_top'] else '<bottom>')
         return choice(tag,v)
-    def terminal(self): return T('res',bodies=[key('BODY',r['body']) for r in self.doc['result_bodies']])
+    def terminal(self): return '<em>'

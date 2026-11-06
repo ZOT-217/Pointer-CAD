@@ -14,7 +14,7 @@ from cadquery2crs.crs.geometry.frame import active_bbox
 from cadquery2crs.crs.geometry.selection import selection_key, plane3d_from_frame
 from cadquery2crs.runtime import CandidateRegistry, ProfileState, SketchReferenceState, CandidateKey
 from cadquery2crs.representation.ir import RefKind
-from .grammar import OP_NAMES, parse, tokens_from_ids
+from .grammar import OP_NAMES, parse, tokens_from_ids,TOKEN_KIND,BANK_KINDS
 from .geometry import point, xyz, unit, frame, decode_cs, curve, plane_geometry, CS_AXES
 
 
@@ -47,20 +47,8 @@ class State:
     def sketch_references(self): return {k:SketchReferenceState(k,None,r) for k,r in self.context.references.items()}
     def candidates(self,kind,**kwargs): return self.registry.candidates(kind,**kwargs)
     def bank(self,slot):
-        sources={'BODY':['BODY'],'RESULT_BODY':['BODY'],'PROFILE':['PROFILE'],'FACE':['FACE'],'EDGE':['EDGE'],
-            'PLANE':['WORLD_DATUM','FACE','SKETCH_REFERENCE'],'AXIS':['EDGE','SKETCH_REFERENCE'],
-            'PATH':['EDGE','SKETCH_REFERENCE'],'ENTITY':['WORLD_DATUM','FACE','SKETCH_REFERENCE'],
-            'PROJECT_SOURCE':['FACE','EDGE','SKETCH_REFERENCE']}
-        result=[]
-        for kind in sources[slot]:
-            for c in self.candidates(RefKind(kind),include_historical=True):
-                geometry=(c.geometry or {}).get('type')
-                if slot=='PLANE' and kind=='SKETCH_REFERENCE' and geometry!='Plane3D': continue
-                if slot=='AXIS' and geometry!='Line3D': continue
-                if slot=='PATH' and geometry not in {'Line3D','Arc3D','Circle3D','Ellipse3D','NurbsCurve3D'}: continue
-                if slot=='ENTITY' and kind=='SKETCH_REFERENCE' and geometry!='Plane3D': continue
-                result.append(c)
-        return tuple(result)
+        if slot not in BANK_KINDS: raise ValueError('unknown_pointer_type:'+slot)
+        return self.candidates(RefKind(slot),include_historical=True)
     def bind(self,slot,key):
         matches=[c for c in self.bank(slot) if key_dict(c)==key]
         if len(matches)!=1: raise ValueError('pointer_absent_from_committed_bank:'+slot+':'+str(key))
@@ -80,11 +68,11 @@ class Lowerer:
         kind=c.key.kind.value
         if kind=='BODY': return {'body':c.key.owner}
         if kind=='PROFILE': return c.key.owner
-        source={'type':'WorldDatum','name':c.key.owner} if kind=='WORLD_DATUM' else ({'type':'SketchReference','reference':c.key.owner} if kind=='SKETCH_REFERENCE' else {'type':'Body','body':c.key.owner})
+        source={'type':'SketchReference','reference':c.key.owner} if kind=='SKETCH_REFERENCE' else {'type':'Body','body':c.key.owner}
         return self.selection(c.geometry,source,c.metadata.get('locator'))
     def geometry(self,choice):
         tag=choice['tag'];v=choice['value']
-        if tag=='<pe>':
+        if tag in TOKEN_KIND:
             g=plain(v.geometry)
             if g['type']=='PlaneSurface':
                 # Surface geometry supplies a deterministic normal and frame.
@@ -97,12 +85,12 @@ class Lowerer:
         if tag in CS_AXES:
             axis,_,_,sign=CS_AXES[tag];d=np.zeros(3);d[axis]=sign
             return dict(type='Line3D',start_point=point([0,0,0]),end_point=point(d))
-        if tag!='<pd>': raise ValueError('reference_choice')
-        if v['tag']=='<plane>': return plane_geometry(v['value'])
-        data=v['value'];o=xyz(data['origin']);d=unit(data['direction'])
+        if tag=='<cplane>': return plane_geometry(v)
+        if tag!='<caxis>': raise ValueError('reference_choice')
+        o=xyz(v['origin']);d=unit(v['direction'])
         return dict(type='Line3D',start_point=point(o),end_point=point(o+d))
     def choice(self,c):
-        if c['tag']=='<pe>': return self.ref(c['value'])
+        if c['tag'] in TOKEN_KIND: return self.ref(c['value'])
         return self.selection(self.geometry(c),{'type':'ResolvedGeometry'})
     def combine(self,c):
         return dict(operation={'<new>':'NewBodyFeatureOperation','<join>':'JoinFeatureOperation','<cut>':'CutFeatureOperation','<int>':'IntersectFeatureOperation'}[c['tag']],
@@ -146,7 +134,7 @@ class Lowerer:
             references={};next_r=len(self.state.context.references)+1
             for ri,r in enumerate(v['references']):
                 data=r['value'];g=data['geometry']
-                if g['tag']=='<plane>': geometry=plane_geometry(g['value'])
+                if g['tag']=='<cplane>': geometry=plane_geometry(g['value'])
                 elif g['tag']=='<pt>': geometry=dict(type='Point3D',point=point(g['value']['point']))
                 else: geometry=curve(g,3)
                 reference=dict(geometry=geometry,roles=[{'<con>':'construction','<fi>':'feature_input','<proj>':'projected'}[role] for role in data['roles']])
@@ -224,8 +212,7 @@ def commit(feature,selections,state):
 def execute(ids,selected,state,terminal=False):
     tree,events=parse(tokens_from_ids(ids),selected,terminal=terminal,bind=state.bind)
     if terminal:
-        bodies=[c.key.owner for c in tree['value']['bodies']]
-        if len(bodies)!=len(set(bodies)): raise ValueError('duplicate_terminal_body')
-        return state,bodies
+        if not state.active_bodies: raise ValueError('empty_final_live_bodies')
+        return state,list(state.active_bodies)
     lower=Lowerer(state);feature=lower.action(tree)
     return commit(feature,lower.selections,state),feature

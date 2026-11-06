@@ -2,12 +2,12 @@
 import argparse,json,shutil
 from pathlib import Path
 
-DESTINATION=Path('/mnt/aoss/cad-mllm-stageone/derived/pcad-extended-v1')
+DESTINATION=Path('/mnt/aoss/cad-mllm-stageone/derived/pcad-extended-v1.1')
 
 def publish(final,output):
     if output.resolve()!=DESTINATION: raise ValueError('publication_is_confined_to_pcad_extended_v1')
     complete=json.loads((final/'complete.json').read_text())
-    if complete['format']!='pcad-extended-v1': raise ValueError('wrong_derived_format')
+    if complete['format']!='pcad-extended-v1.1': raise ValueError('wrong_derived_format')
     output.mkdir(parents=True,exist_ok=False);(output/'indexes').mkdir()
     retained=0
     for split in ('train','val','test'):

@@ -11,6 +11,12 @@ from .numeric import dequantize
 
 def key_string(key): return (key['kind'],key['owner'],key['local_index'])
 
+def sigmoid_contrastive(scores,positive_indices):
+    scores=scores.float();positive=torch.zeros_like(scores,dtype=torch.bool)
+    positive[positive_indices]=True
+    return -torch.where(positive,F.logsigmoid(scores),F.logsigmoid(-scores)).mean()
+
+
 class GeometryEncoder(nn.Module):
     def __init__(self):
         super().__init__()
@@ -82,8 +88,8 @@ class GeometryEncoder(nn.Module):
 
 
 class PCADModel(nn.Module):
-    def __init__(self,backbone):
-        super().__init__();self.backbone=backbone;hidden=backbone.config.text_config.hidden_size
+    def __init__(self,backbone,pointer_weight=1.):
+        super().__init__();self.pointer_weight=pointer_weight;self.backbone=backbone;hidden=backbone.config.text_config.hidden_size
         self.geometry=GeometryEncoder();self.value_embedding=nn.Embedding(len(VOCABULARY),hidden)
         self.value_head=nn.Linear(hidden,len(VOCABULARY));self.pointer_head=nn.Linear(hidden,128,bias=False)
         self.feedback=nn.Linear(128,hidden,bias=False);self.context_projection=nn.Linear(128,hidden,bias=False)
@@ -105,7 +111,7 @@ class PCADModel(nn.Module):
     def action_loss(self,inputs,payload,snapshot,native_root,return_details=False):
         from models.crs_pointercad.backbone_qwen35 import position_ids,language_forward
         keys=pointer_selections(payload['value_ids'],payload['pointer_values'])
-        _,events=parse(tokens_from_ids(payload['value_ids']),keys,terminal=payload['operation']=='Terminal')
+        _,events=parse(tokens_from_ids(payload['value_ids']),keys,terminal=payload['operation']=='End')
         device=self.value_head.weight.device;labels=torch.tensor(payload['value_ids'],device=device)
         geometry=self.geometry(native_root,snapshot);pref=self.prefix(inputs,geometry)
         previous=torch.cat((self.start_embedding[None,:],self.value_embedding(labels[:-1])),0);slots=[]
@@ -113,17 +119,18 @@ class PCADModel(nn.Module):
             bank_keys=snapshot['candidate_banks'][event['slot']];bank=torch.stack([geometry[key_string(k)] for k in bank_keys]);target=bank_keys.index(event['key']);pos=event['position']
             if pos+1<len(labels):
                 previous=previous.clone();previous[pos+1]+=self.feedback(bank[target])
-            slots.append((pos,bank,target))
+            positive_indices=[bank_keys.index(k) for k in event['positive_keys']]
+            slots.append((pos,bank,target,positive_indices))
         embeddings=torch.cat((pref,previous[None].to(pref.dtype)),1)
         ids=torch.cat((inputs['input_ids'],inputs['input_ids'][:,-1:].expand(1,len(labels))),1);mask=torch.ones_like(ids)
         positions=position_ids(self.backbone,ids,mask,inputs.get('image_grid_thw'))
         h=language_forward(self.backbone,embeddings,mask,positions).last_hidden_state[0,-len(labels):]
         value=F.cross_entropy(self.value_head(h.to(self.value_head.weight.dtype)).float(),labels)
-        pointer_losses=[F.cross_entropy(self.score(h[pos],bank)[None].float(),labels.new_tensor([target])) for pos,bank,target in slots]
-        pointer=torch.stack(pointer_losses).mean() if pointer_losses else value*0
+        pointer_losses=[sigmoid_contrastive(self.score(h[pos],bank),positive) for pos,bank,target,positive in slots]
+        pointer=torch.stack(pointer_losses).sum() if pointer_losses else value*0
         details={'value_loss':value,'pointer_loss':pointer,'pointer_events':len(slots)}
         if return_details: details.update(inputs=previous,geometry=geometry,slots=slots)
-        return value+pointer,details
+        return value+self.pointer_weight*pointer,details
 
     @torch.no_grad()
     def generate(self,inputs,snapshot,native_root,max_tokens=8192):
@@ -139,7 +146,7 @@ class PCADModel(nn.Module):
             h=language_forward(self.backbone,embeddings,mask,position_ids(self.backbone,rope_ids,mask,inputs.get('image_grid_thw'))).last_hidden_state[0,-1]
             token_id=int(self.value_head(h.to(self.value_head.weight.dtype)).argmax());token=tokens_from_ids([token_id])[0]
             if gen is None:
-                gen=stream(terminal=token=='<res>');decision=next(gen)
+                gen=stream(terminal=token=='<em>');decision=next(gen)
             while decision.category=='peek': decision=gen.send(token)
             if decision.category=='numeric': value=dequantize(token,decision.slot)
             elif token in decision.choices: value=token

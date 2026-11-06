@@ -1,0 +1,109 @@
+"""Derived dependency closure only; canonical CRS and Native remain immutable."""
+from copy import deepcopy
+from collections import Counter
+from cadquery2crs.crs.reconstruction import _consumed_bodies
+from .runtime import HANDLERS
+
+
+def walk(value):
+    yield value
+    if isinstance(value,dict):
+        for child in value.values():yield from walk(child)
+    elif isinstance(value,list):
+        for child in value:yield from walk(child)
+
+
+def remap(value,ids):
+    if isinstance(value,dict):return {ids.get(k,k):remap(v,ids) for k,v in value.items()}
+    if isinstance(value,list):return [remap(v,ids) for v in value]
+    if isinstance(value,str):return ids.get(value,value)
+    return value
+
+
+def prune(document):
+    features=document['features'];producer={};profiles={};references={}
+    for fid,f in features.items():
+        for out in f.get('body_outputs',[]):producer[out['body']]=fid
+        if f['type']=='Sketch':
+            profiles.update({k:fid for k in f['profiles']});references.update({k:fid for k in f['references']})
+    roots=[r['body'] for r in document['result_bodies']]
+    if not roots or len(roots)!=len(set(roots)):raise ValueError('pruning:invalid_results')
+    needed_bodies=set();needed_features=set()
+    def body(b):
+        if b in needed_bodies:return
+        if b not in producer:raise ValueError('pruning:missing_body:'+b)
+        needed_bodies.add(b);feature(producer[b])
+    def feature(fid):
+        if fid in needed_features:return
+        needed_features.add(fid);f=features[fid]
+        # Bookkeeping is not an input; explicit predecessor provenance is.
+        inputs={k:v for k,v in f.items() if k not in ('body_outputs','bounding_box','name')}
+        for out in f.get('body_outputs',[]):
+            for ref in out.get('predecessors',[]):body(ref['body'])
+        for item in walk(inputs):
+            if isinstance(item,dict):
+                if 'body' in item:body(item['body'])
+                if item.get('type')=='SketchReference':feature(references[item['reference']])
+            elif isinstance(item,str) and item in profiles:feature(profiles[item])
+    for root in roots:body(root)
+    retained=[e for e in document['sequence'] if e['feature'] in needed_features]
+    # Never change a retained action to hide sibling outputs. Such an edit can
+    # change Split side ordering, Boolean connectivity or input pairing.
+    for e in retained:
+        f=features[e['feature']];extra=[o['body'] for o in f.get('body_outputs',[]) if o['body'] not in needed_bodies]
+        if extra:raise ValueError('pruning:unsafe_partial_outputs:'+f['type'])
+    active=[]
+    for e in retained:
+        f=features[e['feature']];consumed=_consumed_bodies(f,f.get('body_outputs',[]))
+        active=[b for b in active if b not in consumed]+[o['body'] for o in f.get('body_outputs',[])]
+    if set(active)!=set(roots):
+        raise ValueError('pruning:final_live_body_mismatch:'+','.join(sorted(set(active)^set(roots))))
+    ids={};counts=Counter();body_count=profile_count=ref_count=0
+    for e in retained:
+        fid=e['feature'];f=features[fid];prefix=HANDLERS[f['type']].id_prefix;counts[prefix]+=1;ids[fid]=f'{prefix}_{counts[prefix]:06d}'
+        if f['type']=='Sketch':
+            for pid in f['profiles']:profile_count+=1;ids[pid]=f'profile_{profile_count:06d}'
+            for rid in f['references']:ref_count+=1;ids[rid]=f'reference_{ref_count:06d}'
+        for o in f.get('body_outputs',[]):body_count+=1;ids[o['body']]=f'body_{body_count:06d}'
+    used_selections={v['selection'] for e in retained for v in walk(features[e['feature']]) if isinstance(v,dict) and 'selection' in v}
+    derived={'schema_version':document['schema_version'],
+        'features':{ids[e['feature']]:remap(features[e['feature']],ids) for e in retained},
+        'sequence':[dict(index=i,type=e['type'],feature=ids[e['feature']]) for i,e in enumerate(retained)],
+        'selections':{k:remap(document['selections'][k],ids) for k in used_selections},
+        'result_bodies':[dict(body=ids[b]) for b in roots]}
+    metadata=dict(source_actions=len(document['sequence']),retained_actions=len(retained),removed_actions=len(document['sequence'])-len(retained),
+        source_steps=[document['sequence'].index(e) for e in retained],id_map=ids,source_result_bodies=roots,
+        derived_result_bodies=[ids[b] for b in roots],final_live_bodies=[ids[b] for b in active])
+    return derived,metadata
+
+
+def remap_bindings(bindings,metadata):
+    ids=metadata['id_map'];out={'pointer_targets':[],'selections':[]}
+    for group in out:
+        for row in bindings.get(group,[]):
+            row=deepcopy(row);source=row['source'] if group=='pointer_targets' else row
+            path=source.get('json_path','');parts=path.split('.')
+            if len(parts)<3 or parts[2] not in ids:continue
+            source['json_path']='.'.join(ids.get(part,part) for part in parts)
+            key='target_candidate' if group=='pointer_targets' else 'execution_candidate'
+            if row.get(key):row[key]=remap(row[key],ids)
+            out[group].append(row)
+    return out
+
+
+def prefix_native(raw,document,metadata,step):
+    """Filter source snapshots to the derived committed prefix, then rekey."""
+    ids=metadata['id_map'];body_ids=set();profile_ids=set();reference_ids=set();active=[]
+    reverse={v:k for k,v in ids.items()}
+    for e in document['sequence'][:step]:
+        f=document['features'][e['feature']]
+        outputs=[o['body'] for o in f.get('body_outputs',[])]
+        body_ids.update(outputs);profile_ids.update(f.get('profiles',{}) if f['type']=='Sketch' else ())
+        reference_ids.update(f.get('references',{}))
+        consumed=_consumed_bodies(f,f.get('body_outputs',[]));active=[b for b in active if b not in consumed]+outputs
+    allowed={'BODY':body_ids,'FACE':body_ids,'EDGE':body_ids,'PROFILE':profile_ids,'SKETCH_REFERENCE':reference_ids}
+    data={'step_index':step,'active_bodies':active,'candidates':{}}
+    for kind,owners in allowed.items():
+        original={reverse[b] for b in owners}
+        data['candidates'][kind]=[remap(r,ids) for r in raw['candidates'].get(kind,[]) if r['key']['owner'] in original]
+    return data,body_ids

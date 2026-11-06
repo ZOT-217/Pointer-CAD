@@ -15,7 +15,7 @@ def main():
     p.add_argument('--output',type=Path,required=True)
     p.add_argument('--max-actions',type=int,default=128)
     a=p.parse_args();saved=torch.load(a.checkpoint,map_location='cpu',weights_only=True)
-    if saved['format']!='pcad-extended-v1': raise ValueError('wrong_checkpoint_format')
+    if saved['format']!='pcad-extended-v1.1': raise ValueError('wrong_checkpoint_format')
     cfg=saved['config'];model=build_model(cfg['model'],cfg['device'],gradient_checkpointing=False)
     result=model.load_state_dict(saved['model'],strict=False)
     if result.unexpected_keys: raise ValueError(result.unexpected_keys)

@@ -7,8 +7,9 @@ import numpy as np
 from scripts.mixed500k_asset_reader import read_json,read_bytes,open_native
 from . import VERSION
 from .normalization import normalize
+from .pruning import prune,remap_bindings,prefix_native,remap
 from .encoder import Encoder
-from .grammar import encode,parse,tokens_from_ids
+from .grammar import encode,parse,tokens_from_ids,BANK_KINDS
 from .native import ARRAY_NAMES,transform_arrays,declared_arrays,FrozenState
 from .runtime import State,Lowerer,key_dict,HANDLERS,ValidationContext
 
@@ -42,16 +43,18 @@ def new_body_native(row,body,global_transform,destination):
 
 def compile_record(row,destination):
     started=time.monotonic();destination=Path(destination);destination.mkdir(parents=True,exist_ok=False);native=destination/'native';native.mkdir()
-    source=read_json(row['assets']['crs']);normalized,metadata=normalize(source)
+    original_source=read_json(row['assets']['crs']);source,pruning=prune(original_source);normalized,metadata=normalize(source)
     bindings=read_json(row['assets']['native_v2']['execution_bindings.json'])
-    encoder=Encoder(normalized,metadata,bindings)
+    encoder=Encoder(normalized,metadata,remap_bindings(bindings,pruning))
     actions=[];blocks={};latest_owner={};native_seconds=0.;max_bank=0
     validation=ValidationContext();committed_selections={}
     with open_native(row) as archive:
         for step,entry in enumerate(source['sequence']):
             payload,_=encode(encoder.action(entry['feature']))
-            raw_state=json.loads(archive.read(f'step-{step:06d}/state.json'));view=json.loads(archive.read(f'step-{step:06d}/view.json'))
-            state=FrozenState(raw_state,source,metadata)
+            source_step=pruning['source_steps'][step]
+            raw_state=json.loads(archive.read(f'step-{source_step:06d}/state.json'));view=json.loads(archive.read(f'step-{source_step:06d}/view.json'))
+            derived_state,allowed_bodies=prefix_native(raw_state,source,pruning,step)
+            state=FrozenState(derived_state,source,metadata)
             state.context.selections=committed_selections
             selected={e['position']:e['key'] for e in payload['pointer_targets']}
             tree,events=parse(tokens_from_ids(payload['value_ids']),selected,bind=state.bind)
@@ -77,23 +80,24 @@ def compile_record(row,destination):
                 for profile in feature['profiles'].values(): profile_wires(profile,feature['transform'])
             banks={}
             # Source-only banks, independent of GT selection and generated position.
-            for slot in ('BODY','RESULT_BODY','PROFILE','FACE','EDGE','PLANE','AXIS','PATH','ENTITY','PROJECT_SOURCE'):
+            for slot in BANK_KINDS:
                 bank=state.bank(slot);banks[slot]=[key_dict(c) for c in bank];max_bank=max(max_bank,len(bank))
             begin=time.monotonic();owners=[]
             for owner in view['owners']:
-                block=owner['block'];owners.append({'owner':owner['owner'],'block':block});latest_owner[owner['owner']]=block
+                derived_owner=pruning['id_map'].get(owner['owner'])
+                if derived_owner not in allowed_bodies:continue
+                block=owner['block'];owners.append({'owner':derived_owner,'block':block});latest_owner[derived_owner]=block
                 if block not in blocks:
                     info=json.loads(archive.read(f'payloads/{block}.json'))
                     with np.load(io.BytesIO(archive.read(f'payloads/{block}.npz')),allow_pickle=False) as packed:
                         arrays={n:packed[n] for n in ARRAY_NAMES}
                     arrays,transform=transform_arrays(arrays,info,raw_state,metadata['global'])
-                    np.savez_compressed(native/f'{block}.npz',**arrays);dump(native/f'{block}.json',{**info,'transform':transform,'production':'transformed_existing_native'})
+                    np.savez_compressed(native/f'{block}.npz',**arrays);dump(native/f'{block}.json',{**remap(info,pruning['id_map']),'transform':transform,'production':'transformed_existing_native'})
                     blocks[block]=info
             arrays,declared=declared_arrays(state.profile_data,state.reference_data)
             np.savez_compressed(native/f'declared-{step:06d}.npz',**arrays)
             snapshot={'step_index':step,'owners':owners,'candidate_banks':banks,**declared}
-            # Direct datum/point/plane parameters; curve/profile arrays remain variable length.
-            snapshot['parameter_candidates']=[{'key':key_dict(c),'geometry':c.geometry} for c in state.candidates(__import__('cadquery2crs.representation.ir',fromlist=['RefKind']).RefKind.WORLD_DATUM)]
+            snapshot['parameter_candidates']=[]
             dump(native/f'state-{step:06d}.json',snapshot);native_seconds+=time.monotonic()-begin
             actions.append({**payload,'action_index':step,'operation':entry['type'],'snapshot':f'native/state-{step:06d}.json'})
     # Native V2 stores pre-action snapshots; terminal requires the final owner too.
@@ -104,14 +108,11 @@ def compile_record(row,destination):
             raise ValueError('unsupported_asset:terminal_multiple_or_unselected_unsampled_bodies')
         begin=time.monotonic();block='terminal';new_body_native(row,missing[0],metadata['global'],native/block);latest_owner[missing[0]]=block;native_seconds+=time.monotonic()-begin
     terminal,_=encode(encoder.terminal(),terminal=True);step=len(actions)
-    terminal_bank=[{'kind':'BODY','owner':b,'local_index':0} for b in all_bodies]
-    if len({str(e['key']) for e in terminal['pointer_targets']})!=len(terminal['pointer_targets']): raise ValueError('duplicate_terminal_body')
-    max_bank=max(max_bank,len(terminal_bank))
-    dump(native/f'state-{step:06d}.json',dict(step_index=step,owners=[dict(owner=b,block=latest_owner[b]) for b in all_bodies],candidate_banks={'RESULT_BODY':terminal_bank},profiles={},references={},parameter_candidates=[]))
-    terminal.update(action_index=step,operation='Terminal',snapshot=f'native/state-{step:06d}.json')
-    output=dict(format=VERSION,record_key=row['record_key'],source=row['source'],split=row['split'],identity=row['identity'],normalization=metadata,
-        actions=actions,terminal=terminal,assets={'rgb':row['assets']['rgb']})
+    dump(native/f'state-{step:06d}.json',dict(step_index=step,owners=[dict(owner=b,block=latest_owner[b]) for b in all_bodies],candidate_banks={kind:[] for kind in BANK_KINDS},profiles={},references={},parameter_candidates=[]))
+    terminal.update(action_index=step,operation='End',snapshot=f'native/state-{step:06d}.json')
+    output=dict(format=VERSION,record_key=row['record_key'],source=row['source'],split=row['split'],identity=row['identity'],normalization=metadata,pruning=pruning,
+        actions=actions,end=terminal,assets={'rgb':row['assets']['rgb']})
     dump(destination/'supervision.json',output)
     lengths=[len(a['value_ids']) for a in [*actions,terminal]]
-    return dict(record_key=row['record_key'],source=row['source'],split=row['split'],actions=len(actions),operation_histogram=row['operation_histogram'],status='retained',
+    return dict(record_key=row['record_key'],source=row['source'],split=row['split'],actions=len(actions),operation_histogram=dict(Counter(e['type'] for e in source['sequence'])),source_operation_histogram=row['operation_histogram'],pruned_actions=pruning['removed_actions'],status='retained',
                 tokens=sum(lengths),action_lengths=lengths,max_candidate_bank=max_bank,native_seconds=native_seconds,native_blocks_transformed=len(blocks),native_terminal_sampled=len(missing),seconds=time.monotonic()-started)
