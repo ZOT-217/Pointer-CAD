@@ -46,17 +46,17 @@ def curves(dim):
   nu=nurbs(dim),pl=R(points=L(coord,1)))
 CURVE2=curves(2);CURVE3=curves(3)
 REGISTRY={
- 'PlaneChoice':choice_ref(('FACE',),'<cplane>',PLANE),
+ 'PlaneChoice':choice_ref(('FACE','SKETCH_REFERENCE'),'<cplane>',PLANE),
  'AxisChoice':choice_ref(FIELD_KINDS['AXIS'],'<caxis>',AXIS,True),
  'EntityChoice':choice_ref(FIELD_KINDS['ENTITY'],'<cplane>',PLANE),
  'Profile':C(sp=R(loops=L(C(sl=R(curves=L(CURVE2,1))),1))),
- 'CreateReferenceStep':C(cref=R(geometry=('choice',{**CURVE3[1],'<cplane>':PLANE,'<pt>':R(point=V('position'))}),
+ 'CreateReferenceStep':C(cref=R(geometry=('choice',{**CURVE3[1],'<cplane>':PLANE,'<caxis>':AXIS,'<pt>':R(point=V('position'))}),
     roles=('roles',),projection=('projection',),end='<end>')),
  'Combine':C(new=EMPTY,join=R(bodies=S('BODY')),cut=R(bodies=S('BODY')),int=R(bodies=S('BODY'))),
- 'Start':('choice',{'<base>':EMPTY,'<offset>':R(value=Q('extent_offset')),'<from>':R(entity=N('EntityChoice'),offset=O('offset',Q('extent_offset')))}),
+ 'Start':C(base=EMPTY,offset=R(value=Q('extent_offset'))),
  'ExtrudeSide':C(dist=R(distance=Q('extrude_distance'),taper=O('tap',Q('extrude_taper_angle')),direction=('optional_enum',('<pos>','<neg>'))),
-  thru=R(direction=E('pos','neg','both'),taper=O('tap',Q('extrude_taper_angle'))),to=R(entity=N('EntityChoice'),chained=O('ch'),offset=O('offset',Q('extent_offset')))),
- 'RevolveSide':C(ang=R(angle=Q('revolve_angle')),to=R(entity=N('EntityChoice'),chained=O('ch'),offset=O('offset',Q('extent_offset'))))}
+  thru=R(direction=E('pos','neg','both'),taper=O('tap',Q('extrude_taper_angle')))),
+ 'RevolveSide':C(ang=R(angle=Q('revolve_angle')))}
 REGISTRY['ExtrudeExtents']=C(one=R(first=N('ExtrudeSide')),two=R(first=N('ExtrudeSide'),second=N('ExtrudeSide')),sym=R(marker='<dist>',distance=Q('extrude_distance'),taper=O('tap',Q('extrude_taper_angle'))))
 REGISTRY['RevolveExtents']=C(one=R(first=N('RevolveSide')),two=R(first=N('RevolveSide'),second=N('RevolveSide')),sym=R(marker='<ang>',angle=Q('revolve_angle')))
 REGISTRY['Action']=C(
@@ -81,6 +81,17 @@ class Decision:
     slot:str|None=None
     group:tuple|None=None
     field:tuple=()
+
+def plane_field(field):
+    return tuple(field) in (('<ss>','plane'),('<sm>','plane'),('<spl>','plane'))
+
+def bank_name(slot,field=()):
+    if slot=='FACE' and tuple(field)==('<ss>','plane'):return 'Sketch.PlaneChoice.FACE'
+    if plane_field(field) and slot in ('FACE','SKETCH_REFERENCE'):return 'PlaneChoice.'+slot
+    return slot
+
+def key_allowed(slot,key,field=()):
+    return key.get('kind')==slot or (slot=='FACE' and tuple(field)==('<ss>','plane') and key.get('kind')=='WORLD_DATUM')
 
 class ParseError(ValueError):pass
 
@@ -154,8 +165,8 @@ def parse(tokens,selected,*,terminal=False,bind=None):
                 pointer_pos=pos-1
                 if pointer_pos not in selected:raise ParseError(f'missing_pointer:{pointer_pos}')
                 key=selected[pointer_pos];used.add(pointer_pos)
-                if key.get('kind')!=decision.slot:raise ParseError('typed_pointer_key_mismatch')
-                value=bind(decision.slot,key) if bind else key
+                if not key_allowed(decision.slot,key,decision.field):raise ParseError('typed_pointer_key_mismatch')
+                value=bind(decision.slot,key,decision.field) if bind else key
                 events.append(dict(position=pointer_pos,slot=decision.slot,key=key,
                     field=list(decision.field),group=list(decision.group) if decision.group is not None else None))
             else:
@@ -246,7 +257,7 @@ def tokens_from_ids(ids):
         result.append(LABELS[i] if i<len(LABELS) else i-len(LABELS))
     return result
 
-POINTER_NA='<na>'
+POINTER_NA='NA'
 def align_pointers(ids,selected):
     values=[selected.get(i,POINTER_NA) for i in range(len(ids))]
     if pointer_selections(ids,values)!=selected:raise ParseError('pointer_position_out_of_range')
@@ -254,10 +265,11 @@ def align_pointers(ids,selected):
 
 def pointer_selections(ids,values):
     if len(ids)!=len(values):raise ParseError('pointer_lane_length_mismatch')
-    selected={}
-    for i,(token,value) in enumerate(zip(tokens_from_ids(ids),values)):
+    selected={};tokens=tokens_from_ids(ids)
+    for i,(token,value) in enumerate(zip(tokens,values)):
         if token in TOKEN_KIND:
-            if not isinstance(value,dict) or value.get('kind')!=TOKEN_KIND[token]:raise ParseError('typed_pointer_requires_matching_candidate')
+            if not isinstance(value,dict):raise ParseError('typed_pointer_requires_matching_candidate')
             selected[i]=value
         elif value!=POINTER_NA:raise ParseError('non_pointer_requires_na')
+    parse(tokens,selected,terminal=tokens==['<em>'])
     return selected

@@ -16,12 +16,12 @@ class GrammarTests(unittest.TestCase):
         payload,_=encode(tree)
         ids=payload['value_ids'];lane=payload['pointer_values']
         self.assertEqual(len(ids),len(lane))
-        self.assertNotIn('<na>',VOCABULARY)
+        self.assertNotIn('NA',VOCABULARY)
         self.assertEqual(pointer_selections(ids,lane),{1:B})
         for token,value in zip(tokens_from_ids(ids),lane):
-            self.assertEqual(value,B if token in TOKEN_KIND else '<na>')
+            self.assertEqual(value,B if token in TOKEN_KIND else 'NA')
         with self.assertRaises(ValueError):pointer_selections(ids,lane[:-1])
-        bad=lane.copy();bad[1]='<na>'
+        bad=lane.copy();bad[1]='NA'
         with self.assertRaises(ValueError):pointer_selections(ids,bad)
         bad=lane.copy();bad[3]=B
         with self.assertRaises(ValueError):pointer_selections(ids,bad)
@@ -32,7 +32,7 @@ class GrammarTests(unittest.TestCase):
             for value in [-R,0,R]: self.assertEqual(dequantize(quantize(value,role),role),value)
         for value in [float('nan'),float('inf'),1.1]:
             with self.assertRaises(ValueError): quantize(value,'sketch_uv_u')
-        self.assertFalse(set(('<pe>','<pd>','<ref>','<res>','<pplane>','<pdatum>','<na>'))&set(VOCABULARY))
+        self.assertFalse(set(('<pe>','<pd>','<ref>','<res>','<pplane>','<pdatum>','NA'))&set(VOCABULARY))
         for degree in range(1,8): self.assertIn(f'<deg{degree}>',VOCABULARY)
 
     def test_twelve_productions_and_terminal(self):

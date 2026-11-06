@@ -5,7 +5,7 @@ import numpy as np
 import torch
 from torch import nn
 import torch.nn.functional as F
-from .grammar import VOCABULARY,TOKEN_ID,parse,tokens_from_ids,stream,align_pointers,pointer_selections
+from .grammar import VOCABULARY,TOKEN_ID,parse,tokens_from_ids,stream,align_pointers,pointer_selections,bank_name
 from .numeric import dequantize
 
 
@@ -116,7 +116,7 @@ class PCADModel(nn.Module):
         geometry=self.geometry(native_root,snapshot);pref=self.prefix(inputs,geometry)
         previous=torch.cat((self.start_embedding[None,:],self.value_embedding(labels[:-1])),0);slots=[]
         for event in events:
-            bank_keys=snapshot['candidate_banks'][event['slot']];bank=torch.stack([geometry[key_string(k)] for k in bank_keys]);target=bank_keys.index(event['key']);pos=event['position']
+            bank_keys=snapshot['candidate_banks'][bank_name(event['slot'],event['field'])];bank=torch.stack([geometry[key_string(k)] for k in bank_keys]);target=bank_keys.index(event['key']);pos=event['position']
             if pos+1<len(labels):
                 previous=previous.clone();previous[pos+1]+=self.feedback(bank[target])
             positive_indices=[bank_keys.index(k) for k in event['positive_keys']]
@@ -155,7 +155,7 @@ class PCADModel(nn.Module):
             try:
                 decision=gen.send(value)
                 if decision.category=='pointer':
-                    bank_keys=snapshot['candidate_banks'][decision.slot]
+                    bank_keys=snapshot['candidate_banks'][bank_name(decision.slot,decision.field)]
                     if not bank_keys: raise ValueError('generated_empty_bank:'+decision.slot)
                     bank=torch.stack([geometry[key_string(k)] for k in bank_keys]);index=int(self.score(h,bank).argmax());selected=bank_keys[index]
                     selections[position]=selected

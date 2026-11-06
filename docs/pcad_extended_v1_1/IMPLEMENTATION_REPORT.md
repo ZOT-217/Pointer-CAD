@@ -1,5 +1,7 @@
 # PCAD Extended v1.1 implementation report
 
+**Current reconciliation:** see [CONTRACT_RECONCILIATION.md](CONTRACT_RECONCILIATION.md). WorldDatum normal-offset mapping remains BLOCKED. Earlier reports and compiled sidecars are historical; they do not establish acceptance of the amended grammar.
+
 **2026-11-06 audit status: not a lock-compliant production release.** See [audit remediation and unresolved WorldDatum convention](AUDIT_REMEDIATION.md). Do not launch the eight ACP jobs until that issue is resolved and the changed route is verified. The original evidence below remains historical.
 
 The implementation follows the copied [final design](REPRESENTATION_SPEC.md) and [task](TASK.md). The requested task filename `PCAD_V1__task.md` was absent; the populated source was `PCAD_V1_!_task.md`. Code and evidence are delivered in one local v1.1 commit, based on `6771e7c`, in `feature/pcad-extended-v1_1`. Exact changed files are available through `git show --stat HEAD`.

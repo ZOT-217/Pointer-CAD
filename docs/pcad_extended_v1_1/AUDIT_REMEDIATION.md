@@ -1,5 +1,7 @@
 # Independent audit remediation — partial, production hold
 
+**Current reconciliation:** see [CONTRACT_RECONCILIATION.md](CONTRACT_RECONCILIATION.md). WorldDatum normal-offset mapping remains BLOCKED. Earlier reports and compiled sidecars are historical; they do not establish acceptance of the amended grammar.
+
 Date: 2026-11-06. This follow-up fixes the two deterministic code discrepancies identified in the independent audit of `989d56a`. It is **not** a claim of strict Design Lock acceptance. ACP jobs remain unlaunched.
 
 ## Corrected learning targets

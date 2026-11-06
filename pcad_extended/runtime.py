@@ -11,10 +11,10 @@ from cadquery2crs.crs.contexts import ReconstructionContext, ValidationContext
 from cadquery2crs.crs.features import REGISTRY as HANDLERS
 from cadquery2crs.crs.reconstruction import execute_feature, _body_is_valid
 from cadquery2crs.crs.geometry.frame import active_bbox
-from cadquery2crs.crs.geometry.selection import selection_key, plane3d_from_frame
+from cadquery2crs.crs.geometry.selection import selection_key, plane3d_from_frame, world_datum_geometry
 from cadquery2crs.runtime import CandidateRegistry, ProfileState, SketchReferenceState, CandidateKey
 from cadquery2crs.representation.ir import RefKind
-from .grammar import OP_NAMES, parse, tokens_from_ids,TOKEN_KIND,BANK_KINDS
+from .grammar import OP_NAMES, parse, tokens_from_ids,TOKEN_KIND,BANK_KINDS,plane_field,bank_name
 from .geometry import point, xyz, unit, frame, decode_cs, curve, plane_geometry, CS_AXES
 
 
@@ -46,13 +46,29 @@ class State:
     @property
     def sketch_references(self): return {k:SketchReferenceState(k,None,r) for k,r in self.context.references.items()}
     def candidates(self,kind,**kwargs): return self.registry.candidates(kind,**kwargs)
-    def bank(self,slot):
+    def bank(self,slot,field=()):
         if slot not in BANK_KINDS: raise ValueError('unknown_pointer_type:'+slot)
-        return self.candidates(RefKind(slot),include_historical=True)
-    def bind(self,slot,key):
-        matches=[c for c in self.bank(slot) if key_dict(c)==key]
+        candidates=list(self.candidates(RefKind(slot),include_historical=True))
+        if plane_field(field):
+            candidates=[c for c in candidates if c.geometry.get('type') in ('Plane3D','PlaneSurface')]
+            if slot=='SKETCH_REFERENCE':
+                candidates=[c for c in candidates if 'feature_input' in self.context.references[c.key.owner]['roles']]
+        if slot=='FACE' and tuple(field)==('<ss>','plane'):
+            candidates.extend(SimpleNamespace(key=CandidateKey(RefKind.WORLD_DATUM,name,0),
+                geometry=world_datum_geometry(name),metadata={}) for name in ('XY','YZ','XZ'))
+        return tuple(candidates)
+    def bind(self,slot,key,field=()):
+        matches=[c for c in self.bank(slot,field) if key_dict(c)==key]
         if len(matches)!=1: raise ValueError('pointer_absent_from_committed_bank:'+slot+':'+str(key))
         return matches[0]
+
+def candidate_snapshot(state):
+    """Same field-specific views for teacher-forced and live committed states."""
+    banks={slot:[key_dict(c) for c in state.bank(slot)] for slot in BANK_KINDS}
+    for slot,field in (('FACE',('<ss>','plane')),('FACE',('<sm>','plane')),('SKETCH_REFERENCE',('<ss>','plane'))):
+        banks[bank_name(slot,field)]=[key_dict(c) for c in state.bank(slot,field)]
+    datums=[dict(key=key_dict(c),geometry=plain(c.geometry)) for c in state.bank('FACE',('<ss>','plane')) if c.key.kind==RefKind.WORLD_DATUM]
+    return banks,datums
 
 class Lowerer:
     def __init__(self,state):
@@ -68,6 +84,7 @@ class Lowerer:
         kind=c.key.kind.value
         if kind=='BODY': return {'body':c.key.owner}
         if kind=='PROFILE': return c.key.owner
+        if kind=='WORLD_DATUM': return self.selection(c.geometry,{'type':'WorldDatum','name':c.key.owner})
         source={'type':'SketchReference','reference':c.key.owner} if kind=='SKETCH_REFERENCE' else {'type':'Body','body':c.key.owner}
         return self.selection(c.geometry,source,c.metadata.get('locator'))
     def geometry(self,choice):
@@ -134,7 +151,7 @@ class Lowerer:
             references={};next_r=len(self.state.context.references)+1
             for ri,r in enumerate(v['references']):
                 data=r['value'];g=data['geometry']
-                if g['tag']=='<cplane>': geometry=plane_geometry(g['value'])
+                if g['tag'] in ('<cplane>','<caxis>'): geometry=self.geometry(g)
                 elif g['tag']=='<pt>': geometry=dict(type='Point3D',point=point(g['value']['point']))
                 else: geometry=curve(g,3)
                 reference=dict(geometry=geometry,roles=[{'<con>':'construction','<fi>':'feature_input','<proj>':'projected'}[role] for role in data['roles']])

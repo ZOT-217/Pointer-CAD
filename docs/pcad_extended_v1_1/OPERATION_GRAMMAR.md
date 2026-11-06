@@ -1,8 +1,8 @@
 # Executable v1.1 grammar
 
-The [audit remediation](AUDIT_REMEDIATION.md) records the corrected loss-list scope and pending WorldDatum Design Lock conflict; the copied [earlier supplied design](REPRESENTATION_SPEC.md) remains available for provenance; `pcad_extended/grammar.py::REGISTRY` is the single executable registry used by encoder, parser, generator and tests. This expansion is rendered from that registry. Earlier v1 documents are historical and are not an active output mode.
+The [reconciled contract](REPRESENTATION_SPEC.md) includes the latest explicit amendments; see the [BLOCKED decision](CONTRACT_RECONCILIATION.md); `pcad_extended/grammar.py::REGISTRY` is the single executable registry used by encoder, parser, generator and tests. This expansion is rendered from that registry. Earlier v1 documents are historical and are not an active output mode.
 
-`Q[slot]` emits one of the shared 1024 bins. Field names are metadata, not tokens. `Seq*`/`Seq+` terminate with their own `<end>` and require zero/one or more items. `Unordered` uses identical list syntax but remaining-GT-set supervision. `PointerEvent` occupies the typed token's aligned sidecar position; it is not an extra token. `<na>` is sidecar-only. `Dir6` is `<xp>|<xn>|<yp>|<yn>|<zp>|<zn>`.
+`Q[slot]` emits one of the shared 1024 bins. Field names are metadata, not tokens. `Seq*`/`Seq+` terminate with their own `<end>` and require zero/one or more items. `Unordered` uses identical list syntax but remaining-GT-set supervision. `PointerEvent` occupies the typed token's aligned sidecar position; it is not an extra token. The exact literal `NA` is sidecar-only. `Dir6` is `<xp>|<xn>|<yp>|<yn>|<zp>|<zn>`.
 
 Program ::= Action* `<em>`. Each Action ends with `<es>`. Execution must leave the derived result Body set live. No final result pointer or generated CAD IDs.
 
@@ -87,7 +87,7 @@ Program ::= Action* `<em>`. Each Action ends with `<es>`. Execution must leave t
 ## Shared productions
 
 ```text
-PlaneChoice ::= (<pface> PointerEvent | <cplane> origin:Q[plane_origin_x] Q[plane_origin_y] Q[plane_origin_z] normal:Q[plane_normal_x] Q[plane_normal_y] Q[plane_normal_z] x_axis:Q[plane_x_axis_x] Q[plane_x_axis_y] Q[plane_x_axis_z])
+PlaneChoice ::= (<pface> PointerEvent | <pref> PointerEvent | <cplane> origin:Q[plane_origin_x] Q[plane_origin_y] Q[plane_origin_z] normal:Q[plane_normal_x] Q[plane_normal_y] Q[plane_normal_z] x_axis:Q[plane_x_axis_x] Q[plane_x_axis_y] Q[plane_x_axis_z])
 ```
 
 ```text
@@ -103,7 +103,7 @@ Profile ::= (<sp> loops:Seq+((<sl> curves:Seq+((<ln> start:Q[sketch_uv_u] Q[sket
 ```
 
 ```text
-CreateReferenceStep ::= (<cref> geometry:(<ln> start:Q[position_x] Q[position_y] Q[position_z] end:Q[position_x] Q[position_y] Q[position_z] | <arc> start:Q[position_x] Q[position_y] Q[position_z] mid:Q[position_x] Q[position_y] Q[position_z] end:Q[position_x] Q[position_y] Q[position_z] | <cir> center:Q[position_x] Q[position_y] Q[position_z] normal:Q[curve_normal_x] Q[curve_normal_y] Q[curve_normal_z] radius:Q[curve_radius] | <ell> center:Q[position_x] Q[position_y] Q[position_z] normal:Q[curve_normal_x] Q[curve_normal_y] Q[curve_normal_z] major_axis:Q[ellipse_major_axis_x] Q[ellipse_major_axis_y] Q[ellipse_major_axis_z] major_radius:Q[ellipse_major_radius] minor_radius:Q[ellipse_minor_radius] | <ear> center:Q[position_x] Q[position_y] Q[position_z] normal:Q[curve_normal_x] Q[curve_normal_y] Q[curve_normal_z] major_axis:Q[ellipse_major_axis_x] Q[ellipse_major_axis_y] Q[ellipse_major_axis_z] major_radius:Q[ellipse_major_radius] minor_radius:Q[ellipse_minor_radius] start_angle:Q[ellipse_start_angle] sweep:Q[arc_sweep_angle] | <nu> degree:(<deg1> | <deg2> | <deg3> | <deg4> | <deg5> | <deg6> | <deg7>) poles:Seq+(Q[position_x] Q[position_y] Q[position_z]) knots:<kn> values:Seq+(Q[nurbs_knot_value]) weights:(<uw> | <w> values:Seq+(Q[nurbs_weight])) | <pl> points:Seq+(Q[position_x] Q[position_y] Q[position_z]) | <cplane> origin:Q[plane_origin_x] Q[plane_origin_y] Q[plane_origin_z] normal:Q[plane_normal_x] Q[plane_normal_y] Q[plane_normal_z] x_axis:Q[plane_x_axis_x] Q[plane_x_axis_y] Q[plane_x_axis_z] | <pt> point:Q[position_x] Q[position_y] Q[position_z]) roles:Role+ (canonical order <con>, <fi>, <proj>; no duplicates) projection:IF <proj> role: (<pedge> | <pface> | <pref>) PointerEvent Q[projection_direction_x] Q[projection_direction_y] Q[projection_direction_z] <end>)
+CreateReferenceStep ::= (<cref> geometry:(<ln> start:Q[position_x] Q[position_y] Q[position_z] end:Q[position_x] Q[position_y] Q[position_z] | <arc> start:Q[position_x] Q[position_y] Q[position_z] mid:Q[position_x] Q[position_y] Q[position_z] end:Q[position_x] Q[position_y] Q[position_z] | <cir> center:Q[position_x] Q[position_y] Q[position_z] normal:Q[curve_normal_x] Q[curve_normal_y] Q[curve_normal_z] radius:Q[curve_radius] | <ell> center:Q[position_x] Q[position_y] Q[position_z] normal:Q[curve_normal_x] Q[curve_normal_y] Q[curve_normal_z] major_axis:Q[ellipse_major_axis_x] Q[ellipse_major_axis_y] Q[ellipse_major_axis_z] major_radius:Q[ellipse_major_radius] minor_radius:Q[ellipse_minor_radius] | <ear> center:Q[position_x] Q[position_y] Q[position_z] normal:Q[curve_normal_x] Q[curve_normal_y] Q[curve_normal_z] major_axis:Q[ellipse_major_axis_x] Q[ellipse_major_axis_y] Q[ellipse_major_axis_z] major_radius:Q[ellipse_major_radius] minor_radius:Q[ellipse_minor_radius] start_angle:Q[ellipse_start_angle] sweep:Q[arc_sweep_angle] | <nu> degree:(<deg1> | <deg2> | <deg3> | <deg4> | <deg5> | <deg6> | <deg7>) poles:Seq+(Q[position_x] Q[position_y] Q[position_z]) knots:<kn> values:Seq+(Q[nurbs_knot_value]) weights:(<uw> | <w> values:Seq+(Q[nurbs_weight])) | <pl> points:Seq+(Q[position_x] Q[position_y] Q[position_z]) | <cplane> origin:Q[plane_origin_x] Q[plane_origin_y] Q[plane_origin_z] normal:Q[plane_normal_x] Q[plane_normal_y] Q[plane_normal_z] x_axis:Q[plane_x_axis_x] Q[plane_x_axis_y] Q[plane_x_axis_z] | <caxis> origin:Q[axis_origin_x] Q[axis_origin_y] Q[axis_origin_z] direction:Q[axis_direction_x] Q[axis_direction_y] Q[axis_direction_z] | <pt> point:Q[position_x] Q[position_y] Q[position_z]) roles:Role+ (canonical order <con>, <fi>, <proj>; no duplicates) projection:IF <proj> role: (<pedge> | <pface> | <pref>) PointerEvent Q[projection_direction_x] Q[projection_direction_y] Q[projection_direction_z] <end>)
 ```
 
 ```text
@@ -111,15 +111,15 @@ Combine ::= (<new> | <join> bodies:Seq+((<pbody> PointerEvent)) | <cut> bodies:S
 ```
 
 ```text
-Start ::= (<base> | <offset> value:Q[extent_offset] | <from> entity:EntityChoice offset:[<offset> Q[extent_offset]])
+Start ::= (<base> | <offset> value:Q[extent_offset])
 ```
 
 ```text
-ExtrudeSide ::= (<dist> distance:Q[extrude_distance] taper:[<tap> Q[extrude_taper_angle]] direction:[<pos> | <neg>] | <thru> direction:(<pos> | <neg> | <both>) taper:[<tap> Q[extrude_taper_angle]] | <to> entity:EntityChoice chained:[<ch>] offset:[<offset> Q[extent_offset]])
+ExtrudeSide ::= (<dist> distance:Q[extrude_distance] taper:[<tap> Q[extrude_taper_angle]] direction:[<pos> | <neg>] | <thru> direction:(<pos> | <neg> | <both>) taper:[<tap> Q[extrude_taper_angle]])
 ```
 
 ```text
-RevolveSide ::= (<ang> angle:Q[revolve_angle] | <to> entity:EntityChoice chained:[<ch>] offset:[<offset> Q[extent_offset]])
+RevolveSide ::= (<ang> angle:Q[revolve_angle])
 ```
 
 ```text
@@ -144,10 +144,11 @@ Curve3D ::= (<ln> start:Q[position_x] Q[position_y] Q[position_z] end:Q[position
 
 ## Runtime interpretation
 
-- Typed tokens choose one of five committed banks; AXIS/PATH permit EDGE or SKETCH_REFERENCE, ENTITY permits FACE or SKETCH_REFERENCE, projection source permits EDGE/FACE/SKETCH_REFERENCE. PlaneChoice permits FACE only or a direct constructor; a selected nonplanar Face fails execution. Historical committed Body versions remain selectable. There are no datum, plane or resolved-geometry banks, incidence masks, owner masks or repeat masks.
+- Typed tokens use five shared entity categories. In Sketch PlaneChoice only, `<pface>` selects planar B-Rep FACE plus three fixed XY/YZ/XZ candidates whose keys retain WORLD_DATUM. Ordinary FACE fields (including Shell and Chamfer) contain no datums. PlaneChoice `<pref>` selects committed Plane3D/PlaneSurface references with the `feature_input` role. Mirror/Split plane FACE views exclude datums. These are field-specific views over existing candidates, not new entity types, tokens, persistent geometry banks or Pointer heads. Historical committed Bodies remain selectable; no owner, repeat or incidence masks are applied.
 - `<cref>` spans are stored as independent vector substeps inside the atomic Sketch action. Its final `<end>` is distinct from the enclosing reference-list `<end>`. References register only after successful Sketch commit. Ordinary profile points have no pointers. The first profile loop is external; later loops are internal.
 - 2D line/arc endpoints are the next curve's start (cyclic within the loop). Coordinates are absolute local values. 3D reference lines and arcs carry their complete explicit geometry. Closed source connectivity is required before endpoint omission.
 - Cleanup defaults to `UnifySameDomain`; `<raw>` selects `PreserveGeneratedTopology`. Fillet/Chamfer propagation is `TangentChain`; Shell tangent chaining is false; Boolean `keep_tools` is false. Optional taper/offset/glue/reversal use zero/false. Runtime assigns features, profiles, references, Bodies and bookkeeping.
-- The frozen `<to>`/`<from>` grammar branches remain expressible, but the actual CRS runtime does not execute ToEntity extents or Extrude FromEntity starts. Lowering rejects these with explicit `unsupported_variant` reasons. There is no generic escape syntax. Direct Sweep paths must be committed SketchReferences or B-Rep edges.
+- ToEntity extents and FromEntity starts are excluded from executable productions. Their source variants fail in Encoder with `unsupported_variant`; no runtime support was added. Existing `<to>/<from>/<ch>` label IDs remain reserved and unreachable in executable productions, preserving the existing 96-label inventory. Direct Sweep paths must be committed SketchReferences or B-Rep edges.
+- `<cref><caxis>` creates a persistent Line3D from origin and unit direction (endpoint = origin + normalized direction). Outside `<cref>`, `<caxis>` is a one-shot direct axis. Source finite Line3D declarations continue using `<ln>` with both endpoints: the compiler does not infer an axis role from a line.
 - Runtime constraints still apply: positive dimensions, valid Shell thickness combinations, Loft sections from different Sketches without holes, Boolean mode/tool validity, valid quantized frames/loops and NURBS. Unsupported variants filter whole records without repair.
 - Remaining-positive groups are restricted to Fillet edges and equal-distance Chamfer edges. Every other list, including Combine participants, Extrude/Revolve/Sweep profiles, Mirror/Shell/Boolean/Transform bodies, Shell faces, Loft sections, Sweep paths and TwoDistance Chamfer pairs, uses singleton positives. Source order and actual next GT feedback are preserved.

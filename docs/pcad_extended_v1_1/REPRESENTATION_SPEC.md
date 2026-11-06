@@ -1,3 +1,24 @@
+# Reconciled working contract — 2026-11-06
+
+Authority provenance: the user confirmed `/mnt/afs/L202500475/PCAD_Extended_v1_1_final_design_execution.md` is the renamed Design Lock. It was re-read in full. Its on-disk contents still contain the earlier direct-WorldDatum/two-branch PlaneChoice rules. The user's explicit reconciliation instructions and the two accepted audit fixes override those conflicting clauses below. Original file is unchanged; its previously copied contents remain in commit `f3704da`.
+
+**Decision: BLOCKED** for global normalization of WorldDatum planes with nonzero normal offset; [evidence and exact remaining decision](CONTRACT_RECONCILIATION.md). This is not a production acceptance document.
+
+Current amendments (precedence over the historical text below):
+
+1. Remaining-positive supervision applies only to Fillet and EqualDistance Chamfer edge lists. All other pointers are singleton. Individual unused Sketch Profiles/References are removed before rekeying; Sketch commits remain atomic.
+2. Sketch PlaneChoice is `<pface>` | `<pref>` | `<cplane>`. Its `<pface>` view includes eligible planar B-Rep FACE and fixed XY/YZ/XZ WORLD_DATUM keys. Ordinary FACE slots exclude datums. `<pref>` admits only already committed Plane3D/PlaneSurface references with `feature_input` role. No new pointer token/head is introduced.
+3. The compiler preserves datum source identity. Tangential changes of plane origin can be canonicalized without changing the plane locus. Nonzero normal offsets after global centering are blocked with a named error, without direct-constructor fallback or CRS-validator changes.
+4. `<cref><caxis>` is a persistent axis represented by CRS Line3D (origin to origin+unit direction). One-shot `<caxis>` outside `<cref>` stays nonpersistent. Existing finite Line3D source references encode as `<ln>`; no inferred role conversion.
+5. Unsupported ToEntity extents / FromEntity starts are absent from executable productions and rejected at source encoding. Existing token IDs stay fixed; reserved labels do not imply runtime support.
+6. `<cref>` owns one `<end>`; the enclosing reference list owns another. After the last declaration, the suffix is `<end><end><es>`. The exact aligned sidecar padding literal is `NA`, absent from the vocabulary and from all losses/feedback. Old `<na>` sidecars must be regenerated; there is no compatibility alias.
+
+The [executable grammar](OPERATION_GRAMMAR.md) and [numeric contract](NUMERIC_AND_NORMALIZATION.md) reflect these amendments. No full production/training run may use historical pilot supervision as if it had the amended contract.
+
+---
+
+## Historical design text (overridden only by the amendments above)
+
 PCAD Extended v1.1 — Final Design & One-Pass Codex Execution Contract
 Status: Design freeze for implementation
 Date: 2026-11-05

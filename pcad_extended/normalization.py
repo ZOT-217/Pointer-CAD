@@ -76,10 +76,4 @@ def normalize(document):
         out['profiles']=spatial(f['profiles'],np.array([*lo,0.]),1/length)
         local[fid]={'offset_source':lo.tolist(),'scale_source':length,'scale_global':length*s}
         result['features'][fid]=out
-        # Source datum planes translated off the canonical origin become direct.
-        use=out['reference_plane']
-        if use['source']['type']=='WorldDatum':
-            g=result['selections'][use['selection']]['geometry']
-            if abs(np.dot(xyz(g['origin']),xyz(g['normal'])))>1e-12:
-                use['source']={'type':'ResolvedGeometry'}
     return result,{'global':transform,'sketches':local}

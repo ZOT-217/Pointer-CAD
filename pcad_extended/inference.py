@@ -4,7 +4,7 @@ from pathlib import Path
 import numpy as np
 from cadquery2crs.representation.ir import RefKind
 from .grammar import TOKEN_ID,pointer_selections,BANK_KINDS
-from .runtime import State, execute, key_dict, plain
+from .runtime import State, execute, key_dict, plain,candidate_snapshot
 from .native import sample_owner, declared_arrays
 
 
@@ -19,10 +19,10 @@ def write_live_snapshot(state, root):
     profiles={pid:dict(geometry=p,transform=t) for pid,(p,t) in state.context.profiles.items()}
     arrays,declared=declared_arrays(profiles,state.context.references)
     np.savez_compressed(root/f'declared-{state.step_index:06d}.npz',**arrays)
-    slots=BANK_KINDS
+    banks,parameters=candidate_snapshot(state)
     snapshot=dict(step_index=state.step_index,owners=owners,**declared,
-        candidate_banks={slot:[key_dict(c) for c in state.bank(slot)] for slot in slots},
-        parameter_candidates=[])
+        candidate_banks=banks,
+        parameter_candidates=parameters)
     (root/f'state-{state.step_index:06d}.json').write_text(json.dumps(snapshot))
     return snapshot
 

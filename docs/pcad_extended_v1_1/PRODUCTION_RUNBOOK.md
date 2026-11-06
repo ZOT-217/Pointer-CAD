@@ -1,5 +1,7 @@
 # Manual production and local experiment runbook
 
+**Current reconciliation:** see [CONTRACT_RECONCILIATION.md](CONTRACT_RECONCILIATION.md). WorldDatum normal-offset mapping remains BLOCKED. Earlier reports and compiled sidecars are historical; they do not establish acceptance of the amended grammar.
+
 **2026-11-06 audit status: not a lock-compliant production release.** See [audit remediation and unresolved WorldDatum convention](AUDIT_REMEDIATION.md). Do not launch the eight ACP jobs until that issue is resolved and the changed route is verified. The original evidence below remains historical.
 
 Worktree: `/mnt/afs/L202500475/Pointer-CAD-pcad-extended-v1_1`. Run commands there unless the command uses an absolute script path. ACP jobs are submitted manually by the user; none have been launched by this implementation.

@@ -1,6 +1,6 @@
 """Certified CRS fields → frozen grammar trees. Reuse identity proofs only."""
 import numpy as np
-from .geometry import tagged as T, curve_tree, xyz, unit, encode_cs
+from .geometry import tagged as T, curve_tree, xyz, unit, point, encode_cs
 from .grammar import OP_NAMES, encode,POINTER_TOKENS
 
 
@@ -33,10 +33,19 @@ class Encoder:
         raise ValueError('unsupported_variant:direct_reference:'+g['type'])
     def reference(self,use,path,kind):
         source=use['source']['type']
-        if source in ('ResolvedGeometry','WorldDatum'):
+        if source=='ResolvedGeometry':
             return self.direct(self.doc['selections'][use['selection']]['geometry'])
-        if kind=='PLANE' and source=='SketchReference':
-            raise ValueError('unsupported_variant:PlaneChoice.SketchReference')
+        if source=='WorldDatum':
+            if kind!='PLANE' or not path.endswith('.reference_plane'):
+                raise ValueError('unsupported_variant:WorldDatum_outside_Sketch_PlaneChoice')
+            from cadquery2crs.crs.geometry.selection import world_datum_geometry,geometry_equivalent
+            name=use['source']['name'];geometry=self.doc['selections'][use['selection']]['geometry']
+            # A plane's origin can move tangentially without changing its locus.
+            # Canonicalize only that redundant component; never drop a normal offset.
+            n=unit(geometry['normal']);canonical=dict(geometry,origin=point(n*np.dot(xyz(geometry['origin']),n)))
+            if not geometry_equivalent(canonical,world_datum_geometry(name)):
+                raise ValueError('normalization:WorldDatum_shift_requires_source_preserving_mapping:'+name)
+            return choice('<pface>',key('WORLD_DATUM',name))
         candidate=self.pointer(use,path,kind)
         return choice(POINTER_TOKENS[candidate['kind']],candidate)
     def combine(self,f):
@@ -47,7 +56,7 @@ class Encoder:
     def side(self,e,path):
         kind=e['type'];v=lambda name:float(e[name]['value'])
         if kind=='AngleExtentDefinition': return T('ang',angle=v('angle'))
-        if kind=='ToEntityExtentDefinition': return T('to',entity=self.reference(e['entity'],path+'.entity','ENTITY'),chained=e['is_chained'],offset=v('offset') or None)
+        if kind=='ToEntityExtentDefinition': raise ValueError('unsupported_variant:ToEntityExtentDefinition')
         data={'taper':v('taper_angle') or None}
         if e.get('direction'): data['direction']={'PositiveExtentDirection':'<pos>','NegativeExtentDirection':'<neg>','BothExtentDirections':'<both>'}[e['direction']]
         if kind=='DistanceExtentDefinition': return T('dist',distance=v('distance'),**data)
@@ -106,7 +115,7 @@ class Encoder:
                     s=f['start_extent'];st=s['type']
                     if st=='ProfilePlaneStartDefinition': start=T('base')
                     elif st=='OffsetStartDefinition': start=T('offset',value=s['offset']['value'])
-                    elif st=='FromEntityStartDefinition': start=T('from',entity=ref(s['entity'],'start_extent.entity','ENTITY'),offset=s['offset']['value'] or None)
+                    elif st=='FromEntityStartDefinition': raise ValueError('unsupported_variant:Extrude.FromEntityStartDefinition')
                     else: raise ValueError('unsupported_variant:start:'+st)
                     v.update(start=start,twist=num('twist_angle') if 'twist_angle' in f else None)
             elif tag=='<sw>': v.update(path=[dict(entity=pointer(p,f'path[{i}]','PATH'),reverse=p['is_opposed_to_entity']) for i,p in enumerate(f['path'])],orientation={'PerpendicularOrientationType':'<perp>','ParallelOrientationType':'<para>'}[f['orientation']],transition={'right':'<right>','round':'<round>','transformed':'<trf>'}[f.get('transition','right')])

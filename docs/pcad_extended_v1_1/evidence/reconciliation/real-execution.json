@@ -1,0 +1,75 @@
+{
+  "record_key": "ADSKAILab-Zero-To-CAD-100k__3b758452b40ffce8__arrow-row__validation__04342__f0a84e18-05d7-ae96-9cb8-dcb092b6f2f8",
+  "status": "retained",
+  "normalization": {
+    "global": {
+      "center": [
+        0.0,
+        0.0,
+        0.055
+      ],
+      "scale": 18.181818181818183,
+      "source_units": "metres",
+      "model_units": "dimensionless"
+    },
+    "sketches": {
+      "sketch_000001": {
+        "offset_source": [
+          0.005,
+          0.05
+        ],
+        "scale_source": 0.05,
+        "scale_global": 0.9090909090909092
+      }
+    }
+  },
+  "evidence": [
+    {
+      "operation": "Sketch",
+      "tokens": 36,
+      "pointers": 1,
+      "bodies": 0
+    },
+    {
+      "operation": "RevolveFeature",
+      "tokens": 9,
+      "pointers": 2,
+      "bodies": 1
+    },
+    {
+      "operation": "FilletFeature",
+      "tokens": 10,
+      "pointers": 6,
+      "bodies": 2
+    }
+  ],
+  "result_bodies": [
+    "body_000002"
+  ],
+  "plane_event": {
+    "position": 1,
+    "slot": "FACE",
+    "key": {
+      "kind": "WORLD_DATUM",
+      "owner": "XZ",
+      "local_index": 0
+    },
+    "field": [
+      "<ss>",
+      "plane"
+    ],
+    "group": null,
+    "positive_keys": [
+      {
+        "kind": "WORLD_DATUM",
+        "owner": "XZ",
+        "local_index": 0
+      }
+    ]
+  },
+  "plane_source": {
+    "type": "WorldDatum",
+    "name": "XZ"
+  },
+  "mapping": "XZ plane origin translated within its own plane; canonical origin preserves the plane locus and WorldDatum identity"
+}

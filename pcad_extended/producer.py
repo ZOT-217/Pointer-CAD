@@ -11,7 +11,7 @@ from .pruning import prune,remap_bindings,prefix_native,remap
 from .encoder import Encoder
 from .grammar import encode,parse,tokens_from_ids,BANK_KINDS
 from .native import ARRAY_NAMES,transform_arrays,declared_arrays,FrozenState
-from .runtime import State,Lowerer,key_dict,HANDLERS,ValidationContext
+from .runtime import State,Lowerer,key_dict,HANDLERS,ValidationContext,candidate_snapshot
 
 
 def dump(path,value): path.write_text(json.dumps(value,separators=(',',':'),allow_nan=False))
@@ -78,10 +78,8 @@ def compile_record(row,destination):
                 from cadquery2crs.crs.geometry.profiles import validate_profiles,profile_wires
                 validate_profiles(feature['profiles'],'$.profiles')
                 for profile in feature['profiles'].values(): profile_wires(profile,feature['transform'])
-            banks={}
-            # Source-only banks, independent of GT selection and generated position.
-            for slot in BANK_KINDS:
-                bank=state.bank(slot);banks[slot]=[key_dict(c) for c in bank];max_bank=max(max_bank,len(bank))
+            banks,parameter_candidates=candidate_snapshot(state)
+            max_bank=max(max_bank,*(len(bank) for bank in banks.values()))
             begin=time.monotonic();owners=[]
             for owner in view['owners']:
                 derived_owner=pruning['id_map'].get(owner['owner'])
@@ -97,7 +95,7 @@ def compile_record(row,destination):
             arrays,declared=declared_arrays(state.profile_data,state.reference_data)
             np.savez_compressed(native/f'declared-{step:06d}.npz',**arrays)
             snapshot={'step_index':step,'owners':owners,'candidate_banks':banks,**declared}
-            snapshot['parameter_candidates']=[]
+            snapshot['parameter_candidates']=parameter_candidates
             dump(native/f'state-{step:06d}.json',snapshot);native_seconds+=time.monotonic()-begin
             actions.append({**payload,'action_index':step,'operation':entry['type'],'snapshot':f'native/state-{step:06d}.json'})
     # Native V2 stores pre-action snapshots; terminal requires the final owner too.
