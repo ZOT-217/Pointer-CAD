@@ -1,6 +1,6 @@
 # Manual production and local experiment runbook
 
-**READY FOR PRODUCTION (2026-11-06):** Fresh producer/DataLoader and actual Qwen checks pass; see [release evidence](RELEASE_FINALIZATION.md). WorldDatum frame reconciliation is accepted: see [WORLD_DATUM_FRAME.md](WORLD_DATUM_FRAME.md). Historical compiled sidecars and snapshots do not implement the amended contract and must not be treated as current training inputs. No production jobs or canonical asset regeneration were run for this finalization.
+**Current production follow-up:** the user stopped the first batch. Use the corrected revision and a fresh output root, as described in [PRODUCTION_FIX.md](PRODUCTION_FIX.md). Old partial shards are retained for diagnosis and must not be mixed into the retry. The existing WorldDatum implementation remains accepted.
 
 Worktree: `/mnt/afs/L202500475/Pointer-CAD-pcad-extended-v1_1`. Run commands there unless the command uses an absolute script path. ACP jobs are submitted manually by the user; none have been launched by this implementation.
 

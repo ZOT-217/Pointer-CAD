@@ -1,0 +1,112 @@
+[
+  {
+    "case": "float_dict-shard2",
+    "record_key": "ADSKAILab-Zero-To-CAD-100k__7fc2996da6c6b213__arrow-row__test__00561__fc1e6cca-c2aa-a76a-12dc-03a749caaf43",
+    "source": "zero2cad",
+    "split": "test",
+    "actions": 16,
+    "operation_histogram": {
+      "Sketch": 6,
+      "ExtrudeFeature": 1,
+      "ShellFeature": 1,
+      "ChamferFeature": 1,
+      "FilletFeature": 1,
+      "RevolveFeature": 5,
+      "BooleanFeature": 1
+    },
+    "source_operation_histogram": {
+      "BooleanFeature": 1,
+      "ChamferFeature": 1,
+      "ExtrudeFeature": 1,
+      "FilletFeature": 1,
+      "RevolveFeature": 5,
+      "ShellFeature": 1,
+      "Sketch": 6
+    },
+    "pruned_actions": 0,
+    "status": "retained",
+    "tokens": 376,
+    "action_lengths": [
+      26,
+      10,
+      8,
+      9,
+      36,
+      45,
+      10,
+      45,
+      10,
+      45,
+      10,
+      45,
+      10,
+      45,
+      10,
+      11,
+      1
+    ],
+    "max_candidate_bank": 211,
+    "native_seconds": 9.574411490932107,
+    "native_blocks_transformed": 13,
+    "native_terminal_sampled": 1,
+    "seconds": 10.989060619845986
+  },
+  {
+    "case": "normal-shard2",
+    "record_key": "ADSKAILab-Zero-To-CAD-100k__7fc2996da6c6b213__arrow-row__test__08564__1abd46a0-0349-5bc3-ba91-9849114d1ba5",
+    "status": "filtered",
+    "reason": "ValueError:unsupported_variant:Sketch.nonplanar_reference:CylinderSurface"
+  },
+  {
+    "case": "float_dict-shard3",
+    "record_key": "ADSKAILab-Zero-To-CAD-100k__7fc2996da6c6b213__arrow-row__test__00322__1e4bb5b0-25a5-f95f-e619-c8e38eed6fed",
+    "source": "zero2cad",
+    "split": "test",
+    "actions": 18,
+    "operation_histogram": {
+      "Sketch": 7,
+      "ExtrudeFeature": 4,
+      "BooleanFeature": 2,
+      "ChamferFeature": 1,
+      "RevolveFeature": 3,
+      "ShellFeature": 1
+    },
+    "source_operation_histogram": {
+      "BooleanFeature": 2,
+      "ChamferFeature": 1,
+      "ExtrudeFeature": 4,
+      "RevolveFeature": 3,
+      "ShellFeature": 1,
+      "Sketch": 7
+    },
+    "pruned_actions": 0,
+    "status": "retained",
+    "tokens": 363,
+    "action_lengths": [
+      26,
+      10,
+      26,
+      10,
+      7,
+      41,
+      45,
+      10,
+      45,
+      10,
+      45,
+      10,
+      9,
+      8,
+      18,
+      12,
+      18,
+      12,
+      1
+    ],
+    "max_candidate_bank": 1876,
+    "native_seconds": 80.74977614171803,
+    "native_blocks_transformed": 25,
+    "native_terminal_sampled": 1,
+    "seconds": 82.5357510857284
+  }
+]

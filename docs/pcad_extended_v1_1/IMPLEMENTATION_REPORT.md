@@ -1,6 +1,8 @@
 # PCAD Extended v1.1 implementation report
 
-**Current status (2026-11-06): READY FOR PRODUCTION.** WorldDatum frame handling is ACCEPTED at `2e40564`. Fresh test08219 producer output, DataLoader/Native checks, 25 focused tests and actual Qwen3.5-2B forward/backward smoke pass. See [release evidence](RELEASE_FINALIZATION.md). Earlier BLOCKED/not-lock-compliant/production-hold conclusions at `989d56a`, `f3704da` and `bf46d16` are historical and superseded.
+**Production follow-up:** the first user-launched batch was stopped after revealing a NURBS surface control-net transform bug and unnamed nonplanar Sketch filters. The earlier READY conclusion was bounded release evidence, not full-corpus certification. See [the minimal fix and restart evidence](PRODUCTION_FIX.md). WorldDatum and the accepted v1.1 design remain unchanged.
+
+**Historical pre-production release check (2026-11-06): READY FOR PRODUCTION.** WorldDatum frame handling is ACCEPTED at `2e40564`. Fresh test08219 producer output, DataLoader/Native checks, 25 focused tests and actual Qwen3.5-2B forward/backward smoke pass. See [release evidence](RELEASE_FINALIZATION.md). Earlier BLOCKED/not-lock-compliant/production-hold conclusions at `989d56a`, `f3704da` and `bf46d16` are historical and superseded.
 
 Current authority and explicit amendments are recorded in [contract reconciliation](CONTRACT_RECONCILIATION.md). The accepted positive-set and within-Sketch pruning fixes remain intact. This finalization changes only release configuration, the smoke-only split allowance and documentation/evidence. Representation, global normalization, datum adapter, Native sampling and canonical data are unchanged. [Exact finalization files](CHANGED_FILES.txt).
 

@@ -1,6 +1,8 @@
 # Representation-contract reconciliation — ACCEPTED
 
-**Current status (2026-11-06): READY FOR PRODUCTION.** The WorldDatum frame implementation at `2e40564` is accepted; the fresh producer and actual Qwen checks now pass. See [release evidence](RELEASE_FINALIZATION.md). All previous BLOCKED conclusions at `bf46d16` are historical and superseded. The accepted positive-set and Sketch pruning fixes remain unchanged.
+**Production follow-up:** the first user-launched batch was stopped after revealing a NURBS surface control-net transform bug and unnamed nonplanar Sketch filters. The earlier READY conclusion was bounded release evidence, not full-corpus certification. See [the minimal fix and restart evidence](PRODUCTION_FIX.md). WorldDatum and the accepted v1.1 design remain unchanged.
+
+**Historical pre-production release check (2026-11-06): READY FOR PRODUCTION.** The WorldDatum frame implementation at `2e40564` is accepted; the fresh producer and actual Qwen checks now pass. See [release evidence](RELEASE_FINALIZATION.md). All previous BLOCKED conclusions at `bf46d16` are historical and superseded. The accepted positive-set and Sketch pruning fixes remain unchanged.
 
 ## Authority
 

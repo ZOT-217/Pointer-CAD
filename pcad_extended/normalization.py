@@ -27,6 +27,11 @@ def spatial(value,center,scale,field_name=None):
             role=out['role']
             if 'Angle' not in role: out['value']*=scale
             return out
+        if value.get('type')=='NurbsSurface':
+            # CRS surfaces use a U-by-V control net, unlike curve pole lists.
+            return {k:([[point((xyz(p)-center)*scale) for p in row] for row in v]
+                       if k=='control_points' else spatial(v,center,scale,k))
+                    for k,v in value.items()}
         return {k:spatial(v,center,scale,k) for k,v in value.items()}
     if isinstance(value,list):
         if field_name in ('control_points','points'): return [point((xyz(p)-center)*scale) for p in value]

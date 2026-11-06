@@ -68,6 +68,8 @@ class Encoder:
         num=lambda name:float(f[name]['value'])
         if tag=='<ss>':
             plane=self.doc['selections'][f['reference_plane']['selection']]['geometry']
+            if plane['type'] not in ('Plane3D','PlaneSurface'):
+                raise ValueError('unsupported_variant:Sketch.nonplanar_reference:'+plane['type'])
             v.update(plane=ref(f['reference_plane'],'reference_plane','PLANE'),**encode_cs(plane,f['transform'],self.normalization['sketches'][fid]['scale_global']))
             profiles=[]
             for profile in f['profiles'].values():

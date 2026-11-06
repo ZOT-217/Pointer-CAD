@@ -1,0 +1,479 @@
+[
+  {
+    "record": "/mnt/afs/L202500475/Pointer-CAD-pcad-extended-v1_1/outputs/pcad_extended_v1_1/production-fix-01/float_dict-shard2",
+    "split": "test",
+    "normalization": {
+      "global": {
+        "center": [
+          0.0,
+          -0.027169911671657478,
+          0.014000009554523189
+        ],
+        "scale": 21.199954853442406,
+        "source_units": "metres",
+        "model_units": "dimensionless"
+      },
+      "sketches": {
+        "sketch_000001": {
+          "offset_source": [
+            -0.04,
+            -0.02
+          ],
+          "scale_source": 0.08,
+          "scale_global": 1.6959963882753926
+        },
+        "sketch_000002": {
+          "offset_source": [
+            0.0,
+            0.0
+          ],
+          "scale_source": 0.09433982344331496,
+          "scale_global": 1.9999999978800047
+        },
+        "sketch_000003": {
+          "offset_source": [
+            0.0,
+            0.0
+          ],
+          "scale_source": 0.09433982344331496,
+          "scale_global": 1.9999999978800047
+        },
+        "sketch_000004": {
+          "offset_source": [
+            0.0,
+            0.0
+          ],
+          "scale_source": 0.09433982344331496,
+          "scale_global": 1.9999999978800047
+        },
+        "sketch_000005": {
+          "offset_source": [
+            0.0,
+            0.0
+          ],
+          "scale_source": 0.09433982344331496,
+          "scale_global": 1.9999999978800047
+        },
+        "sketch_000006": {
+          "offset_source": [
+            0.0,
+            0.0
+          ],
+          "scale_source": 0.09433982344331496,
+          "scale_global": 1.9999999978800047
+        }
+      }
+    },
+    "datums": [
+      {
+        "kind": "WORLD_DATUM",
+        "owner": "XY",
+        "local_index": 0
+      }
+    ],
+    "dataloader_steps": [
+      {
+        "operation": "Sketch",
+        "tokens": 26,
+        "pointers": 1,
+        "owners": 0,
+        "embeddings": 3
+      },
+      {
+        "operation": "ExtrudeFeature",
+        "tokens": 10,
+        "pointers": 1,
+        "owners": 0,
+        "embeddings": 4
+      },
+      {
+        "operation": "ShellFeature",
+        "tokens": 8,
+        "pointers": 1,
+        "owners": 1,
+        "embeddings": 23
+      },
+      {
+        "operation": "ChamferFeature",
+        "tokens": 9,
+        "pointers": 4,
+        "owners": 2,
+        "embeddings": 60
+      },
+      {
+        "operation": "FilletFeature",
+        "tokens": 36,
+        "pointers": 32,
+        "owners": 3,
+        "embeddings": 109
+      },
+      {
+        "operation": "Sketch",
+        "tokens": 45,
+        "pointers": 0,
+        "owners": 4,
+        "embeddings": 306
+      },
+      {
+        "operation": "RevolveFeature",
+        "tokens": 10,
+        "pointers": 2,
+        "owners": 4,
+        "embeddings": 308
+      },
+      {
+        "operation": "Sketch",
+        "tokens": 45,
+        "pointers": 0,
+        "owners": 5,
+        "embeddings": 315
+      },
+      {
+        "operation": "RevolveFeature",
+        "tokens": 10,
+        "pointers": 2,
+        "owners": 5,
+        "embeddings": 317
+      },
+      {
+        "operation": "Sketch",
+        "tokens": 45,
+        "pointers": 0,
+        "owners": 6,
+        "embeddings": 324
+      },
+      {
+        "operation": "RevolveFeature",
+        "tokens": 10,
+        "pointers": 2,
+        "owners": 6,
+        "embeddings": 326
+      },
+      {
+        "operation": "Sketch",
+        "tokens": 45,
+        "pointers": 0,
+        "owners": 7,
+        "embeddings": 333
+      },
+      {
+        "operation": "RevolveFeature",
+        "tokens": 10,
+        "pointers": 2,
+        "owners": 7,
+        "embeddings": 335
+      },
+      {
+        "operation": "Sketch",
+        "tokens": 45,
+        "pointers": 0,
+        "owners": 8,
+        "embeddings": 342
+      },
+      {
+        "operation": "RevolveFeature",
+        "tokens": 10,
+        "pointers": 2,
+        "owners": 8,
+        "embeddings": 344
+      },
+      {
+        "operation": "BooleanFeature",
+        "tokens": 11,
+        "pointers": 6,
+        "owners": 9,
+        "embeddings": 351
+      },
+      {
+        "operation": "End",
+        "tokens": 1,
+        "pointers": 0,
+        "owners": 10,
+        "embeddings": 594
+      }
+    ],
+    "finite_native_arrays": 252,
+    "status": "PASS"
+  },
+  {
+    "record": "/mnt/afs/L202500475/Pointer-CAD-pcad-extended-v1_1/outputs/pcad_extended_v1_1/production-fix-01/float_dict-shard3",
+    "split": "test",
+    "normalization": {
+      "global": {
+        "center": [
+          0.0,
+          0.017750000000000002,
+          -0.03255937104039171
+        ],
+        "scale": 18.670868992204028,
+        "source_units": "metres",
+        "model_units": "dimensionless"
+      },
+      "sketches": {
+        "sketch_000001": {
+          "offset_source": [
+            -0.04,
+            -0.0075
+          ],
+          "scale_source": 0.08,
+          "scale_global": 1.4936695193763223
+        },
+        "sketch_000002": {
+          "offset_source": [
+            -0.0075,
+            -0.03
+          ],
+          "scale_source": 0.06,
+          "scale_global": 1.1202521395322416
+        },
+        "sketch_000003": {
+          "offset_source": [
+            0.0,
+            0.0
+          ],
+          "scale_source": 0.10111874208078342,
+          "scale_global": 1.8879747860467757
+        },
+        "sketch_000004": {
+          "offset_source": [
+            0.0,
+            0.0
+          ],
+          "scale_source": 0.10111874208078342,
+          "scale_global": 1.8879747860467757
+        },
+        "sketch_000005": {
+          "offset_source": [
+            0.0,
+            0.0
+          ],
+          "scale_source": 0.10111874208078342,
+          "scale_global": 1.8879747860467757
+        },
+        "sketch_000006": {
+          "offset_source": [
+            -0.01,
+            -0.01
+          ],
+          "scale_source": 0.02,
+          "scale_global": 0.3734173798440806
+        },
+        "sketch_000007": {
+          "offset_source": [
+            -0.01,
+            -0.01
+          ],
+          "scale_source": 0.02,
+          "scale_global": 0.3734173798440806
+        }
+      }
+    },
+    "datums": [
+      {
+        "kind": "WORLD_DATUM",
+        "owner": "XY",
+        "local_index": 0
+      },
+      {
+        "kind": "WORLD_DATUM",
+        "owner": "XY",
+        "local_index": 0
+      }
+    ],
+    "dataloader_steps": [
+      {
+        "operation": "Sketch",
+        "tokens": 26,
+        "pointers": 1,
+        "owners": 0,
+        "embeddings": 3
+      },
+      {
+        "operation": "ExtrudeFeature",
+        "tokens": 10,
+        "pointers": 1,
+        "owners": 0,
+        "embeddings": 4
+      },
+      {
+        "operation": "Sketch",
+        "tokens": 26,
+        "pointers": 1,
+        "owners": 1,
+        "embeddings": 23
+      },
+      {
+        "operation": "ExtrudeFeature",
+        "tokens": 10,
+        "pointers": 1,
+        "owners": 1,
+        "embeddings": 24
+      },
+      {
+        "operation": "BooleanFeature",
+        "tokens": 7,
+        "pointers": 2,
+        "owners": 2,
+        "embeddings": 43
+      },
+      {
+        "operation": "ChamferFeature",
+        "tokens": 41,
+        "pointers": 36,
+        "owners": 3,
+        "embeddings": 94
+      },
+      {
+        "operation": "Sketch",
+        "tokens": 45,
+        "pointers": 0,
+        "owners": 4,
+        "embeddings": 321
+      },
+      {
+        "operation": "RevolveFeature",
+        "tokens": 10,
+        "pointers": 2,
+        "owners": 4,
+        "embeddings": 323
+      },
+      {
+        "operation": "Sketch",
+        "tokens": 45,
+        "pointers": 0,
+        "owners": 5,
+        "embeddings": 330
+      },
+      {
+        "operation": "RevolveFeature",
+        "tokens": 10,
+        "pointers": 2,
+        "owners": 5,
+        "embeddings": 332
+      },
+      {
+        "operation": "Sketch",
+        "tokens": 45,
+        "pointers": 0,
+        "owners": 6,
+        "embeddings": 339
+      },
+      {
+        "operation": "RevolveFeature",
+        "tokens": 10,
+        "pointers": 2,
+        "owners": 6,
+        "embeddings": 341
+      },
+      {
+        "operation": "BooleanFeature",
+        "tokens": 9,
+        "pointers": 4,
+        "owners": 7,
+        "embeddings": 348
+      },
+      {
+        "operation": "ShellFeature",
+        "tokens": 8,
+        "pointers": 1,
+        "owners": 8,
+        "embeddings": 591
+      },
+      {
+        "operation": "Sketch",
+        "tokens": 18,
+        "pointers": 1,
+        "owners": 9,
+        "embeddings": 1684
+      },
+      {
+        "operation": "ExtrudeFeature",
+        "tokens": 12,
+        "pointers": 2,
+        "owners": 9,
+        "embeddings": 1685
+      },
+      {
+        "operation": "Sketch",
+        "tokens": 18,
+        "pointers": 1,
+        "owners": 10,
+        "embeddings": 2782
+      },
+      {
+        "operation": "ExtrudeFeature",
+        "tokens": 12,
+        "pointers": 2,
+        "owners": 10,
+        "embeddings": 2783
+      },
+      {
+        "operation": "End",
+        "tokens": 1,
+        "pointers": 0,
+        "owners": 11,
+        "embeddings": 3868
+      }
+    ],
+    "finite_native_arrays": 345,
+    "status": "PASS"
+  },
+  {
+    "record": "/mnt/afs/L202500475/Pointer-CAD-pcad-extended-v1_1/outputs/pcad_extended_v1_1/production-fix-01/test08219",
+    "split": "test",
+    "normalization": {
+      "global": {
+        "center": [
+          0.0,
+          -3.469446951953614e-18,
+          0.004
+        ],
+        "scale": 44.44444444444444,
+        "source_units": "metres",
+        "model_units": "dimensionless"
+      },
+      "sketches": {
+        "sketch_000001": {
+          "offset_source": [
+            -0.0225,
+            -0.019485571585149877
+          ],
+          "scale_source": 0.045,
+          "scale_global": 1.9999999999999998
+        }
+      }
+    },
+    "datums": [
+      {
+        "kind": "WORLD_DATUM",
+        "owner": "XY",
+        "local_index": 0
+      }
+    ],
+    "dataloader_steps": [
+      {
+        "operation": "Sketch",
+        "tokens": 32,
+        "pointers": 1,
+        "owners": 0,
+        "embeddings": 3
+      },
+      {
+        "operation": "ExtrudeFeature",
+        "tokens": 10,
+        "pointers": 1,
+        "owners": 0,
+        "embeddings": 4
+      },
+      {
+        "operation": "End",
+        "tokens": 1,
+        "pointers": 0,
+        "owners": 1,
+        "embeddings": 27
+      }
+    ],
+    "finite_native_arrays": 9,
+    "status": "PASS"
+  }
+]

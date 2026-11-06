@@ -1,4 +1,6 @@
-# v1.1 release finalization — READY FOR PRODUCTION
+# Historical v1.1 release finalization — before first production batch
+
+**Production follow-up:** the first user-launched batch was stopped after revealing a NURBS surface control-net transform bug and unnamed nonplanar Sketch filters. The earlier READY conclusion was bounded release evidence, not full-corpus certification. See [the minimal fix and restart evidence](PRODUCTION_FIX.md). WorldDatum and the accepted v1.1 design remain unchanged.
 
 Date: 2026-11-06. Accepted implementation base: `2e4056490f710a02cc99193e5bf584d3183a5644`. WorldDatum is **ACCEPTED**. Earlier BLOCKED conclusions are historical. This release adds no representation, normalization, candidate, validator or Native sampling changes.
 

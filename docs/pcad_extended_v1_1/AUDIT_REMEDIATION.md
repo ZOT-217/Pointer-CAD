@@ -1,6 +1,8 @@
 # Independent audit remediation — ACCEPTED
 
-**Current status (2026-11-06): READY FOR PRODUCTION.** WorldDatum frame handling at `2e40564` is accepted. Fresh test08219 production, DataLoader/Native checks and actual Qwen3.5-2B forward/backward smoke passed; see [release evidence](RELEASE_FINALIZATION.md). Previous BLOCKED/production-hold conclusions from `f3704da` and `bf46d16` are historical and superseded. No ACP job has been launched.
+**Production follow-up:** the first user-launched batch was stopped after revealing a NURBS surface control-net transform bug and unnamed nonplanar Sketch filters. The earlier READY conclusion was bounded release evidence, not full-corpus certification. See [the minimal fix and restart evidence](PRODUCTION_FIX.md). WorldDatum and the accepted v1.1 design remain unchanged.
+
+**Historical pre-production release check (2026-11-06): READY FOR PRODUCTION.** WorldDatum frame handling at `2e40564` is accepted. Fresh test08219 production, DataLoader/Native checks and actual Qwen3.5-2B forward/backward smoke passed; see [release evidence](RELEASE_FINALIZATION.md). Previous BLOCKED/production-hold conclusions from `f3704da` and `bf46d16` are historical and superseded. No ACP job has been launched.
 
 ## Corrected learning targets
 
