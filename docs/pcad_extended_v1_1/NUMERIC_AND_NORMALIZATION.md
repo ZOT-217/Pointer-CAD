@@ -1,5 +1,7 @@
 # Numeric and normalization contract
 
+Encoding absorbs only endpoint drift of at most four binary64 ULPs (`math.ulp(endpoint)`), rounding to that same endpoint before quantization. At zero this uses subnormal ULPs, not an absolute epsilon. Larger overflow and nonfinite values still reject the record. Domains, bins and inverse mappings are unchanged.
+
 All domains below are fixed and dimensionless after normalization. CRS source lengths are metres. These slot names are compiler metadata, not tokens or heads. All slots share BIN_0…BIN_1023; degree uses `<deg1>`…`<deg7>` separately.
 
 | Semantic slot | Minimum | Maximum |

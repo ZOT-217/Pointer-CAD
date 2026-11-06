@@ -15,6 +15,8 @@ Current amendments (precedence over the historical text below):
 5. Unsupported ToEntity extents / FromEntity starts are absent from executable productions and rejected at source encoding. Existing token IDs stay fixed; reserved labels do not imply runtime support.
 6. `<cref>` owns one `<end>`; the enclosing reference list owns another. After the last declaration, the suffix is `<end><end><es>`. The exact aligned sidecar padding literal is `NA`, absent from the vocabulary and from all losses/feedback. Old `<na>` sidecars must be regenerated; there is no compatibility alias.
 
+7. Endpoint encoding absorbs at most four binary64 endpoint ULPs, without changing fixed domains or bins. Boolean Union admits an empty target list only when tools contain at least one Body, matching existing CRS semantics. Singleton supervision, tokens and terminators are unchanged. See [endpoint/Union remediation](ENDPOINT_UNION_REMEDIATION.md).
+
 The [executable grammar](OPERATION_GRAMMAR.md) and [numeric contract](NUMERIC_AND_NORMALIZATION.md) reflect these amendments. No full production/training run may use historical pilot supervision as if it had the amended contract.
 
 ---

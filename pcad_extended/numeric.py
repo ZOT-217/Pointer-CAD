@@ -18,6 +18,10 @@ def quantize(x,slot):
     x=float(x)
     if not math.isfinite(x): raise ValueError('nonfinite:'+slot)
     a,b=RANGES[slot]
+    # Absorb at most four binary64 endpoint ULPs, never geometric overflow.
+    # At zero this is only four subnormal ULPs, not a broad absolute tolerance.
+    if x<a and a-x<=4*math.ulp(a): x=a
+    elif x>b and x-b<=4*math.ulp(b): x=b
     if not a<=x<=b: raise ValueError(f'out_of_range:{slot}:{x}')
     if a==-b: return 512+round((512 if x<0 else 511)*x/b)
     return round((x-a)*1023/(b-a))

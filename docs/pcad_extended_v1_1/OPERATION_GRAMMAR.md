@@ -69,8 +69,10 @@ Program ::= Action* `<em>`. Each Action ends with `<es>`. Execution must leave t
 ## BooleanFeature
 
 ```text
-<sb> operation:(<join> | <cut> | <int>) targets:Seq+((<pbody> PointerEvent)) tools:Seq*((<pbody> PointerEvent)) tolerance:[<tol> Q[boolean_tolerance]] glue:[<glue>] raw:[<raw>] <es>
+<sb> operation:(<join> | <cut> | <int>) targets:BodyTargets(operation) tools:BodyTools(operation, targets) tolerance:[<tol> Q[boolean_tolerance]] glue:[<glue>] raw:[<raw>] <es>
 ```
+
+For `<join>`, targets may be empty; when targets are empty, tools must contain at least one Body. With nonempty targets, tools may be empty. `<cut>` and `<int>` keep their existing nonempty-target grammar; original CRS operation/tool validation remains authoritative. Both lists use source-order singleton positives and their existing `<end>` terminators. No token or head is added.
 
 ## TransformFeature
 

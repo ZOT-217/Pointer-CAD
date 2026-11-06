@@ -1,0 +1,32 @@
+..........................                                               [100%]
+=============================== warnings summary ===============================
+../../../../root/miniconda/envs/zero2cad-rp/lib/python3.11/site-packages/ezdxf/queryparser.py:50
+  /root/miniconda/envs/zero2cad-rp/lib/python3.11/site-packages/ezdxf/queryparser.py:50: PyparsingDeprecationWarning: 'addParseAction' deprecated - use 'add_parse_action'
+    number.addParseAction(lambda t: float(t[0]))  # convert to float
+
+../../../../root/miniconda/envs/zero2cad-rp/lib/python3.11/site-packages/ezdxf/queryparser.py:51
+  /root/miniconda/envs/zero2cad-rp/lib/python3.11/site-packages/ezdxf/queryparser.py:51: PyparsingDeprecationWarning: 'addParseAction' deprecated - use 'add_parse_action'
+    string_ = quotedString.addParseAction(lambda t: t[0][1:-1])  # remove quotes
+
+../../../../root/miniconda/envs/zero2cad-rp/lib/python3.11/site-packages/ezdxf/queryparser.py:57
+  /root/miniconda/envs/zero2cad-rp/lib/python3.11/site-packages/ezdxf/queryparser.py:57: PyparsingDeprecationWarning: 'oneOf' deprecated - use 'one_of'
+    Relation = oneOf(["==", "!=", "<", "<=", ">", ">=", "?", "!?"])
+
+../../../../root/miniconda/envs/zero2cad-rp/lib/python3.11/site-packages/ezdxf/queryparser.py:63
+  /root/miniconda/envs/zero2cad-rp/lib/python3.11/site-packages/ezdxf/queryparser.py:63: PyparsingDeprecationWarning: 'setResultsName' deprecated - use 'set_results_name'
+    ).setResultsName("EntityQuery")
+
+../../../../root/miniconda/envs/zero2cad-rp/lib/python3.11/site-packages/ezdxf/queryparser.py:65
+  /root/miniconda/envs/zero2cad-rp/lib/python3.11/site-packages/ezdxf/queryparser.py:65: PyparsingDeprecationWarning: 'infixNotation' deprecated - use 'infix_notation'
+    InfixBoolQuery = infixNotation(
+
+../../../../root/miniconda/envs/zero2cad-rp/lib/python3.11/site-packages/ezdxf/queryparser.py:72
+  /root/miniconda/envs/zero2cad-rp/lib/python3.11/site-packages/ezdxf/queryparser.py:72: PyparsingDeprecationWarning: 'setResultsName' deprecated - use 'set_results_name'
+    ).setResultsName("AttribQuery")
+
+../../../../root/miniconda/envs/zero2cad-rp/lib/python3.11/site-packages/ezdxf/queryparser.py:74
+  /root/miniconda/envs/zero2cad-rp/lib/python3.11/site-packages/ezdxf/queryparser.py:74: PyparsingDeprecationWarning: 'setResultsName' deprecated - use 'set_results_name'
+    AttribQueryOptions = Literal("i").setResultsName("AttribQueryOptions")
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+26 passed, 7 warnings in 11.52s

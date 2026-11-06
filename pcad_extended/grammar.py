@@ -69,7 +69,7 @@ REGISTRY['Action']=C(
  sh=R(bodies=S('BODY',0),faces=S('FACE',0),inside=Q('shell_inside_thickness'),outside=Q('shell_outside_thickness'),style=E('sharp','rounded')),
  sf=R(radius=Q('fillet_radius'),edges=U('EDGE')),
  sc=C(eq=R(distance=Q('chamfer_distance'),edges=U('EDGE')),td=R(distance_one=Q('chamfer_distance_one'),distance_two=Q('chamfer_distance_two'),pairs=L(R(edge=P('EDGE'),face=P('FACE')),1))),
- sb=R(operation=E('join','cut','int'),targets=S('BODY'),tools=S('BODY',0),tolerance=O('tol',Q('boolean_tolerance')),glue=O('glue'),raw=O('raw')),
+ sb=R(operation=E('join','cut','int'),targets=('boolean_list','targets'),tools=('boolean_list','tools'),tolerance=O('tol',Q('boolean_tolerance')),glue=O('glue'),raw=O('raw')),
  st=R(bodies=S('BODY'),transform=C(move=R(vector=V('transform_translation')),rot=R(axis=N('AxisChoice'),angle=Q('transform_rotation_angle')))),
  spl=R(body=P('BODY'),plane=N('PlaneChoice'),keep=E('top','bottom','all')))
 REGISTRY['End']='<em>'
@@ -95,10 +95,16 @@ def key_allowed(slot,key,field=()):
 
 class ParseError(ValueError):pass
 
+def boolean_list(field,context):
+    # CRS permits tools-only Union, but a Union still needs at least one body.
+    if field=='targets': return S('BODY',0 if context['operation']=='<join>' else 1)
+    return S('BODY',1 if context['operation']=='<join>' and not context['targets'] else 0)
+
 def production(node,context=None,path=(),group=None):
     if isinstance(node,str):
         yield Decision('label',(node,));return node
     kind=node[0]
+    if kind=='boolean_list':return (yield from production(boolean_list(node[1],context),context,path,group))
     if kind=='named':return (yield from production(REGISTRY[node[1]],context,path,group))
     if kind=='q':
         values=[]
@@ -191,6 +197,7 @@ def parse(tokens,selected,*,terminal=False,bind=None):
 def emit(node,value,tokens,selected,context=None):
     if isinstance(node,str):tokens.append(node);return
     kind=node[0]
+    if kind=='boolean_list':return emit(boolean_list(node[1],context),value,tokens,selected,context)
     if kind=='named':return emit(REGISTRY[node[1]],value,tokens,selected,context)
     if kind=='q':
         values=[value] if len(node[1])==1 else value
