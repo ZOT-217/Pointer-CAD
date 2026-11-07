@@ -29,6 +29,14 @@ def validate_config(c):
     for key,value in locked.items():
         if c.get(key)!=value: raise ValueError('final_configuration_mismatch:'+key)
     if len(VOCABULARY)!=1120: raise ValueError('code_vocabulary_mismatch')
+    if c.get('require_local_assets'):
+        for name in ('CAD_MLLM_AOSS_MIRROR','CAD_MLLM_LOCAL_ASSET_MAP'):
+            value=os.environ.get(name)
+            if not value or not Path(value).is_absolute() or not Path(value).is_relative_to('/mnt/afs'):
+                raise ValueError('AFS_only_training_requires:'+name)
+        if not Path(os.environ['CAD_MLLM_LOCAL_ASSET_MAP']).is_file():
+            raise ValueError('AFS_asset_map_missing')
+
 
 
 def parameter_group(name):
