@@ -8,6 +8,6 @@ if [[ "${1:-}" == "--model" ]]; then
   shift
   export PYTHONPATH="/mnt/afs/L202500475/Pointer-CAD-qwen35-backbone-20261102/.runtime:$PYTHONPATH"
   export LD_LIBRARY_PATH="/root/miniconda/envs/zero2cad-rp/lib:${LD_LIBRARY_PATH:-}"
-  exec /root/miniconda/envs/zero2cad-rp/bin/python -u "$@"
+  exec "${PCAD_PYTHON:-/root/miniconda/envs/zero2cad-rp/bin/python}" -u "$@"
 fi
 exec /root/miniconda/envs/cadquery2crs/bin/python -u "$@"

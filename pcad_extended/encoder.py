@@ -34,7 +34,7 @@ class Encoder:
         raise ValueError('unsupported_variant:direct_reference:'+g['type'])
     def reference(self,use,path,kind):
         source=use['source']['type']
-        if source=='ResolvedGeometry':
+        if source=='ResolvedGeometry' or (source=='SketchReference' and path.endswith('.reference_plane')):
             return self.direct(self.doc['selections'][use['selection']]['geometry'])
         if source=='WorldDatum':
             if kind!='PLANE' or not path.endswith('.reference_plane'):
@@ -43,7 +43,7 @@ class Encoder:
             name=use['source']['name'];geometry=self.doc['selections'][use['selection']]['geometry']
             if not geometry_equivalent(geometry,model_datum(name,self.normalization['global'])):
                 raise ValueError('normalization:WorldDatum_geometry_mismatch:'+name)
-            return choice('<pface>',key('WORLD_DATUM',name))
+            return self.direct(geometry)
         candidate=self.pointer(use,path,kind)
         return choice(POINTER_TOKENS[candidate['kind']],candidate)
     def combine(self,f):

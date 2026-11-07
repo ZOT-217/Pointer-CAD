@@ -46,6 +46,7 @@ def curves(dim):
   nu=nurbs(dim),pl=R(points=L(coord,1)))
 CURVE2=curves(2);CURVE3=curves(3)
 REGISTRY={
+ 'SketchPlaneChoice':choice_ref(('FACE',),'<cplane>',PLANE),
  'PlaneChoice':choice_ref(('FACE','SKETCH_REFERENCE'),'<cplane>',PLANE),
  'AxisChoice':choice_ref(FIELD_KINDS['AXIS'],'<caxis>',AXIS,True),
  'EntityChoice':choice_ref(FIELD_KINDS['ENTITY'],'<cplane>',PLANE),
@@ -60,7 +61,7 @@ REGISTRY={
 REGISTRY['ExtrudeExtents']=C(one=R(first=N('ExtrudeSide')),two=R(first=N('ExtrudeSide'),second=N('ExtrudeSide')),sym=R(marker='<dist>',distance=Q('extrude_distance'),taper=O('tap',Q('extrude_taper_angle'))))
 REGISTRY['RevolveExtents']=C(one=R(first=N('RevolveSide')),two=R(first=N('RevolveSide'),second=N('RevolveSide')),sym=R(marker='<ang>',angle=Q('revolve_angle')))
 REGISTRY['Action']=C(
- ss=R(plane=N('PlaneChoice'),direction=AXES,origin=Q('sketch_cs_origin_a','sketch_cs_origin_b'),rotation=Q('sketch_cs_rotation'),scale=Q('sketch_local_scale'),profiles=L(N('Profile')),references=L(N('CreateReferenceStep'))),
+ ss=R(plane=N('SketchPlaneChoice'),direction=AXES,origin=Q('sketch_cs_origin_a','sketch_cs_origin_b'),rotation=Q('sketch_cs_rotation'),scale=Q('sketch_local_scale'),profiles=L(N('Profile')),references=L(N('CreateReferenceStep'))),
  se=R(profiles=S('PROFILE'),combine=N('Combine'),start=N('Start'),extents=N('ExtrudeExtents'),twist=O('tw',Q('twist_angle')),raw=O('raw')),
  sr=R(profiles=S('PROFILE'),axis=N('AxisChoice'),combine=N('Combine'),extents=N('RevolveExtents'),raw=O('raw')),
  sw=R(profiles=S('PROFILE'),path=L(R(entity=P('PATH'),reverse=O('rev')),1),orientation=E('perp','para'),transition=E('right','round','trf'),combine=N('Combine'),raw=O('raw')),
@@ -86,12 +87,11 @@ def plane_field(field):
     return tuple(field) in (('<ss>','plane'),('<sm>','plane'),('<spl>','plane'))
 
 def bank_name(slot,field=()):
-    if slot=='FACE' and tuple(field)==('<ss>','plane'):return 'Sketch.PlaneChoice.FACE'
-    if plane_field(field) and slot in ('FACE','SKETCH_REFERENCE'):return 'PlaneChoice.'+slot
+    if slot not in BANK_KINDS: raise ValueError('unknown_pointer_type:'+slot)
     return slot
 
 def key_allowed(slot,key,field=()):
-    return key.get('kind')==slot or (slot=='FACE' and tuple(field)==('<ss>','plane') and key.get('kind')=='WORLD_DATUM')
+    return key.get('kind')==slot
 
 class ParseError(ValueError):pass
 

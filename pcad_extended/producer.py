@@ -16,7 +16,7 @@ from cadquery2crs.crs.geometry.selection import (
 )
 from cadquery2crs.representation.ir import RefKind
 from scripts.mixed500k_asset_reader import read_json
-from . import VERSION
+from . import VERSION, CONTRACT
 from .pruning import prune
 from .normalization import normalize, global_transform
 from .native import sample_owner, declared_arrays, FrozenState
@@ -129,8 +129,8 @@ def compile_supervision(row,source,pruning,bindings,native,destination):
         actions.append({**payload,'action_index':step,'operation':entry['type'],'snapshot':f'native/state-{step:06d}.json'})
     terminal,_=encode(encoder.terminal(),terminal=True);step=len(actions)
     terminal.update(action_index=step,operation='End',snapshot=f'native/state-{step:06d}.json')
-    dump(destination/'supervision.json',dict(format=VERSION,record_key=row['record_key'],source=row['source'],split=row['split'],identity=row['identity'],
-        normalization=normalization,pruning=pruning,crs='pruned-crs.json',actions=actions,end=terminal,assets={'rgb':row['assets']['rgb']}))
+    dump(destination/'supervision.json',dict(format=VERSION,contract=CONTRACT,record_key=row['record_key'],source=row['source'],split=row['split'],identity=row['identity'],
+        normalization=normalization,pruning=pruning,crs='pruned-crs.json',actions=actions,end=terminal,assets={k:v for k,v in row['assets'].items() if k in ('rgb','pointcloud_surface')}))
     return actions,terminal
 
 

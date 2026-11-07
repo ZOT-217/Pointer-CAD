@@ -9,7 +9,6 @@ from pcad_extended.runtime import State,Lowerer,HANDLERS,candidate_snapshot,key_
 from pcad_extended.native import FrozenState
 from pcad_extended.grammar import encode,parse,tokens_from_ids
 from tests.test_pcad_extended_planes import sketch,FIELD
-from tests.test_pcad_extended_execution import run
 
 FRAME={'center':[.125,-.25,.004],'scale':44.44444444444444}
 
@@ -25,27 +24,23 @@ class DatumFrameTests(unittest.TestCase):
                 # Zero-centered scaling leaves the original datum unchanged.
                 self.assertEqual(model_datum(name,{'center':[0,0,0],'scale':19.}),source)
 
-    def test_frozen_live_geometry_and_frame_survive_commit(self):
+    def test_frozen_live_banks_do_not_contain_frame_geometry(self):
         live=State(global_transform=deepcopy(FRAME))
         frozen=FrozenState({'step_index':0,'candidates':{}},{'sequence':[],'features':{}},{'global':deepcopy(FRAME)})
         self.assertEqual(candidate_snapshot(frozen),candidate_snapshot(live))
-        for name in ('XY','YZ','XZ'):
-            candidate=next(c for c in live.bank('FACE',FIELD) if c.key.owner==name)
-            self.assertEqual(candidate.geometry,model_datum(name,FRAME))
-            tree=sketch({'tag':'<pface>','value':key_dict(candidate)})
-            tree['value']['direction']={'XY':'<zp>','YZ':'<xp>','XZ':'<yn>'}[name]
-            result,_,feature=run(tree,live)
-            self.assertEqual(result.global_transform,FRAME)
-            use=feature['reference_plane']
-            self.assertEqual(use['source'],{'type':'WorldDatum','name':name})
-            self.assertEqual(result.context.selections[use['selection']]['geometry'],model_datum(name,FRAME))
-            self.assertEqual(candidate_snapshot(result)[1],candidate_snapshot(live)[1])
+        self.assertEqual(candidate_snapshot(live)[1],[])
+        self.assertTrue(all(not bank for bank in candidate_snapshot(live)[0].values()))
 
     def test_original_validation_retained_and_bad_source_rejected(self):
-        state=State(global_transform=deepcopy(FRAME));key=key_dict(state.bank('FACE',FIELD)[0])
-        payload,_=encode(sketch({'tag':'<pface>','value':key}))
-        tree,_=parse(tokens_from_ids(payload['value_ids']),{1:key},bind=state.bind)
+        # The source-data adapter remains unchanged, but WorldDatum is no longer
+        # a generated pointer. Construct a source validator fixture directly.
+        state=State(global_transform=deepcopy(FRAME))
+        from pcad_extended.geometry import tagged as T
+        payload,_=encode(sketch(T('cplane',origin=[0,0,0],normal=[0,0,1],x_axis=[1,0,0])))
+        tree,_=parse(tokens_from_ids(payload['value_ids']),{},bind=state.bind)
         lower=Lowerer(state);feature={'name':'Sketch 1',**lower.action(tree)}
+        use=feature['reference_plane'];use['source']={'type':'WorldDatum','name':'XY'}
+        lower.selections[use['selection']]['geometry']=model_datum('XY',FRAME)
         selections=deepcopy(lower.selections);handler=HANDLERS['Sketch']
         before=deepcopy((feature,selections));upstream_hook=handler.validate.__globals__['validate_selection_use']
         # Upstream validator still rejects normalized geometry without the adapter.
@@ -63,8 +58,8 @@ class DatumFrameTests(unittest.TestCase):
         bad_feature=deepcopy(feature);bad_feature['reference_plane']['source']['name']='YZ'
         with self.assertRaisesRegex(Exception,'selection_source_mismatch'):
             validate_feature(handler,bad_feature,'$.action',ValidationContext(selections=selections),FRAME)
-        # An identity-frame caller remains unaffected after transformed calls.
-        identity,_,f=run(sketch({'tag':'<pface>','value':key}),State())
-        handler.validate(identity.features['sketch_000001'],'$.action',ValidationContext(selections=identity.context.selections))
+        identity_selections=deepcopy(selections)
+        identity_selections[use['selection']]['geometry']=world_datum_geometry('XY')
+        handler.validate(feature,'$.action',ValidationContext(selections=identity_selections))
 
 if __name__=='__main__':unittest.main()

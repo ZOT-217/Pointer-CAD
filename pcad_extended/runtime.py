@@ -5,16 +5,15 @@ Only committed geometry enters CandidateRegistry. No old text parser/codec.
 from collections.abc import Mapping
 from copy import deepcopy
 from dataclasses import dataclass, field
-from types import SimpleNamespace
 import numpy as np
 from cadquery2crs.crs.contexts import ReconstructionContext, ValidationContext
 from cadquery2crs.crs.features import REGISTRY as HANDLERS
 from cadquery2crs.crs.reconstruction import execute_feature, _body_is_valid
 from cadquery2crs.crs.geometry.frame import active_bbox
 from cadquery2crs.crs.geometry.selection import selection_key, plane3d_from_frame
-from cadquery2crs.runtime import CandidateRegistry, ProfileState, SketchReferenceState, CandidateKey
+from cadquery2crs.runtime import CandidateRegistry, ProfileState, SketchReferenceState
 from cadquery2crs.representation.ir import RefKind
-from .datum_frame import identity_transform,model_datum,validate_feature
+from .datum_frame import identity_transform,validate_feature
 from .grammar import OP_NAMES, parse, tokens_from_ids,TOKEN_KIND,BANK_KINDS,plane_field,bank_name
 from .geometry import point, xyz, unit, frame, decode_cs, curve, plane_geometry, CS_AXES
 
@@ -51,13 +50,6 @@ class State:
     def bank(self,slot,field=()):
         if slot not in BANK_KINDS: raise ValueError('unknown_pointer_type:'+slot)
         candidates=list(self.candidates(RefKind(slot),include_historical=True))
-        if plane_field(field):
-            candidates=[c for c in candidates if c.geometry.get('type') in ('Plane3D','PlaneSurface')]
-            if slot=='SKETCH_REFERENCE':
-                candidates=[c for c in candidates if 'feature_input' in self.context.references[c.key.owner]['roles']]
-        if slot=='FACE' and tuple(field)==('<ss>','plane'):
-            candidates.extend(SimpleNamespace(key=CandidateKey(RefKind.WORLD_DATUM,name,0),
-                geometry=model_datum(name,self.global_transform),metadata={}) for name in ('XY','YZ','XZ'))
         return tuple(candidates)
     def bind(self,slot,key,field=()):
         matches=[c for c in self.bank(slot,field) if key_dict(c)==key]
@@ -65,12 +57,9 @@ class State:
         return matches[0]
 
 def candidate_snapshot(state):
-    """Same field-specific views for teacher-forced and live committed states."""
+    """Exactly five typed banks from the committed CAD prefix."""
     banks={slot:[key_dict(c) for c in state.bank(slot)] for slot in BANK_KINDS}
-    for slot,field in (('FACE',('<ss>','plane')),('FACE',('<sm>','plane')),('SKETCH_REFERENCE',('<ss>','plane'))):
-        banks[bank_name(slot,field)]=[key_dict(c) for c in state.bank(slot,field)]
-    datums=[dict(key=key_dict(c),geometry=plain(c.geometry)) for c in state.bank('FACE',('<ss>','plane')) if c.key.kind==RefKind.WORLD_DATUM]
-    return banks,datums
+    return banks,[]
 
 class Lowerer:
     def __init__(self,state):
@@ -86,7 +75,6 @@ class Lowerer:
         kind=c.key.kind.value
         if kind=='BODY': return {'body':c.key.owner}
         if kind=='PROFILE': return c.key.owner
-        if kind=='WORLD_DATUM': return self.selection(c.geometry,{'type':'WorldDatum','name':c.key.owner})
         source={'type':'SketchReference','reference':c.key.owner} if kind=='SKETCH_REFERENCE' else {'type':'Body','body':c.key.owner}
         return self.selection(c.geometry,source,c.metadata.get('locator'))
     def geometry(self,choice):

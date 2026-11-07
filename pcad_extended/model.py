@@ -5,7 +5,7 @@ import numpy as np
 import torch
 from torch import nn
 import torch.nn.functional as F
-from .grammar import VOCABULARY,TOKEN_ID,parse,tokens_from_ids,stream,align_pointers,pointer_selections,bank_name
+from .grammar import VOCABULARY,TOKEN_ID,parse,tokens_from_ids,stream,align_pointers,pointer_selections,bank_name,BANK_KINDS
 from .numeric import dequantize
 
 
@@ -39,6 +39,11 @@ class GeometryEncoder(nn.Module):
         return self.parameter_encoder(padded)+self.reference_type.weight[kind]+self.role_projection(flags)
     def forward(self,root,snapshot):
         import dgl
+        if snapshot.get('parameter_candidates'):
+            raise ValueError('legacy_datum_snapshot_requires_strict_reencoding')
+        for kind,bank in snapshot.get('candidate_banks',{}).items():
+            if kind not in BANK_KINDS or any(k['kind']!=kind for k in bank):
+                raise ValueError('strict_typed_candidate_bank_required')
         root=Path(root);embeddings={}
         for owner in snapshot['owners']:
             block=owner['block'];meta=json.loads((root/f'{block}.json').read_text())
@@ -81,9 +86,6 @@ class GeometryEncoder(nn.Module):
                     v=curves[r['curve']]+self.reference_type.weight[2]+self.role_projection(self._tensor([float(k in r['roles']) for k in ('construction','feature_input','projected')]))
                 else: v=self.parameters_embedding(r['parameters'],0 if r['type']=='Point3D' else 1,r['roles'])
                 embeddings[('SKETCH_REFERENCE',rid,0)]=v
-        for row in snapshot['parameter_candidates']:
-            g=row['geometry'];values=[g[k][a] for k in ('origin','normal','x_axis') for a in 'xyz']
-            embeddings[key_string(row['key'])]=self.parameters_embedding(values,1)
         return embeddings
 
 
@@ -94,6 +96,11 @@ class PCADModel(nn.Module):
         self.value_head=nn.Linear(hidden,len(VOCABULARY));self.pointer_head=nn.Linear(hidden,128,bias=False)
         self.feedback=nn.Linear(128,hidden,bias=False);self.context_projection=nn.Linear(128,hidden,bias=False)
         self.start_embedding=nn.Parameter(torch.zeros(hidden));self.log_tau=nn.Parameter(torch.tensor(np.log(1/.07),dtype=torch.float32))
+    def train(self, mode=True):
+        super().train(mode)
+        if hasattr(self.backbone, 'model'): self.backbone.model.visual.eval()
+        return self
+
     def score(self,hidden,candidates):
         query=F.normalize(self.pointer_head(hidden.to(self.pointer_head.weight.dtype)),dim=-1)
         return F.normalize(candidates,dim=-1)@query*self.log_tau.exp().clamp(max=100)
@@ -105,6 +112,15 @@ class PCADModel(nn.Module):
             with torch.no_grad(): features=visual(inputs['pixel_values'].to(next(visual.parameters()).dtype),grid_thw=inputs['image_grid_thw']).pooler_output
             if mask.sum()!=len(features): raise ValueError('visual_prefix_alignment')
             embedding=embedding.masked_scatter(mask.unsqueeze(-1).expand_as(embedding),features.to(embedding.dtype).flatten())
+        if hasattr(self, 'point_conditioner'):
+            if 'point_cloud' not in inputs: raise ValueError('required_point_cloud_missing')
+            result = self.point_conditioner([inputs['point_cloud']])
+            tokens = result.embeddings[0, result.mask[0]]
+            start, count = inputs['point_start'], inputs['point_count']
+            if count != len(tokens) or start + count != ids.shape[1] - 1:
+                raise ValueError('point_prefix_alignment')
+            embedding = embedding.clone()
+            embedding[:, start:start+count] = tokens.to(embedding.dtype)
         if geometry:
             embedding=embedding.clone();embedding[:,-1]+=self.context_projection(torch.stack(list(geometry.values())).mean(0)).to(embedding.dtype)
         return embedding
@@ -172,11 +188,17 @@ class PCADModel(nn.Module):
         return ids,align_pointers(ids,selections),result
 
 
-def build_model(path,device='cpu',gradient_checkpointing=True):
+def build_model(path,device='cpu',gradient_checkpointing=True,point_weights=None):
     from models.crs_pointercad.backbone_qwen35 import load_qwen35,inject_lora
     backbone=load_qwen35(path,dtype=torch.bfloat16)
     inject_lora(backbone,rank=8,alpha=32,dropout=0.,language=True,vision=False)
     # The pretrained text-vocabulary head is unused; there are only two CAD heads.
     if hasattr(backbone,'lm_head'): del backbone.lm_head
     if gradient_checkpointing: backbone.model.language_model.gradient_checkpointing_enable(gradient_checkpointing_kwargs={'use_reentrant':False})
-    return PCADModel(backbone).to(device)
+    model=PCADModel(backbone)
+    if point_weights is not None:
+        from .pointcloud import FrozenUtonia,PointCloudConditioner
+        model.point_conditioner=PointCloudConditioner(
+            FrozenUtonia(weights=point_weights,device=device),972,
+            hidden_size=backbone.config.text_config.hidden_size,token_count=128)
+    return model.to(device)

@@ -1,3 +1,5 @@
+> 2026-11-07: The strict typed/frame restoration supersedes the WorldDatum and third Sketch PlaneChoice amendments below. See [current contract and verification](STRICT_TYPED_FRAME_RESTORE.md). Historical text is retained for provenance.
+
 > Current dataset-production amendment: [Pruned CRS regeneration](REGENERATION.md). It supersedes historical single-terminal-STEP production constraints. EOS geometry conditioning and all accepted representation rules remain unchanged. Full regeneration is in progress, not a completed release.
 
 # Reconciled working contract — 2026-11-06

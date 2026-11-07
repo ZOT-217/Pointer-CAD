@@ -5,6 +5,8 @@ import torch
 from PIL import Image
 from scripts.mixed500k_asset_reader import read_bytes
 from pcad_extended.model import build_model
+from pcad_extended import CONTRACT
+from pcad_extended.inputs import multimodal_inputs
 from models.crs_pointercad.backbone_qwen35 import load_processor
 from models.crs_pointercad.sequence import POINTERCAD_SYSTEM_INSTRUCTION
 
@@ -27,13 +29,14 @@ def main():
     if device.startswith('cuda'):
         if not torch.cuda.is_available(): raise RuntimeError('local CUDA unavailable; do not move this job to another CCI')
         if 'H100' not in torch.cuda.get_device_name(0): raise RuntimeError('this configuration requires the confirmed single H100')
-    model=build_model(cfg['model'],device);model.pointer_weight=cfg.get('lambda_pointer',1.);model.train();processor=load_processor(cfg['model'])
+    model=build_model(cfg['model'],device,point_weights=cfg.get('point_weights'));model.pointer_weight=cfg.get('lambda_pointer',1.);model.train();processor=load_processor(cfg['model'])
     optimizer=torch.optim.AdamW([p for p in model.parameters() if p.requires_grad],lr=cfg['learning_rate'])
     records=[]
     for path in cfg['records']:
         root=Path(path);data=json.loads((root/'supervision.json').read_text())
+        if data.get('contract')!=CONTRACT: raise ValueError('strict_supervision_required: run scripts.pcad_reencode_strict')
         if data['split']!='train' and not a.smoke: raise ValueError('micro-overfit accepts training split only; nontraining records require --smoke (no optimizer updates)')
-        records.append((root,data,visual_inputs(processor,data,device)))
+        records.append((root,data,(multimodal_inputs if cfg.get('point_weights') else visual_inputs)(processor,data,device)))
     work=[(root,data,inputs,payload) for root,data,inputs in records for payload in [*data['actions'],data['end']]]
     if a.smoke and cfg.get('smoke_actions'):
         work=[work[i] for i in cfg['smoke_actions']]
@@ -64,5 +67,5 @@ def main():
         final=evaluate();(a.output/'evaluation-after.json').write_text(json.dumps(final,indent=2))
         print(json.dumps({'evaluation_after':final}),flush=True)
         trained={name for name,param in model.named_parameters() if param.requires_grad}
-        torch.save({'format':'pcad-extended-v1.1','config':cfg,'model':{k:v.detach().cpu() for k,v in model.state_dict().items() if k in trained or not k.startswith('backbone.')}},a.output/'microfit.pt')
+        torch.save({'format':'pcad-extended-v1.1','contract':CONTRACT,'config':cfg,'model':{k:v.detach().cpu() for k,v in model.state_dict().items() if k in trained or not k.startswith(('backbone.','point_conditioner.encoder.'))}},a.output/'microfit.pt')
 if __name__=='__main__':main()
