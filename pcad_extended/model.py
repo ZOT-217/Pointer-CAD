@@ -1,5 +1,7 @@
 """Qwen3.5 + one Label/Value head + one 128D Pointer head."""
 import json
+from contextlib import contextmanager, nullcontext
+from torch.utils.checkpoint import checkpoint
 from pathlib import Path
 import numpy as np
 import torch
@@ -15,6 +17,18 @@ def sigmoid_contrastive(scores,positive_indices):
     scores=scores.float();positive=torch.zeros_like(scores,dtype=torch.bool)
     positive[positive_indices]=True
     return -torch.where(positive,F.logsigmoid(scores),F.logsigmoid(-scores)).mean()
+
+
+@contextmanager
+def restore_native_buffers(module):
+    # Same non-reentrant BN preservation as models/crs_pointercad/model.py.
+    saved = {name: value.detach().clone() for name, value in module.named_buffers()}
+    try:
+        yield
+    finally:
+        with torch.no_grad():
+            for name, value in module.named_buffers():
+                value.copy_(saved[name])
 
 
 class GeometryEncoder(nn.Module):
@@ -101,6 +115,13 @@ class PCADModel(nn.Module):
         if hasattr(self.backbone, 'model'): self.backbone.model.visual.eval()
         return self
 
+    def forward(self, inputs=None, payload=None, snapshot=None, native_root=None):
+        # All trainable computation must be inside DDP.forward, including tails.
+        if inputs is None:
+            zero = self.value_head.weight.reshape(-1)[0] * 0.
+            return zero, {'value_loss': zero.detach(), 'pointer_loss': zero.detach(), 'pointer_events': 0}
+        return self.action_loss(inputs, payload, snapshot, native_root)
+
     def score(self,hidden,candidates):
         query=F.normalize(self.pointer_head(hidden.to(self.pointer_head.weight.dtype)),dim=-1)
         return F.normalize(candidates,dim=-1)@query*self.log_tau.exp().clamp(max=100)
@@ -129,7 +150,12 @@ class PCADModel(nn.Module):
         keys=pointer_selections(payload['value_ids'],payload['pointer_values'])
         _,events=parse(tokens_from_ids(payload['value_ids']),keys,terminal=payload['operation']=='End')
         device=self.value_head.weight.device;labels=torch.tensor(payload['value_ids'],device=device)
-        geometry=self.geometry(native_root,snapshot);pref=self.prefix(inputs,geometry)
+        if self.training and getattr(self, 'native_activation_checkpoint', False):
+            geometry=checkpoint(self.geometry,native_root,snapshot,use_reentrant=False,
+                context_fn=lambda:(nullcontext(),restore_native_buffers(self.geometry)))
+        else:
+            geometry=self.geometry(native_root,snapshot)
+        pref=self.prefix(inputs,geometry)
         previous=torch.cat((self.start_embedding[None,:],self.value_embedding(labels[:-1])),0);slots=[]
         for event in events:
             bank_keys=snapshot['candidate_banks'][bank_name(event['slot'],event['field'])];bank=torch.stack([geometry[key_string(k)] for k in bank_keys]);target=bank_keys.index(event['key']);pos=event['position']
@@ -157,7 +183,12 @@ class PCADModel(nn.Module):
         """Free values and free pointer choices; same parser derives all slots."""
         from models.crs_pointercad.backbone_qwen35 import position_ids,language_forward
         if self.training: raise ValueError('generation_requires_eval')
-        geometry=self.geometry(native_root,snapshot);pref=self.prefix(inputs,geometry);ids=[];selections={};gen=None;decision=None
+        if self.training and getattr(self, 'native_activation_checkpoint', False):
+            geometry=checkpoint(self.geometry,native_root,snapshot,use_reentrant=False,
+                context_fn=lambda:(nullcontext(),restore_native_buffers(self.geometry)))
+        else:
+            geometry=self.geometry(native_root,snapshot)
+        pref=self.prefix(inputs,geometry);ids=[];selections={};gen=None;decision=None
         inputs_so_far=[self.start_embedding];result=None
         for position in range(max_tokens):
             # Full prefix is deliberately used here; no cache migration machinery.
@@ -196,6 +227,7 @@ def build_model(path,device='cpu',gradient_checkpointing=True,point_weights=None
     if hasattr(backbone,'lm_head'): del backbone.lm_head
     if gradient_checkpointing: backbone.model.language_model.gradient_checkpointing_enable(gradient_checkpointing_kwargs={'use_reentrant':False})
     model=PCADModel(backbone)
+    model.native_activation_checkpoint=gradient_checkpointing
     if point_weights is not None:
         from .pointcloud import FrozenUtonia,PointCloudConditioner
         model.point_conditioner=PointCloudConditioner(
