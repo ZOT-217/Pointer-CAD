@@ -290,7 +290,10 @@ def main():
     except BaseException as exc:
         # Fatal OOM/asset failures retain the last complete checkpoint; never skip.
         a.output.mkdir(parents=True,exist_ok=True)
-        (a.output/f'failure-rank-{d.rank}-{time.time_ns()}.json').write_text(json.dumps({'error':repr(exc),'action':last_item}))
+        failure={'error':repr(exc),'action':last_item,'action_note':'last prepared item; failing forward group is in error',
+                 'code_commit':locals().get('code_commit'),'last_completed_step':locals().get('step'),
+                 'resume':str(a.resume) if a.resume else None}
+        (a.output/f'failure-rank-{d.rank}-{time.time_ns()}.json').write_text(json.dumps(failure))
         raise
     finally:
         if log: log.close()

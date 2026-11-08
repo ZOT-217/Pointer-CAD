@@ -247,7 +247,21 @@ def action_optimizer_update(train_module, model, optimizer, scheduler, local_act
                         # while retaining the zero-loss anchor and reducer schedule.
                         output = train_module(action=None)
                 if not bool(torch.isfinite(output).all()):
-                    error = "nonfinite action loss"
+                    # Failure-only diagnostics: preparation's last item is not
+                    # necessarily the group that just ran (notably at record
+                    # boundaries). Never add tensor readbacks on healthy steps.
+                    module = getattr(train_module, 'module', train_module)
+                    evidence = dict(group_index=index, losses=output.detach().float().cpu().tolist(),
+                        actions=[dict(identity=a[0], action_index=a[1],
+                                      operation=item[1].get('operation'),native_root=str(item[3]))
+                                 for a,item in zip(local_actions,items)
+                                 if any(item is member for member in group)])
+                    details = getattr(module, 'details', [])
+                    if details and group:
+                        evidence['loss_components'] = [
+                            {k:float(row[k]) for k in ('value_loss','pointer_loss') if k in row}
+                            for row in details[-len(group):]]
+                    error = 'nonfinite action loss: '+json.dumps(evidence)
             except Exception as exc:
                 error = traceback.format_exc()
             with span(timing, "forward_collective_wait", group_index=index):

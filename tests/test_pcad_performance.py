@@ -165,3 +165,21 @@ def test_fixed_validation_sample_is_reproducible_and_does_not_change_train_order
     assert sample==fixed_validation_actions(actions,20261103)
     assert set(sample)<=set(actions)
     assert sample==sorted(sample)
+
+
+def test_nonfinite_error_identifies_actual_forward_group_before_optimizer_step():
+    model,items=model_and_items(point=False)
+    wrapper=ActionLossModule(model)
+    wrapper.details=[dict(value_loss=torch.tensor(float('nan')),pointer_loss=torch.tensor(0.))]*2
+    optimizer=torch.optim.SGD(model.parameters(),lr=.01)
+    pairs=[(7,22),(7,26)]
+    with patch.object(wrapper,'forward',return_value=torch.tensor([1.,float('nan')])), \
+            patch.object(optimizer,'step') as step:
+        with pytest.raises(RuntimeError,match='nonfinite action loss') as exc:
+            action_optimizer_update(wrapper,model,optimizer,None,pairs,
+                prepare=lambda pair:items[pairs.index(pair)],policy=ActionBatchPolicy(2,2304,1024),
+                world_size=1,global_action_count=2,device='cpu',size_fn=action_size)
+        message=str(exc.value)
+        assert '"group_index": 0' in message and '"action_index": 22' in message and '"action_index": 26' in message
+        assert '"loss_components"' in message
+        step.assert_not_called()

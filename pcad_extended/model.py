@@ -8,6 +8,7 @@ import torch.nn.functional as F
 from .grammar import VOCABULARY,TOKEN_ID,parse,tokens_from_ids,stream,align_pointers,pointer_selections,bank_name,BANK_KINDS
 from .numeric import dequantize
 from .native_inputs import NativeInputCache
+from .batchnorm import SurfaceInputBatchNorm
 
 
 def key_string(key): return (key['kind'],key['owner'],key['local_index'])
@@ -35,6 +36,9 @@ class GeometryEncoder(nn.Module):
         super().__init__()
         from models.brep_embed import UVNetSurfaceEncoder,UVNetCurveEncoder,UVNetGraphEncoder,Fuse
         self.surface=UVNetSurfaceEncoder(8,128);self.curve=UVNetCurveEncoder(12,128)
+        # Same BN equation/affine parameters; wide statistics prevent finite
+        # Native curvature outliers from overflowing variance accumulation.
+        self.surface.conv1[1]=SurfaceInputBatchNorm(64)
         self.fuse=Fuse(128);self.graph=UVNetGraphEncoder(128,128,self.fuse,128)
         self.face_projection=nn.Linear(256,128);self.edge_projection=nn.Linear(256,128)
         self.body_projection=nn.Linear(256,128);self.loop_projection=nn.Sequential(nn.Linear(129,128),nn.GELU())
