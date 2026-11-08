@@ -1,14 +1,13 @@
 """Qwen3.5 + one Label/Value head + one 128D Pointer head."""
-import json
 from contextlib import contextmanager, nullcontext
 from torch.utils.checkpoint import checkpoint
-from pathlib import Path
 import numpy as np
 import torch
 from torch import nn
 import torch.nn.functional as F
 from .grammar import VOCABULARY,TOKEN_ID,parse,tokens_from_ids,stream,align_pointers,pointer_selections,bank_name,BANK_KINDS
 from .numeric import dequantize
+from .native_inputs import NativeInputCache
 
 
 def key_string(key): return (key['kind'],key['owner'],key['local_index'])
@@ -42,6 +41,7 @@ class GeometryEncoder(nn.Module):
         self.profile_projection=nn.Linear(140,128)
         self.parameter_encoder=nn.Sequential(nn.Linear(12,128),nn.GELU(),nn.Linear(128,128))
         self.reference_type=nn.Embedding(3,128);self.role_projection=nn.Linear(3,128,bias=False)
+        self.input_cache=NativeInputCache()
     def _tensor(self,value): return torch.as_tensor(value,device=self.body_projection.weight.device,dtype=torch.float32)
     def _curve(self,values):
         if len(values)==1: return self.curve(torch.cat((values,values),0))[:1]
@@ -51,21 +51,23 @@ class GeometryEncoder(nn.Module):
         padded=self._tensor([*values,*([0.]*(12-len(values)))])
         flags=self._tensor([float(role in roles) for role in ('construction','feature_input','projected')])
         return self.parameter_encoder(padded)+self.reference_type.weight[kind]+self.role_projection(flags)
-    def forward(self,root,snapshot):
-        import dgl
+    def prepare(self,root,snapshot):
         if snapshot.get('parameter_candidates'):
             raise ValueError('legacy_datum_snapshot_requires_strict_reencoding')
         for kind,bank in snapshot.get('candidate_banks',{}).items():
             if kind not in BANK_KINDS or any(k['kind']!=kind for k in bank):
                 raise ValueError('strict_typed_candidate_bank_required')
-        root=Path(root);embeddings={}
-        for owner in snapshot['owners']:
-            block=owner['block'];meta=json.loads((root/f'{block}.json').read_text())
-            with np.load(root/f'{block}.npz',allow_pickle=False) as data:
-                faces=self._tensor(data['face_features']);edges=self._tensor(data['edge_features']);loose=self._tensor(data['loose_edge_features'])
+        return self.input_cache.prepare(root,snapshot)
+
+    def forward(self,root,snapshot,*,prepared=None):
+        import dgl
+        prepared=self.prepare(root,snapshot) if prepared is None else prepared
+        embeddings={}
+        for owner,raw in zip(snapshot['owners'],prepared.owners):
+            meta=raw.metadata
+            faces=self._tensor(raw.faces);edges=self._tensor(raw.edges);loose=self._tensor(raw.loose)
             if not len(faces): raise ValueError('body_without_face_features')
-            pairs=meta['face_adjacency'];src=[p[0] for p in pairs]+[p[1] for p in pairs];dst=[p[1] for p in pairs]+[p[0] for p in pairs]
-            graph=dgl.graph((src,dst),num_nodes=len(faces),device=faces.device)
+            graph=dgl.graph((raw.src,raw.dst),num_nodes=len(faces),device=faces.device)
             face=self.surface(torch.cat((faces,faces),0))[:1] if len(faces)==1 else self.surface(faces)
             edge=self._curve(torch.cat((edges,edges),0)) if len(edges) else face.new_empty((0,128))
             if len(edges): edge=self.fuse(graph,edge)
@@ -83,12 +85,10 @@ class GeometryEncoder(nn.Module):
                 for k,v in zip(meta['keys'][2],self.edge_projection(torch.cat((ll,context),-1))): embeddings[key_string(k)]=v
             # Complete 128D Face/GNN vectors, no 128→64 slicing.
             embeddings[('BODY',owner['owner'],0)]=self.body_projection(torch.cat((ff.mean(0),ff.max(0).values)))
-        declared_path=root/f"declared-{snapshot['step_index']:06d}.npz"
         if snapshot['profiles'] or snapshot['references']:
-            with np.load(declared_path,allow_pickle=False) as data:
-                names=list(data.files)
-                curve_embeddings=self._curve(self._tensor(np.stack([data[n] for n in names]))) if names else None
-                curves=dict(zip(names,curve_embeddings)) if names else {}
+            names=prepared.declared_names
+            curve_embeddings=self._curve(self._tensor(prepared.declared_curves)) if names else None
+            curves=dict(zip(names,curve_embeddings)) if names else {}
             for pid,p in snapshot['profiles'].items():
                 loops=[]
                 for l in p['loops']:
@@ -174,12 +174,16 @@ class PCADModel(nn.Module):
 
     def encode_geometry(self,native_root,snapshot):
         # Same action-local Native BN / autocast / checkpoint policy as old B+.
+        # Raw CPU inputs are captured before checkpoint; backward never reopens
+        # files, even if a later action has evicted this record from the cache.
+        prepare=getattr(self.geometry,'prepare',None)
+        kwargs={'prepared':prepare(native_root,snapshot)} if prepare is not None else {}
         enabled=getattr(self,'native_bf16_autocast',False) and self.value_head.weight.device.type=='cuda'
         with torch.autocast(device_type='cuda',dtype=torch.bfloat16) if enabled else nullcontext():
             if self.training and getattr(self,'native_activation_checkpoint',False):
-                return checkpoint(self.geometry,native_root,snapshot,use_reentrant=False,
+                return checkpoint(self.geometry,native_root,snapshot,**kwargs,use_reentrant=False,
                     context_fn=lambda:(nullcontext(),restore_native_buffers(self.geometry)))
-            return self.geometry(native_root,snapshot)
+            return self.geometry(native_root,snapshot,**kwargs)
 
     def prepare_action(self,inputs,payload,snapshot,native_root):
         from models.crs_pointercad.backbone_qwen35 import position_ids
