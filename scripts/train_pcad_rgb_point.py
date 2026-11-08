@@ -237,7 +237,8 @@ def main():
                  'gradient_totals':grad_totals}
         d.on_zero(lambda:(a.output/'summary.json').write_text(json.dumps(summary,indent=2)))
         d.on_zero(lambda:(a.output/'inference.json').write_text(json.dumps({'checkpoint':summary['checkpoint'],
-                    'model':c['model'],'point_weights':c['point_weights'],'canonical_indexes':c['canonical_indexes']},indent=2)))
+                    'model':c['model'],'point_weights':c['point_weights'],'training_indexes':c['training_indexes'],
+                    'contract':CONTRACT},indent=2)))
     except BaseException as exc:
         # Fatal OOM/asset failures retain the last complete checkpoint; never skip.
         a.output.mkdir(parents=True,exist_ok=True)
