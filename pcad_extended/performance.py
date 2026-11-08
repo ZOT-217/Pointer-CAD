@@ -33,17 +33,28 @@ class ActionLossModule(nn.Module):
     All trainable forward work, including ragged batching, is inside DDP.
     """
     def __init__(self,model,*,collect_metrics=False):
-        super().__init__();self.model=model;self.collect_metrics=collect_metrics;self.details=[]
+        super().__init__();self.model=model;self.collect_metrics=collect_metrics;self.details=[];self.recovery=None
+
+    def idle(self):
+        loss,_=self.model(inputs=None)
+        return loss.reshape(1)
+
+    def compute(self,items):
+        if len(items)==2:
+            return self.model(actions=items,collect_metrics=self.collect_metrics)
+        loss,detail=self.model(*items[0],collect_metrics=self.collect_metrics)
+        return loss.reshape(1),[detail]
 
     def forward(self,inputs=None,payload=None,snapshot=None,native_root=None,*,actions=None,action=None):
-        if actions is not None:
-            losses,details=self.model(actions=actions,collect_metrics=self.collect_metrics)
-        elif inputs is not None:
-            loss,detail=self.model(inputs,payload,snapshot,native_root,collect_metrics=self.collect_metrics)
-            losses=loss.reshape(1);details=[detail]
+        items=actions if actions is not None else [(inputs,payload,snapshot,native_root)] if inputs is not None else []
+        if not items:return self.idle()
+        if self.recovery is not None:
+            # The scheduler supplies the exact prepared objects. DDP may
+            # recursively copy CPU metadata dictionaries while relocating args.
+            items=self.recovery.current_group
+            losses,details=self.recovery.forward(items)
         else:
-            loss,_=self.model(inputs=None)
-            return loss.reshape(1)
+            losses,details=self.compute(items)
         self.details.extend({k:v.detach() if torch.is_tensor(v) else v for k,v in row.items()} for row in details)
         return losses
 

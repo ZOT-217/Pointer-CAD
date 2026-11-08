@@ -194,7 +194,7 @@ def rank_check(error, device, world_size, phase):
 
 def action_optimizer_update(train_module, model, optimizer, scheduler, local_actions, *,
                             prepare, policy, world_size, global_action_count, device, timing=None,
-                            size_fn=action_size):
+                            size_fn=action_size, recovery=None, _recovery_items=None):
     """Used by the trainer AND bounded profiling; no unwrapped training forward.
 
     Preparation retains only CPU Native states and frozen visual features across
@@ -208,7 +208,9 @@ def action_optimizer_update(train_module, model, optimizer, scheduler, local_act
     error = None
     try:
         with span(timing, "prepare_total"):
-            items = [prepare(action) for action in local_actions]
+            items = [prepare(action) for action in local_actions] if _recovery_items is None else _recovery_items
+            if recovery is not None and _recovery_items is None:
+                recovery.begin(items)
             groups, reasons = group_actions(items, policy, size_fn=size_fn)
         if timing is not None:
             timing.rows.append(dict(stage="action_metadata", actions=[dict(identity=a[0], action_index=a[1],
@@ -237,6 +239,7 @@ def action_optimizer_update(train_module, model, optimizer, scheduler, local_act
                                         native_entities=size_fn(item)[1])
                                    for a, item in zip(local_actions, items)
                                    if any(item is member for member in group)] if timing is not None else []):
+                    if recovery is not None: recovery.current_group = group
                     if len(group) == 2:
                         output = train_module(actions=group)
                     elif group:
@@ -276,12 +279,38 @@ def action_optimizer_update(train_module, model, optimizer, scheduler, local_act
     # Do not let one rank step after another rank rejects a gradient. Checking
     # the returned norm permits a collective error before any optimizer update.
     with span(timing, "gradient_clipping"):
-        norm = torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0, error_if_nonfinite=False)
+        try:
+            norm = torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0, error_if_nonfinite=recovery is not None)
+        except RuntimeError as exc:
+            if recovery is None or 'non-finite' not in str(exc): raise
+            norm = torch.tensor(float('nan'),device=device)
+    if recovery is not None:
+        failed = torch.tensor(int(not bool(torch.isfinite(norm))),device=device)
+        if world_size > 1: dist.all_reduce(failed,op=dist.ReduceOp.MAX)
+        if bool(failed):
+            if _recovery_items is not None:
+                rank_check('nonfinite gradients after bounded singleton recovery',device,world_size,'gradient recovery')
+            error = None
+            try:
+                retry_items = recovery.recover_gradients(world_size / global_action_count)
+            except Exception:
+                error = traceback.format_exc()
+            rank_check(error,device,world_size,'gradient isolation')
+            result = action_optimizer_update(train_module,model,optimizer,scheduler,local_actions,
+                prepare=prepare,policy=ActionBatchPolicy(1,policy.max_padded_tokens,policy.max_native_entities),
+                world_size=world_size,global_action_count=global_action_count,device=device,timing=timing,
+                size_fn=size_fn,recovery=recovery,_recovery_items=retry_items)
+            result['gradient_recovery'] = True
+            return result
     with span(timing, "gradient_check_collective_wait"):
         rank_check(None if bool(torch.isfinite(norm)) else "nonfinite gradient norm",
                    device, world_size, "gradient clipping")
     with span(timing, "optimizer_scheduler"):
-        optimizer.step()
+        # An all-rejected block must not apply Adam momentum/weight decay.
+        effective = torch.tensor(sum(item is not None and (recovery is None or id(item) not in recovery.rejected)
+                                     for item in items),device=device)
+        if recovery is not None and world_size > 1: dist.all_reduce(effective)
+        if recovery is None or bool(effective): optimizer.step()
         if scheduler is not None:
             scheduler.step()
     losses = torch.stack(detached).cpu().tolist() if detached else []
@@ -291,4 +320,5 @@ def action_optimizer_update(train_module, model, optimizer, scheduler, local_act
                 fallback_actions=sum(reasons.values()), fallback_reasons=reasons,
                 singleton_actions=sum(len(g) for g in groups if len(g) == 1),
                 local_forwards=len(groups), schedule_forwards=steps, idle_forwards=steps-len(groups)+sum(not g for g in groups),
-                gradient_norm=float(norm))
+                gradient_norm=float(norm), nonfinite_skipped=len(recovery.rejected) if recovery is not None else 0,
+                optimizer_applied=recovery is None or bool(effective))

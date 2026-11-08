@@ -17,6 +17,7 @@ from pcad_extended.grammar import VOCABULARY
 from pcad_extended.checkpoint import inference_payload,load_model_state
 from pcad_extended.training_data import FinalRelease,Actions
 from pcad_extended.sampling import action_blocks,record_action_order,fixed_validation_actions,SAMPLER
+from pcad_extended.nonfinite import ActionRecovery, require_finite_parameters
 from pcad_extended.performance import ActionLossModule,action_size,fast_path_status
 from scripts.pointer_v06_batching import ActionBatchPolicy,action_optimizer_update
 from scripts.token_v1_distributed import Distributed,rng_state,restore_rng,audit_gradients
@@ -65,16 +66,20 @@ def gradient_groups(model):
 
 
 @torch.no_grad()
-def validate(model,corpus,d,*,actions=None):
+def validate(model,corpus,d,*,actions=None,on_skip=None):
     # Canonical validation only, full teacher-forced pass; no OCC/free rollout.
     saved_rng=rng_state(d.device)
     scope='full' if actions is None else 'fixed_monitor'
     actions=corpus.actions if actions is None else actions
-    started=time.monotonic();model.eval();sums=[0.]*8
+    started=time.monotonic();model.eval();sums=[0.]*8;skipped=0
     try:
         for ri,ai in actions[d.rank::d.world]:
             item,_=corpus.item(ri,ai);loss,m=model(*item)
-            if not torch.isfinite(loss): raise FloatingPointError('nonfinite_validation_loss')
+            if not torch.isfinite(loss):
+                require_finite_parameters(model)
+                skipped+=1
+                if on_skip: on_skip(ri,ai,'nonfinite_validation_loss')
+                continue
             values=[float(loss),float(m['value_loss']),float(m['pointer_loss']),1,
                     m['token_correct'],m['token_count'],m['pointer_correct'],m['pointer_events']]
             sums=[a+b for a,b in zip(sums,values)]
@@ -85,10 +90,11 @@ def validate(model,corpus,d,*,actions=None):
         model.train();restore_rng(saved_rng,d.device)
     errors=d.gather(error)
     if any(errors): raise RuntimeError('validation_failed:'+str(errors))
-    sums=d.sum(sums)
-    return {'kind':'teacher_forced_validation','scope':scope,'actions':int(sums[3]),'loss':sums[0]/sums[3],
+    sums=d.sum(sums);skipped=int(d.sum([skipped])[0])
+    if not sums[3]:raise FloatingPointError("nonfinite validation: no usable actions")
+    return {'kind':'teacher_forced_validation','scope':scope,'actions':int(sums[3]),'scheduled_actions':len(actions),'skipped':skipped,'loss':sums[0]/sums[3],
             'value_loss':sums[1]/sums[3],'pointer_loss':sums[2]/sums[3],
-            'token_correct':int(sums[4]),'token_count':int(sums[5]),'pointer_correct':int(sums[6]),'pointer_events':int(sums[7]),'records':len({ri for ri,_ in actions}),'value_accuracy':sums[4]/sums[5],'pointer_positive_accuracy':sums[6]/sums[7] if sums[7] else None,
+            'token_correct':int(sums[4]),'token_count':int(sums[5]),'pointer_correct':int(sums[6]),'pointer_events':int(sums[7]),'records':len({ri for ri,_ in actions}),'value_accuracy':sums[4]/sums[5] if sums[5] else None,'pointer_positive_accuracy':sums[6]/sums[7] if sums[7] else None,
             'execution_success':None,'geometry_iou':None,'seconds':time.monotonic()-started}
 
 
@@ -151,10 +157,13 @@ def main():
             'split':'val','seed':c['seed'],'actions':[
                 {'record_key':val.rows[ri]['record_key'],'identity':val.rows[ri]['identity'],'action':ai}
                 for ri,ai in monitor]},indent=2)))
-        epoch=cursor=step=seen=0
+        epoch=cursor=step=seen=skipped=empty_updates=0
         if saved:
             optimizer.load_state_dict(saved['optimizer']);meta=saved['training']
             epoch,cursor,seen=meta['epoch'],meta['cursor'],meta['seen'];step=saved['global_step']
+            skipped=meta.get('skipped',0);empty_updates=meta.get('empty_updates',0)
+            if not 0<=skipped<=seen or not 0<=empty_updates<=step:
+                raise ValueError('resume_skip_accounting_mismatch')
             if not 0<=epoch<=3 or not 0<=cursor<=len(train.actions) or (epoch==3 and cursor):
                 raise ValueError('invalid_resume_position')
             if seen!=epoch*len(train.actions)+cursor or step!=epoch*release.updates_per_epoch+math.ceil(cursor/16):
@@ -173,10 +182,23 @@ def main():
         def emit(row):
             def write(): log.write(json.dumps(row)+'\n');log.flush();print(json.dumps(row),flush=True)
             d.on_zero(write)
+        latest_complete_checkpoint=str(a.resume) if a.resume else None
+        def record_skip(corpus,ri,ai,reason,phase):
+            event={'kind':'nonfinite_action_skipped','phase':phase,'rank':d.rank,
+                   'step':step+1 if phase=='train' else step,'epoch':epoch,
+                   'record':corpus.rows[ri]['record_key'],'identity':corpus.rows[ri]['identity'],
+                   'action':ai,'reason':reason,'checkpoint':latest_complete_checkpoint,
+                   'code_commit':code_commit,'status':'observed; training counts commit only with completed block'}
+            # Failure-only durable ledger. No file IO is added to healthy actions.
+            with (a.output/f'nonfinite-actions-rank-{d.rank}.jsonl').open('a') as handle:
+                handle.write(json.dumps(event)+'\n');handle.flush();os.fsync(handle.fileno())
+            print(json.dumps(event),flush=True)
+            return event
         def evaluate(*,full=False):
             receipt=a.output/f'validation-{step:08d}-{"full" if full else "monitor"}.json'
             if d.checked(receipt.is_file):return
-            result={**validate(model,val,d,actions=None if full else monitor),'step':step,'epoch':epoch}
+            result={**validate(model,val,d,actions=None if full else monitor,
+                      on_skip=lambda ri,ai,why:record_skip(val,ri,ai,why,'val')),'step':step,'epoch':epoch}
             emit(result)
             def save_result():
                 tmp=receipt.with_suffix('.partial');tmp.write_text(json.dumps(result,indent=2));tmp.replace(receipt)
@@ -188,7 +210,7 @@ def main():
         signal.signal(signal.SIGINT,stop);signal.signal(signal.SIGTERM,stop)
         last_checkpoint=None
         def checkpoint():
-            nonlocal last_checkpoint
+            nonlocal last_checkpoint,latest_complete_checkpoint
             local={'rng':rng_state(d.device),'buffers':{n:b.detach().cpu().clone() for n,b in model.named_buffers()
                       if not n.startswith(('backbone.','point_conditioner.encoder.'))}}
             states=d.gather(local)
@@ -196,15 +218,17 @@ def main():
                 payload=inference_payload(model,c,step)
                 payload.update(optimizer=optimizer.state_dict(),scheduler=None,code_commit=code_commit,
                     training={'world':d.world,'data_fingerprint':release.fingerprint,'counts':release.counts,
-                              'epoch':epoch,'cursor':cursor,'seen':seen,'skipped':0,'smoke':a.smoke,
+                              'epoch':epoch,'cursor':cursor,'seen':seen,'skipped':skipped,'effective_actions':seen-skipped,'empty_updates':empty_updates,'optimizer_steps':step-empty_updates,'smoke':a.smoke,
                               'sampler':SAMPLER,'benchmark':bool(a.benchmark_updates),'rank_states':states})
                 dest=a.output/f'step-{step:08d}.pt';tmp=dest.with_suffix('.partial')
                 torch.save(payload,tmp);tmp.replace(dest)
                 (a.output/'latest.json').write_text(json.dumps({'checkpoint':dest.name,'step':step,'epoch':epoch,'cursor':cursor}))
             d.on_zero(write);last_checkpoint=(step,epoch,cursor)
+            latest_complete_checkpoint=str(a.output/f'step-{step:08d}.pt')
         gpu=d.gather({'name':torch.cuda.get_device_name(d.device),'bytes':torch.cuda.get_device_properties(d.device).total_memory})
         launch={'code_commit':code_commit,'config':c,'counts':release.counts,'data_fingerprint':release.fingerprint,'gpu_by_rank':gpu,
                 'updates_per_epoch':release.updates_per_epoch,'expected_updates':3*release.updates_per_epoch,
+                'nonfinite_policy':'skip_action_keep_slot_and_denominator_v1',
                 'resume':str(a.resume) if a.resume else None,'smoke':a.smoke,'benchmark_updates':a.benchmark_updates,'runtime':runtime,
                 'trainable_parameters':{g['name']:sum(p.numel() for p in g['params']) for g in groups}}
         d.on_zero(lambda:(a.output/f'launch-{time.time_ns()}.json').write_text(json.dumps(launch,indent=2)))
@@ -227,22 +251,27 @@ def main():
                 if d.any(stop_requested or (a.smoke and step>=2) or (a.benchmark_updates and step>=a.benchmark_updates)):
                     stopped=True;break
                 local=per_rank[d.rank];began=time.monotonic();torch.cuda.reset_peak_memory_stats(d.device)
-                train_module.reset();prepared_evidence=[];positions=[]
+                train_module.reset();prepared_evidence=[];positions=[];item_identities={};skip_events=[]
                 def prepare(pair):
                     nonlocal last_item
                     ri,ai=pair
                     last_item={'record':train.rows[ri]['record_key'],'action':ai,'step':step+1}
                     item,n=train.item(ri,ai);last_item['positions']=n;positions.append(n)
+                    item_identities[id(item)]=(ri,ai)
                     if a.smoke:
                         prepared_evidence.append({**last_item,'rank':d.rank,'point_tokens':item[0]['point_count'],
                             'target_tokens':len(item[1]['value_ids']),
                             'bank_sizes':{k:len(v) for k,v in item[2]['candidate_banks'].items()},
                             'cached_visual':'visual_features' in item[0],'cached_point':'point_regions' in item[0]})
                     return item
+                def on_skip(item,reason):
+                    ri,ai=item_identities[id(item)]
+                    skip_events.append(record_skip(train,ri,ai,reason,'train'))
+                recovery=ActionRecovery(train_module,on_skip)
                 # Reuse the proven Batch2 scheduling, no_sync, idle/tail handling,
                 # global-block normalization and optimizer path without a new DDP loop.
                 update=action_optimizer_update(wrapped,model,optimizer,None,local,prepare=prepare,
-                    policy=batch_policy,world_size=d.world,global_action_count=len(block),device=d.device,size_fn=action_size)
+                    policy=batch_policy,world_size=d.world,global_action_count=len(block),device=d.device,size_fn=action_size,recovery=recovery)
                 audit=audit_gradients(model,d) if a.smoke else None
                 norms=gradient_groups(model) if a.smoke else None
                 if norms:
@@ -254,14 +283,19 @@ def main():
                         for evidence in prepared_evidence:evidence_log.write(json.dumps({**evidence,'utonia_frozen':frozen})+'\n')
                 step+=1;cursor=next_cursor;seen+=len(block)
                 totals=train_module.totals()
-                reduced=d.sum([update['loss_sum'],*totals,sum(positions),update['batched_actions'],update['fallback_actions']])
+                reduced=d.sum([update['loss_sum'],*totals,sum(positions),update['batched_actions'],update['fallback_actions'],update['nonfinite_skipped']])
+                skipped_this_update=int(reduced[10]);skipped+=skipped_this_update
+                empty_updates+=int(not update['optimizer_applied'])
+                committed_skip_events=[e for rows in d.gather(skip_events) for e in rows] if skipped_this_update else []
                 times=d.gather(time.monotonic()-began)
-                emit({'kind':'train','step':step,'epoch':epoch,'cursor':cursor,'seen':seen,'skipped':0,
+                emit({'kind':'train','step':step,'epoch':epoch,'cursor':cursor,'seen':seen,'skipped':skipped,'effective_actions':seen-skipped,'empty_updates':empty_updates,'optimizer_steps':step-empty_updates,
                       'loss':reduced[0]/len(block),'value_loss':reduced[1]/len(block),'pointer_loss':reduced[2]/len(block),
                       'token_correct':int(reduced[3]) if a.smoke else None,'token_count':int(reduced[4]),
                       'pointer_correct':int(reduced[5]) if a.smoke else None,'pointer_events':int(reduced[6]),
                       'tokens':int(reduced[7]),'batched_actions':int(reduced[8]),'fallback_actions':int(reduced[9]),
                       'seconds':max(times),'actions_per_second':len(block)/max(times),
+                      'nonfinite_skipped_this_update':skipped_this_update,'skipped_action_events':committed_skip_events,
+                      'optimizer_applied':update['optimizer_applied'],'gradient_recovery':update.get('gradient_recovery',False),
                       'gradient_norm':update['gradient_norm'],'gradient_groups':norms,'gradient_audit':audit,
                       'learning_rates':{g['name']:g['lr'] for g in optimizer.param_groups},
                       'peak_bytes':d.gather(torch.cuda.max_memory_allocated(d.device))})
@@ -280,7 +314,7 @@ def main():
         if epoch==3 and not a.smoke:
             if step!=3*release.updates_per_epoch or seen!=3*len(train.actions): raise ValueError('three_epoch_accounting_mismatch')
             evaluate(full=True)
-        summary={'step':step,'epoch':epoch,'cursor':cursor,'seen':seen,'skipped':0,'complete':epoch==3 and not a.smoke,
+        summary={'step':step,'epoch':epoch,'cursor':cursor,'seen':seen,'skipped':skipped,'effective_actions':seen-skipped,'empty_updates':empty_updates,'optimizer_steps':step-empty_updates,'complete':epoch==3 and not a.smoke,
                  'smoke':a.smoke,'benchmark':bool(a.benchmark_updates),'invocation_seconds':time.monotonic()-start,'checkpoint':f'step-{step:08d}.pt',
                  'gradient_totals':grad_totals}
         d.on_zero(lambda:(a.output/'summary.json').write_text(json.dumps(summary,indent=2)))
@@ -292,7 +326,7 @@ def main():
         a.output.mkdir(parents=True,exist_ok=True)
         failure={'error':repr(exc),'action':last_item,'action_note':'last prepared item; failing forward group is in error',
                  'code_commit':locals().get('code_commit'),'last_completed_step':locals().get('step'),
-                 'resume':str(a.resume) if a.resume else None}
+                 'resume':str(a.resume) if a.resume else None,'checkpoint':locals().get('latest_complete_checkpoint')}
         (a.output/f'failure-rank-{d.rank}-{time.time_ns()}.json').write_text(json.dumps(failure))
         raise
     finally:
