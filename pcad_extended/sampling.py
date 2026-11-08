@@ -1,4 +1,18 @@
 """Exact existing action-block sampler from scripts/pointer_v05_ddp.py."""
+import random
+
+SAMPLER = 'record_shuffle_contiguous_actions_v1'
+
+def record_action_order(rows, epoch, seed):
+    """Old action_order.py policy: shuffle records, preserve their action order."""
+    records=sorted(range(len(rows)),key=lambda i:tuple(rows[i]['identity']))
+    random.Random(seed+epoch).shuffle(records)
+    return [(ri,ai) for ri in records for ai in range(rows[ri]['actions']+1)]
+
+def fixed_validation_actions(actions, seed, count=256):
+    # Sample actions once; sort only for cache locality. Identical in both modalities.
+    return sorted(random.Random(seed).sample(actions,min(count,len(actions))))
+
 def action_blocks(order, global_actions, world_size, start_cursor=0):
     """Yield full or final partial global blocks without duplicating actions."""
     if global_actions < world_size or global_actions % world_size or start_cursor < 0 or start_cursor > len(order):
@@ -12,4 +26,3 @@ def action_blocks(order, global_actions, world_size, start_cursor=0):
         for index, action in enumerate(block):
             per_rank[(offset + index) % world_size].append(action)
         yield block, per_rank, cursor + len(block)
-

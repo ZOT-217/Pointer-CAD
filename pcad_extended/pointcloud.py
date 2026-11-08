@@ -174,6 +174,10 @@ class PointCloudConditioner(nn.Module):
         if features.shape[-1] != self.feature_dim:
             raise ValueError('encoder output feature width changed')
         pooled, geometry, mask = spatial_reduce(features, coord, self.token_count)
+        return self.project_regions(pooled, geometry, mask)
+
+    def project_regions(self, pooled, geometry, mask):
+        """Project cached frozen features with the CURRENT trainable weights."""
         parameter = self.feature_projector[1].weight
         pooled, geometry = (x.to(device=parameter.device, dtype=parameter.dtype) for x in (pooled, geometry))
         mask = mask.to(parameter.device)

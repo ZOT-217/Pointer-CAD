@@ -159,7 +159,7 @@ def action_size(item):
     return tokens, entities
 
 
-def group_actions(items, policy):
+def group_actions(items, policy, size_fn=action_size):
     """Keep execution/record order; reject an entire adjacent pair if too large."""
     groups, reasons = [], {"tokens": 0, "native": 0}
     for start in range(0, len(items), policy.batch_actions):
@@ -167,7 +167,7 @@ def group_actions(items, policy):
         # An empty group uses the existing DDP idle-anchor forward/backward.
         # None is emitted by the historical or measured oversized-unit policy.
         if len(pair) == 2:
-            sizes = [action_size(item) for item in pair]
+            sizes = [size_fn(item) for item in pair]
             reason = ("tokens" if 2 * max(s[0] for s in sizes) > policy.max_padded_tokens else
                       "native" if sum(s[1] for s in sizes) > policy.max_native_entities else None)
             if reason:
@@ -193,7 +193,8 @@ def rank_check(error, device, world_size, phase):
 
 
 def action_optimizer_update(train_module, model, optimizer, scheduler, local_actions, *,
-                            prepare, policy, world_size, global_action_count, device, timing=None):
+                            prepare, policy, world_size, global_action_count, device, timing=None,
+                            size_fn=action_size):
     """Used by the trainer AND bounded profiling; no unwrapped training forward.
 
     Preparation retains only CPU Native states and frozen visual features across
@@ -208,11 +209,11 @@ def action_optimizer_update(train_module, model, optimizer, scheduler, local_act
     try:
         with span(timing, "prepare_total"):
             items = [prepare(action) for action in local_actions]
-            groups, reasons = group_actions(items, policy)
+            groups, reasons = group_actions(items, policy, size_fn=size_fn)
         if timing is not None:
             timing.rows.append(dict(stage="action_metadata", actions=[dict(identity=a[0], action_index=a[1],
-                input_tokens=action_size(item)[0] if item is not None else None,
-                native_entities=action_size(item)[1] if item is not None else None,
+                input_tokens=size_fn(item)[0] if item is not None else None,
+                native_entities=size_fn(item)[1] if item is not None else None,
                 excluded=item is None)
                 for a,item in zip(local_actions,items)], group_sizes=[len(g) for g in groups]))
     except Exception as exc:
@@ -232,8 +233,8 @@ def action_optimizer_update(train_module, model, optimizer, scheduler, local_act
             error = None
             try:
                 with span(timing, "forward_native_qwen_heads", group_index=index, group_size=len(group),
-                          actions=[dict(identity=a[0], action_index=a[1], input_tokens=action_size(item)[0],
-                                        native_entities=action_size(item)[1])
+                          actions=[dict(identity=a[0], action_index=a[1], input_tokens=size_fn(item)[0],
+                                        native_entities=size_fn(item)[1])
                                    for a, item in zip(local_actions, items)
                                    if any(item is member for member in group)] if timing is not None else []):
                     if len(group) == 2:
@@ -267,7 +268,8 @@ def action_optimizer_update(train_module, model, optimizer, scheduler, local_act
                    device, world_size, "gradient clipping")
     with span(timing, "optimizer_scheduler"):
         optimizer.step()
-        scheduler.step()
+        if scheduler is not None:
+            scheduler.step()
     losses = torch.stack(detached).cpu().tolist() if detached else []
     return dict(loss_sum=sum(losses), losses=losses, local_actions=len(items),
                 excluded_actions=sum(item is None for item in items),

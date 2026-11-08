@@ -115,79 +115,145 @@ class PCADModel(nn.Module):
         if hasattr(self.backbone, 'model'): self.backbone.model.visual.eval()
         return self
 
-    def forward(self, inputs=None, payload=None, snapshot=None, native_root=None):
+    def forward(self, inputs=None, payload=None, snapshot=None, native_root=None, *, actions=None, collect_metrics=True):
         # All trainable computation must be inside DDP.forward, including tails.
+        if actions is not None:
+            return self.action_losses(actions, collect_metrics=collect_metrics)
         if inputs is None:
             zero = self.value_head.weight.reshape(-1)[0] * 0.
             return zero, {'value_loss': zero.detach(), 'pointer_loss': zero.detach(), 'pointer_events': 0}
-        return self.action_loss(inputs, payload, snapshot, native_root)
+        return self.action_loss(inputs, payload, snapshot, native_root, collect_metrics=collect_metrics)
 
-    def score(self,hidden,candidates):
-        query=F.normalize(self.pointer_head(hidden.to(self.pointer_head.weight.dtype)),dim=-1)
-        return F.normalize(candidates,dim=-1)@query*self.log_tau.exp().clamp(max=100)
+    def score(self,hidden,candidates,*,normalized_candidates=None):
+        # Native may be BF16; ranking, normalization and loss remain FP32, as in B+.
+        query=F.normalize(self.pointer_head(hidden.to(self.pointer_head.weight.dtype)).float(),dim=-1)
+        normalized=F.normalize(candidates.float(),dim=-1) if normalized_candidates is None else normalized_candidates
+        return normalized@query*self.log_tau.exp().clamp(max=100)
+
+    @torch.no_grad()
+    def encode_conditioning(self, inputs):
+        """Cache only frozen RGB/Utonia outputs for adjacent actions of one record."""
+        mask=inputs['input_ids']==self.backbone.config.image_token_id
+        if mask.any():
+            visual=self.backbone.model.visual
+            inputs['visual_features']=visual(inputs['pixel_values'].to(next(visual.parameters()).dtype),
+                grid_thw=inputs['image_grid_thw']).pooler_output.detach()
+        if hasattr(self,'point_conditioner'):
+            from .pointcloud import spatial_reduce
+            features,coord=self.point_conditioner.encoder(inputs['point_cloud'])
+            inputs['point_regions']=tuple(x.detach() for x in spatial_reduce(features,coord,self.point_conditioner.token_count))
+        return inputs
+
     def prefix(self,inputs,geometry):
         ids=inputs['input_ids'];embedding=self.backbone.get_input_embeddings()(ids)
         mask=ids==self.backbone.config.image_token_id
         if mask.any():
-            visual=self.backbone.model.visual
-            with torch.no_grad(): features=visual(inputs['pixel_values'].to(next(visual.parameters()).dtype),grid_thw=inputs['image_grid_thw']).pooler_output
+            features=inputs.get('visual_features')
+            if features is None:
+                visual=self.backbone.model.visual
+                with torch.no_grad(): features=visual(inputs['pixel_values'].to(next(visual.parameters()).dtype),grid_thw=inputs['image_grid_thw']).pooler_output
             if mask.sum()!=len(features): raise ValueError('visual_prefix_alignment')
             embedding=embedding.masked_scatter(mask.unsqueeze(-1).expand_as(embedding),features.to(embedding.dtype).flatten())
         if hasattr(self, 'point_conditioner'):
             if 'point_cloud' not in inputs: raise ValueError('required_point_cloud_missing')
-            result = self.point_conditioner([inputs['point_cloud']])
-            tokens = result.embeddings[0, result.mask[0]]
+            if 'point_regions' in inputs:
+                projected,occupied=self.point_conditioner.project_regions(*inputs['point_regions'])
+                tokens=projected[occupied]
+            else:
+                result = self.point_conditioner([inputs['point_cloud']])
+                tokens = result.embeddings[0, result.mask[0]]
             start, count = inputs['point_start'], inputs['point_count']
             if count != len(tokens) or start + count != ids.shape[1] - 1:
                 raise ValueError('point_prefix_alignment')
             embedding = embedding.clone()
             embedding[:, start:start+count] = tokens.to(embedding.dtype)
         if geometry:
-            embedding=embedding.clone();embedding[:,-1]+=self.context_projection(torch.stack(list(geometry.values())).mean(0)).to(embedding.dtype)
+            pooled=torch.stack(list(geometry.values())).mean(0).to(self.context_projection.weight.dtype)
+            embedding=embedding.clone();embedding[:,-1]+=self.context_projection(pooled).to(embedding.dtype)
         return embedding
-    def action_loss(self,inputs,payload,snapshot,native_root,return_details=False):
-        from models.crs_pointercad.backbone_qwen35 import position_ids,language_forward
+
+    def encode_geometry(self,native_root,snapshot):
+        # Same action-local Native BN / autocast / checkpoint policy as old B+.
+        enabled=getattr(self,'native_bf16_autocast',False) and self.value_head.weight.device.type=='cuda'
+        with torch.autocast(device_type='cuda',dtype=torch.bfloat16) if enabled else nullcontext():
+            if self.training and getattr(self,'native_activation_checkpoint',False):
+                return checkpoint(self.geometry,native_root,snapshot,use_reentrant=False,
+                    context_fn=lambda:(nullcontext(),restore_native_buffers(self.geometry)))
+            return self.geometry(native_root,snapshot)
+
+    def prepare_action(self,inputs,payload,snapshot,native_root):
+        from models.crs_pointercad.backbone_qwen35 import position_ids
         keys=pointer_selections(payload['value_ids'],payload['pointer_values'])
         _,events=parse(tokens_from_ids(payload['value_ids']),keys,terminal=payload['operation']=='End')
         device=self.value_head.weight.device;labels=torch.tensor(payload['value_ids'],device=device)
-        if self.training and getattr(self, 'native_activation_checkpoint', False):
-            geometry=checkpoint(self.geometry,native_root,snapshot,use_reentrant=False,
-                context_fn=lambda:(nullcontext(),restore_native_buffers(self.geometry)))
-        else:
-            geometry=self.geometry(native_root,snapshot)
+        geometry=self.encode_geometry(native_root,snapshot)
         pref=self.prefix(inputs,geometry)
         previous=torch.cat((self.start_embedding[None,:],self.value_embedding(labels[:-1])),0);slots=[]
+        banks={};offsets={}
         for event in events:
-            bank_keys=snapshot['candidate_banks'][bank_name(event['slot'],event['field'])];bank=torch.stack([geometry[key_string(k)] for k in bank_keys]);target=bank_keys.index(event['key']);pos=event['position']
+            kind=bank_name(event['slot'],event['field'])
+            if kind not in banks:
+                bank_keys=snapshot['candidate_banks'][kind]
+                banks[kind]=torch.stack([geometry[key_string(k)] for k in bank_keys]).float()
+                offsets[kind]={key_string(k):i for i,k in enumerate(bank_keys)}
+            bank=banks[kind];target=offsets[kind][key_string(event['key'])];pos=event['position']
             if pos+1<len(labels):
-                previous=previous.clone();previous[pos+1]+=self.feedback(bank[target])
-            positive_indices=[bank_keys.index(k) for k in event['positive_keys']]
+                previous=previous.clone();previous[pos+1]+=self.feedback(bank[target].to(self.feedback.weight.dtype))
+            positive_indices=[offsets[kind][key_string(k)] for k in event['positive_keys']]
             slots.append((pos,bank,target,positive_indices))
         embeddings=torch.cat((pref,previous[None].to(pref.dtype)),1)
         ids=torch.cat((inputs['input_ids'],inputs['input_ids'][:,-1:].expand(1,len(labels))),1);mask=torch.ones_like(ids)
         positions=position_ids(self.backbone,ids,mask,inputs.get('image_grid_thw'))
-        h=language_forward(self.backbone,embeddings,mask,positions).last_hidden_state[0,-len(labels):]
+        return dict(embeddings=embeddings,mask=mask,positions=positions,prefix_length=pref.shape[1],
+                    labels=labels,slots=slots,previous=previous,geometry=geometry)
+
+    def finish_action(self,hidden,row,*,collect_metrics=True,return_details=False):
+        labels=row['labels'];slots=row['slots'];start=row['prefix_length']
+        h=hidden[start:start+len(labels)]
         logits=self.value_head(h.to(self.value_head.weight.dtype)).float()
         value=F.cross_entropy(logits,labels)
-        pointer_scores=[self.score(h[pos],bank) for pos,bank,target,positive in slots]
+        # Old B+ caches normalized banks within one action's autograd graph.
+        normalized={id(bank):F.normalize(bank.float(),dim=-1) for bank in {id(s[1]):s[1] for s in slots}.values()}
+        pointer_scores=[self.score(h[pos],bank,normalized_candidates=normalized[id(bank)]) for pos,bank,target,positive in slots]
         pointer_losses=[sigmoid_contrastive(scores,slot[3]) for scores,slot in zip(pointer_scores,slots)]
         pointer=torch.stack(pointer_losses).sum() if pointer_losses else value*0
-        details={'value_loss':value,'pointer_loss':pointer,'pointer_events':len(slots),
-                 'token_correct':int((logits.detach().argmax(-1)==labels).sum()),'token_count':len(labels),
-                 'pointer_correct':sum(int(scores.detach().argmax()) in slot[3] for scores,slot in zip(pointer_scores,slots))}
-        if return_details: details.update(inputs=previous,geometry=geometry,slots=slots)
+        details={'value_loss':value,'pointer_loss':pointer,'pointer_events':len(slots),'token_count':len(labels)}
+        if collect_metrics:
+            details.update(token_correct=int((logits.detach().argmax(-1)==labels).sum()),
+                pointer_correct=sum(int(scores.detach().argmax()) in slot[3] for scores,slot in zip(pointer_scores,slots)))
+        if return_details: details.update(inputs=row['previous'],geometry=row['geometry'],slots=slots)
         return value+self.pointer_weight*pointer,details
+
+    def action_loss(self,inputs,payload,snapshot,native_root,return_details=False,collect_metrics=True):
+        from models.crs_pointercad.backbone_qwen35 import language_forward
+        row=self.prepare_action(inputs,payload,snapshot,native_root)
+        h=language_forward(self.backbone,row['embeddings'],row['mask'],row['positions']).last_hidden_state[0]
+        return self.finish_action(h,row,collect_metrics=collect_metrics,return_details=return_details)
+
+    def action_losses(self,actions,*,collect_metrics=False):
+        """Old B+ ragged Batch2: per-action Native/BN, one padded Qwen forward.
+
+        Padding never reaches CE or pointer positions; each action keeps its own
+        banks, prefix offsets, positive sets and selected-candidate feedback.
+        """
+        from models.crs_pointercad.backbone_qwen35 import language_forward
+        if not 1<=len(actions)<=2: raise ValueError('bounded_batch1_or_batch2_required')
+        rows=[self.prepare_action(*item) for item in actions]
+        lengths=[r['embeddings'].shape[1] for r in rows];size=max(lengths)
+        embeddings=torch.cat([F.pad(r['embeddings'],(0,0,0,size-n)) for r,n in zip(rows,lengths)])
+        mask=torch.cat([F.pad(r['mask'],(0,size-n)) for r,n in zip(rows,lengths)])
+        positions=None if rows[0]['positions'] is None else torch.cat(
+            [F.pad(r['positions'],(0,size-n)) for r,n in zip(rows,lengths)],dim=1)
+        hidden=language_forward(self.backbone,embeddings,mask,positions).last_hidden_state
+        results=[self.finish_action(hidden[i],row,collect_metrics=collect_metrics) for i,row in enumerate(rows)]
+        return torch.stack([x[0] for x in results]),[x[1] for x in results]
 
     @torch.no_grad()
     def generate(self,inputs,snapshot,native_root,max_tokens=8192):
         """Free values and free pointer choices; same parser derives all slots."""
         from models.crs_pointercad.backbone_qwen35 import position_ids,language_forward
         if self.training: raise ValueError('generation_requires_eval')
-        if self.training and getattr(self, 'native_activation_checkpoint', False):
-            geometry=checkpoint(self.geometry,native_root,snapshot,use_reentrant=False,
-                context_fn=lambda:(nullcontext(),restore_native_buffers(self.geometry)))
-        else:
-            geometry=self.geometry(native_root,snapshot)
+        geometry=self.encode_geometry(native_root,snapshot)
         pref=self.prefix(inputs,geometry);ids=[];selections={};gen=None;decision=None
         inputs_so_far=[self.start_embedding];result=None
         for position in range(max_tokens):
@@ -210,7 +276,7 @@ class PCADModel(nn.Module):
                     if not bank_keys: raise ValueError('generated_empty_bank:'+decision.slot)
                     bank=torch.stack([geometry[key_string(k)] for k in bank_keys]);index=int(self.score(h,bank).argmax());selected=bank_keys[index]
                     selections[position]=selected
-                    feedback=feedback+self.feedback(bank[index])
+                    feedback=feedback+self.feedback(bank[index].to(self.feedback.weight.dtype))
                     decision=gen.send(selected)
             except StopIteration as done:
                 result=done.value;break
@@ -219,8 +285,11 @@ class PCADModel(nn.Module):
         return ids,align_pointers(ids,selections),result
 
 
-def build_model(path,device='cpu',gradient_checkpointing=True,point_weights=None):
+def build_model(path,device='cpu',gradient_checkpointing=True,point_weights=None,*,native_bf16=False,require_fast_path=False):
     from models.crs_pointercad.backbone_qwen35 import load_qwen35,inject_lora
+    if require_fast_path:
+        from .performance import fast_path_status
+        fast_path_status(required=True)
     backbone=load_qwen35(path,dtype=torch.bfloat16)
     inject_lora(backbone,rank=8,alpha=32,dropout=0.,language=True,vision=False)
     # The pretrained text-vocabulary head is unused; there are only two CAD heads.
@@ -228,6 +297,7 @@ def build_model(path,device='cpu',gradient_checkpointing=True,point_weights=None
     if gradient_checkpointing: backbone.model.language_model.gradient_checkpointing_enable(gradient_checkpointing_kwargs={'use_reentrant':False})
     model=PCADModel(backbone)
     model.native_activation_checkpoint=gradient_checkpointing
+    model.native_bf16_autocast=native_bf16
     if point_weights is not None:
         from .pointcloud import FrozenUtonia,PointCloudConditioner
         model.point_conditioner=PointCloudConditioner(

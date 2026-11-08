@@ -51,12 +51,14 @@ class FinalRelease:
 
 
 class Actions:
-    def __init__(self,release,split,processor,device,max_length=20992):
+    def __init__(self,release,split,processor,device,max_length=20992,*,conditioning_encoder=None,use_point=True):
         if split not in ('train','val'):raise ValueError('test_not_a_training_or_validation_split')
         self.release=release;self.split=split;self.processor=processor;self.device=device;self.max_length=max_length
         self.rows=release.rows[split]
         self.actions=[(ri,ai) for ri,row in enumerate(self.rows) for ai in range(row['actions']+1)]
         self.cached=None
+        self.conditioning_encoder=conditioning_encoder
+        self.use_point=use_point
 
     def item(self,ri,ai):
         if self.cached is None or self.cached[0]!=ri:
@@ -68,7 +70,12 @@ class Actions:
             if row['variant_id']!='-'.join(record['identity'][-2:]):raise ValueError('variant_identity_mismatch')
             # Canonical association was checked by the frozen strict producer.
             # Use those exact attached RGB/PC locators; never fall back to legacy data.
-            self.cached=(ri,path.parent,record,multimodal_inputs(self.processor,record,self.device))
+            inputs=multimodal_inputs(self.processor,record,self.device,use_point=self.use_point)
+            # Same one-record lifetime as the old B+ visual cache. Only frozen
+            # encoder outputs are retained; no trainable activations survive.
+            if self.conditioning_encoder is not None:
+                self.conditioning_encoder(inputs)
+            self.cached=(ri,path.parent,record,inputs)
         _,root,record,inputs=self.cached
         payload=record['actions'][ai] if ai<len(record['actions']) else record['end']
         length=inputs['input_ids'].shape[1]+len(payload['value_ids'])

@@ -29,5 +29,6 @@ def load_model_state(model,saved):
 def inference_payload(model,config,step):
     return {'format':FORMAT,'contract':CONTRACT,'supervision':VERSION,'vocabulary':list(VOCABULARY),
             'config':config,'global_step':step,'model':model_state(model),
-            'point_encoder':{'weights':config['point_weights'],'frozen':True,'feature_dim':972,
-                             'tokens':128,'grid_size_m':.001,'center':False,'scale':1.}}
+            'point_encoder':({'weights':config['point_weights'],'frozen':True,'feature_dim':972,
+                             'tokens':128,'grid_size_m':.001,'center':False,'scale':1.}
+                             if config.get('point_weights') is not None else None)}

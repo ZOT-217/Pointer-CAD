@@ -16,7 +16,9 @@ from pcad_extended.model import build_model
 from pcad_extended.grammar import VOCABULARY
 from pcad_extended.checkpoint import inference_payload,load_model_state
 from pcad_extended.training_data import FinalRelease,Actions
-from pcad_extended.sampling import action_blocks
+from pcad_extended.sampling import action_blocks,record_action_order,fixed_validation_actions,SAMPLER
+from pcad_extended.performance import ActionLossModule,action_size,fast_path_status
+from scripts.pointer_v06_batching import ActionBatchPolicy,action_optimizer_update
 from scripts.token_v1_distributed import Distributed,rng_state,restore_rng,audit_gradients
 from models.crs_pointercad.backbone_qwen35 import load_processor
 
@@ -28,6 +30,14 @@ def validate_config(c):
             'validation_every':500,'vocabulary_size':1120}
     for key,value in locked.items():
         if c.get(key)!=value: raise ValueError('final_configuration_mismatch:'+key)
+    if c.get('performance_revision')!='record-cache-batch2-20261108' or c.get('sampler')!=SAMPLER:
+        raise ValueError('optimized_sampler_and_config_required')
+    ActionBatchPolicy(c['batch_actions'],c['batch_max_padded_tokens'],c['batch_max_native_entities'])
+    if c['batch_actions']!=2 or not c.get('cache_frozen_conditioning') or not c.get('native_bf16') or not c.get('require_fast_path'):
+        raise ValueError('optimized_execution_required')
+    if c.get('training_metrics')!='loss':raise ValueError('loss_only_training_metrics_required')
+    if c.get('validation_sample_actions')!=256 or c.get('full_validation')!='each_epoch':
+        raise ValueError('fixed_monitor_plus_full_epoch_validation_required')
     if len(VOCABULARY)!=1120: raise ValueError('code_vocabulary_mismatch')
     if c.get('require_local_assets'):
         for name in ('CAD_MLLM_AOSS_MIRROR','CAD_MLLM_LOCAL_ASSET_MAP'):
@@ -47,19 +57,22 @@ def parameter_group(name):
 
 
 def gradient_groups(model):
-    result={k:0. for k in ('lora','point_feature','point_geometry','task')}
+    # Smoke only. One host transfer per group, not per parameter.
+    result={k:[] for k in ('lora','point_feature','point_geometry','task')}
     for name,p in model.named_parameters():
-        if p.requires_grad and p.grad is not None: result[parameter_group(name)]+=float(p.grad.float().square().sum())
-    return {k:math.sqrt(v) for k,v in result.items()}
+        if p.requires_grad and p.grad is not None: result[parameter_group(name)].append(p.grad.float().square().sum())
+    return {k:float(torch.stack(v).sum().sqrt()) if v else 0. for k,v in result.items()}
 
 
 @torch.no_grad()
-def validate(model,corpus,d):
+def validate(model,corpus,d,*,actions=None):
     # Canonical validation only, full teacher-forced pass; no OCC/free rollout.
     saved_rng=rng_state(d.device)
-    model.eval();sums=[0.]*8
+    scope='full' if actions is None else 'fixed_monitor'
+    actions=corpus.actions if actions is None else actions
+    started=time.monotonic();model.eval();sums=[0.]*8
     try:
-        for ri,ai in corpus.actions[d.rank::d.world]:
+        for ri,ai in actions[d.rank::d.world]:
             item,_=corpus.item(ri,ai);loss,m=model(*item)
             if not torch.isfinite(loss): raise FloatingPointError('nonfinite_validation_loss')
             values=[float(loss),float(m['value_loss']),float(m['pointer_loss']),1,
@@ -73,17 +86,19 @@ def validate(model,corpus,d):
     errors=d.gather(error)
     if any(errors): raise RuntimeError('validation_failed:'+str(errors))
     sums=d.sum(sums)
-    return {'kind':'teacher_forced_validation','actions':int(sums[3]),'loss':sums[0]/sums[3],
+    return {'kind':'teacher_forced_validation','scope':scope,'actions':int(sums[3]),'loss':sums[0]/sums[3],
             'value_loss':sums[1]/sums[3],'pointer_loss':sums[2]/sums[3],
-            'token_correct':int(sums[4]),'token_count':int(sums[5]),'pointer_correct':int(sums[6]),'pointer_events':int(sums[7]),'records':len(corpus.rows),'value_accuracy':sums[4]/sums[5],'pointer_positive_accuracy':sums[6]/sums[7] if sums[7] else None,
-            'execution_success':None,'geometry_iou':None}
+            'token_correct':int(sums[4]),'token_count':int(sums[5]),'pointer_correct':int(sums[6]),'pointer_events':int(sums[7]),'records':len({ri for ri,_ in actions}),'value_accuracy':sums[4]/sums[5],'pointer_positive_accuracy':sums[6]/sums[7] if sums[7] else None,
+            'execution_success':None,'geometry_iou':None,'seconds':time.monotonic()-started}
 
 
 def main():
     p=argparse.ArgumentParser();p.add_argument('--config',type=Path,required=True);p.add_argument('--output',type=Path,required=True)
-    p.add_argument('--resume',type=Path);p.add_argument('--smoke',action='store_true');a=p.parse_args()
+    p.add_argument('--resume',type=Path);p.add_argument('--smoke',action='store_true');
+    p.add_argument('--benchmark-updates',type=int,default=0,help='Isolated bounded benchmark; never a formal-training time limit');a=p.parse_args()
     c=json.loads(a.config.read_text());validate_config(c)
-    if a.smoke and a.resume: raise ValueError('smoke_is_fresh_only')
+    if (a.smoke or a.benchmark_updates) and a.resume: raise ValueError('smoke_or_benchmark_is_fresh_only')
+    if a.benchmark_updates<0 or (a.smoke and a.benchmark_updates):raise ValueError('invalid_benchmark')
     d=Distributed();log=None;last_item=None
     try:
         if d.world!=c['world_size']: raise ValueError('four_allocated_GPUs_required')
@@ -106,24 +121,36 @@ def main():
         torch.manual_seed(c['seed']);np.random.seed(c['seed']);random.seed(c['seed'])
         saved=d.checked(lambda:torch.load(a.resume,map_location='cpu',weights_only=False,mmap=True)) if a.resume else None
         if saved:
-            if saved['training']['data_fingerprint']!=release.fingerprint or saved['training']['world']!=d.world or saved['training']['smoke']:
+            if saved['training']['data_fingerprint']!=release.fingerprint or saved['training']['world']!=d.world or saved['training']['smoke'] or saved['training'].get('benchmark',False):
                 raise ValueError('resume_data_world_or_smoke_mismatch')
+            if saved['training'].get('sampler')!=SAMPLER:raise ValueError('resume_sampler_mismatch_requires_fresh_run')
             # Relocation of model/data paths is allowed; all numerical settings are fixed.
             ignored={'model','point_weights','release_root','canonical_indexes','training_indexes','train_index','val_index','test_index','smoke_selection','aoss_handoff'}
             if {k:v for k,v in c.items() if k not in ignored}!={k:v for k,v in saved['config'].items() if k not in ignored}:
                 raise ValueError('resume_configuration_mismatch')
-        model=d.checked(lambda:build_model(c['model'],d.device,point_weights=c['point_weights']))
+        runtime=d.checked(lambda:fast_path_status(required=c['require_fast_path']))
+        model=d.checked(lambda:build_model(c['model'],d.device,point_weights=c.get('point_weights'),
+              native_bf16=c['native_bf16'],require_fast_path=c['require_fast_path']))
         model.pointer_weight=c['lambda_pointer']
         if saved: load_model_state(model,saved)
         model.train()
-        if any(p.requires_grad for p in model.point_conditioner.encoder.parameters()): raise ValueError('utonia_must_remain_frozen')
+        use_point=hasattr(model,'point_conditioner')
+        if use_point and any(p.requires_grad for p in model.point_conditioner.encoder.parameters()): raise ValueError('utonia_must_remain_frozen')
+        group_names=('lora','point_feature','point_geometry','task') if use_point else ('lora','task')
         groups=[{'params':[p for n,p in model.named_parameters() if p.requires_grad and parameter_group(n)==group],
                  'lr':c['lora_learning_rate'] if group=='lora' else c['learning_rate'],'name':group}
-                for group in ('lora','point_feature','point_geometry','task')]
+                for group in group_names]
         if any(not group['params'] for group in groups): raise ValueError('missing_trainable_group')
         optimizer=torch.optim.AdamW(groups,betas=(.9,.999),weight_decay=.01,eps=1e-8)
-        processor=load_processor(c['model']);train=Actions(release,'train',processor,d.device,c['max_action_tokens'])
-        val=Actions(release,'val',processor,d.device,c['max_action_tokens'])
+        processor=load_processor(c['model'])
+        options=dict(conditioning_encoder=model.encode_conditioning,use_point=use_point)
+        train=Actions(release,'train',processor,d.device,c['max_action_tokens'],**options)
+        val=Actions(release,'val',processor,d.device,c['max_action_tokens'],**options)
+        monitor=fixed_validation_actions(val.actions,c['seed'],c['validation_sample_actions'])
+        d.on_zero(lambda:(a.output/'validation-sample.json').write_text(json.dumps({
+            'split':'val','seed':c['seed'],'actions':[
+                {'record_key':val.rows[ri]['record_key'],'identity':val.rows[ri]['identity'],'action':ai}
+                for ri,ai in monitor]},indent=2)))
         epoch=cursor=step=seen=0
         if saved:
             optimizer.load_state_dict(saved['optimizer']);meta=saved['training']
@@ -132,7 +159,9 @@ def main():
                 raise ValueError('invalid_resume_position')
             if seen!=epoch*len(train.actions)+cursor or step!=epoch*release.updates_per_epoch+math.ceil(cursor/16):
                 raise ValueError('resume_exposure_accounting_mismatch')
-        wrapped=d.wrap(model,unused=True)
+        train_module=ActionLossModule(model,collect_metrics=a.smoke)
+        wrapped=d.wrap(train_module,unused=True)
+        batch_policy=ActionBatchPolicy(c['batch_actions'],c['batch_max_padded_tokens'],c['batch_max_native_entities'])
         if saved:
             local=meta['rank_states'][d.rank];restore_rng(local['rng'],d.device)
             for name,buffer in model.named_buffers():
@@ -144,6 +173,14 @@ def main():
         def emit(row):
             def write(): log.write(json.dumps(row)+'\n');log.flush();print(json.dumps(row),flush=True)
             d.on_zero(write)
+        def evaluate(*,full=False):
+            receipt=a.output/f'validation-{step:08d}-{"full" if full else "monitor"}.json'
+            if d.checked(receipt.is_file):return
+            result={**validate(model,val,d,actions=None if full else monitor),'step':step,'epoch':epoch}
+            emit(result)
+            def save_result():
+                tmp=receipt.with_suffix('.partial');tmp.write_text(json.dumps(result,indent=2));tmp.replace(receipt)
+            d.on_zero(save_result)
         stop_requested=False
         def stop(*_):
             nonlocal stop_requested
@@ -160,7 +197,7 @@ def main():
                 payload.update(optimizer=optimizer.state_dict(),scheduler=None,code_commit=code_commit,
                     training={'world':d.world,'data_fingerprint':release.fingerprint,'counts':release.counts,
                               'epoch':epoch,'cursor':cursor,'seen':seen,'skipped':0,'smoke':a.smoke,
-                              'sampler':'seed_plus_epoch_full_permutation_no_drop_no_padding', 'rank_states':states})
+                              'sampler':SAMPLER,'benchmark':bool(a.benchmark_updates),'rank_states':states})
                 dest=a.output/f'step-{step:08d}.pt';tmp=dest.with_suffix('.partial')
                 torch.save(payload,tmp);tmp.replace(dest)
                 (a.output/'latest.json').write_text(json.dumps({'checkpoint':dest.name,'step':step,'epoch':epoch,'cursor':cursor}))
@@ -168,13 +205,15 @@ def main():
         gpu=d.gather({'name':torch.cuda.get_device_name(d.device),'bytes':torch.cuda.get_device_properties(d.device).total_memory})
         launch={'code_commit':code_commit,'config':c,'counts':release.counts,'data_fingerprint':release.fingerprint,'gpu_by_rank':gpu,
                 'updates_per_epoch':release.updates_per_epoch,'expected_updates':3*release.updates_per_epoch,
-                'resume':str(a.resume) if a.resume else None,'smoke':a.smoke,
+                'resume':str(a.resume) if a.resume else None,'smoke':a.smoke,'benchmark_updates':a.benchmark_updates,'runtime':runtime,
                 'trainable_parameters':{g['name']:sum(p.numel() for p in g['params']) for g in groups}}
         d.on_zero(lambda:(a.output/f'launch-{time.time_ns()}.json').write_text(json.dumps(launch,indent=2)))
         if not a.resume: d.on_zero(lambda:(a.output/'launch.json').write_text(json.dumps(launch,indent=2)))
         start=time.monotonic();stopped=False;grad_totals={g['name']:0. for g in groups}
+        if a.resume and epoch>0 and cursor==0:
+            evaluate(full=True) # Finish any validation interrupted after an epoch checkpoint.
         while epoch<3 and not stopped:
-            order=list(train.actions);random.Random(c['seed']+epoch).shuffle(order)
+            order=record_action_order(train.rows,epoch,c['seed'])
             if a.smoke:
                 # Include the longest current representation action in the real DDP startup.
                 longest=max(train.actions,key=lambda x:train.rows[x[0]]['action_lengths'][x[1]])
@@ -185,55 +224,64 @@ def main():
                     if pair not in selected:selected.append(pair)
                 order=selected+[x for x in order if x not in selected]
             for block,per_rank,next_cursor in action_blocks(order,16,d.world,cursor):
-                if d.any(stop_requested or (a.smoke and step>=2)): stopped=True;break
-                optimizer.zero_grad(set_to_none=True);local=per_rank[d.rank];microsteps=max(map(len,per_rank))
-                sums=[0.,0.,0.];accuracy=[0.,0.,0.,0.];tokens=0;began=time.monotonic();torch.cuda.reset_peak_memory_stats(d.device)
-                for micro in range(microsteps):
-                    if micro<len(local):
-                        ri,ai=local[micro];last_item={'record':train.rows[ri]['record_key'],'action':ai,'step':step+1}
-                        item,n=d.checked(lambda:train.item(ri,ai));last_item['positions']=n;tokens+=n
-                    else:
-                        d.checked(lambda:None);item=(None,)*4
-                    with d.no_sync(wrapped,micro==microsteps-1):
-                        loss,m=wrapped(*item)
-                        if d.any(not bool(torch.isfinite(loss))): raise FloatingPointError('nonfinite_training_loss')
-                        (loss*(d.world/len(block))).backward()
-                    sums=[x+float(y.detach()) for x,y in zip(sums,(loss,m['value_loss'],m['pointer_loss']))]
-                    accuracy=[x+m.get(k,0) for x,k in zip(accuracy,('token_correct','token_count','pointer_correct','pointer_events'))]
-                    if a.smoke and item[0] is not None:
-                        evidence={**last_item,'rank':d.rank,'point_tokens':item[0]['point_count'],
-                                  'target_tokens':len(item[1]['value_ids']),'pointer_events':m['pointer_events'],
-                                  'bank_sizes':{k:len(v) for k,v in item[2]['candidate_banks'].items()},
-                                  'utonia_frozen':all(not p.requires_grad and p.grad is None for p in model.point_conditioner.encoder.parameters())}
-                        if not evidence['utonia_frozen']:raise ValueError('utonia_gradient')
-                        with (a.output/f'smoke-actions-rank-{d.rank}.jsonl').open('a') as evidence_log:evidence_log.write(json.dumps(evidence)+'\n')
+                if d.any(stop_requested or (a.smoke and step>=2) or (a.benchmark_updates and step>=a.benchmark_updates)):
+                    stopped=True;break
+                local=per_rank[d.rank];began=time.monotonic();torch.cuda.reset_peak_memory_stats(d.device)
+                train_module.reset();prepared_evidence=[];positions=[]
+                def prepare(pair):
+                    nonlocal last_item
+                    ri,ai=pair
+                    last_item={'record':train.rows[ri]['record_key'],'action':ai,'step':step+1}
+                    item,n=train.item(ri,ai);last_item['positions']=n;positions.append(n)
+                    if a.smoke:
+                        prepared_evidence.append({**last_item,'rank':d.rank,'point_tokens':item[0]['point_count'],
+                            'target_tokens':len(item[1]['value_ids']),
+                            'bank_sizes':{k:len(v) for k,v in item[2]['candidate_banks'].items()},
+                            'cached_visual':'visual_features' in item[0],'cached_point':'point_regions' in item[0]})
+                    return item
+                # Reuse the proven Batch2 scheduling, no_sync, idle/tail handling,
+                # global-block normalization and optimizer path without a new DDP loop.
+                update=action_optimizer_update(wrapped,model,optimizer,None,local,prepare=prepare,
+                    policy=batch_policy,world_size=d.world,global_action_count=len(block),device=d.device,size_fn=action_size)
                 audit=audit_gradients(model,d) if a.smoke else None
-                norms=gradient_groups(model)
-                for name,n in norms.items(): grad_totals[name]+=n
-                norm=torch.nn.utils.clip_grad_norm_(model.parameters(),1.)
-                if d.any(not bool(torch.isfinite(norm))): raise FloatingPointError('nonfinite_gradient')
-                optimizer.step();step+=1;cursor=next_cursor;seen+=len(block)
-                reduced=d.sum([*sums,tokens,*accuracy]);times=d.gather(time.monotonic()-began)
+                norms=gradient_groups(model) if a.smoke else None
+                if norms:
+                    for name in grad_totals:grad_totals[name]+=norms[name]
+                if a.smoke:
+                    frozen=not use_point or all(not p.requires_grad and p.grad is None for p in model.point_conditioner.encoder.parameters())
+                    if not frozen:raise ValueError('utonia_gradient')
+                    with (a.output/f'smoke-actions-rank-{d.rank}.jsonl').open('a') as evidence_log:
+                        for evidence in prepared_evidence:evidence_log.write(json.dumps({**evidence,'utonia_frozen':frozen})+'\n')
+                step+=1;cursor=next_cursor;seen+=len(block)
+                totals=train_module.totals()
+                reduced=d.sum([update['loss_sum'],*totals,sum(positions),update['batched_actions'],update['fallback_actions']])
+                times=d.gather(time.monotonic()-began)
                 emit({'kind':'train','step':step,'epoch':epoch,'cursor':cursor,'seen':seen,'skipped':0,
                       'loss':reduced[0]/len(block),'value_loss':reduced[1]/len(block),'pointer_loss':reduced[2]/len(block),
-                      'tokens':int(reduced[3]),'token_correct':int(reduced[4]),'token_count':int(reduced[5]),'pointer_correct':int(reduced[6]),'pointer_events':int(reduced[7]),'seconds':max(times),'actions_per_second':len(block)/max(times),
-                      'gradient_norm':float(norm),'gradient_groups':norms,'gradient_audit':audit,
+                      'token_correct':int(reduced[3]) if a.smoke else None,'token_count':int(reduced[4]),
+                      'pointer_correct':int(reduced[5]) if a.smoke else None,'pointer_events':int(reduced[6]),
+                      'tokens':int(reduced[7]),'batched_actions':int(reduced[8]),'fallback_actions':int(reduced[9]),
+                      'seconds':max(times),'actions_per_second':len(block)/max(times),
+                      'gradient_norm':update['gradient_norm'],'gradient_groups':norms,'gradient_audit':audit,
                       'learning_rates':{g['name']:g['lr'] for g in optimizer.param_groups},
                       'peak_bytes':d.gather(torch.cuda.max_memory_allocated(d.device))})
                 if step%c['save_every']==0: checkpoint()
-                if not a.smoke and step%c['validation_every']==0: emit({**validate(model,val,d),'step':step,'epoch':epoch})
+                if not a.smoke and not a.benchmark_updates and step%c['validation_every']==0:
+                    evaluate()
             if not stopped:
                 epoch+=1;cursor=0
                 emit({'kind':'epoch_complete','epoch':epoch,'step':step,'seen':seen})
                 checkpoint()
+                if not a.smoke and not a.benchmark_updates:
+                    evaluate(full=True)
         if last_checkpoint!=(step,epoch,cursor): checkpoint()
         if a.smoke and (step!=2 or any(v<=0 for v in grad_totals.values())):
             raise ValueError('smoke_incomplete_or_missing_gradient_groups:'+str(grad_totals))
         if epoch==3 and not a.smoke:
             if step!=3*release.updates_per_epoch or seen!=3*len(train.actions): raise ValueError('three_epoch_accounting_mismatch')
-            if step%c['validation_every']: emit({**validate(model,val,d),'step':step,'epoch':epoch})
+            evaluate(full=True)
         summary={'step':step,'epoch':epoch,'cursor':cursor,'seen':seen,'skipped':0,'complete':epoch==3 and not a.smoke,
-                 'smoke':a.smoke,'invocation_seconds':time.monotonic()-start,'checkpoint':f'step-{step:08d}.pt',
+                 'smoke':a.smoke,'benchmark':bool(a.benchmark_updates),'invocation_seconds':time.monotonic()-start,'checkpoint':f'step-{step:08d}.pt',
                  'gradient_totals':grad_totals}
         d.on_zero(lambda:(a.output/'summary.json').write_text(json.dumps(summary,indent=2)))
         d.on_zero(lambda:(a.output/'inference.json').write_text(json.dumps({'checkpoint':summary['checkpoint'],
