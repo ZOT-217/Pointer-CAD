@@ -3,7 +3,7 @@ import json
 from pathlib import Path
 import numpy as np
 from cadquery2crs.representation.ir import RefKind
-from .grammar import TOKEN_ID,pointer_selections,BANK_KINDS
+from .grammar import TOKEN_ID,pointer_selections,BANK_KINDS,VOCABULARY
 from .runtime import State, execute, key_dict, plain,candidate_snapshot
 from .native import sample_owner, declared_arrays
 
@@ -27,23 +27,42 @@ def write_live_snapshot(state, root):
     return snapshot
 
 
-def rollout(model,inputs,output,*,global_transform,max_actions=128,max_tokens=8192):
+def rollout(model,inputs,output,*,global_transform,max_actions=734,max_tokens=14770,max_context=20992,
+            export=True):
     """No target actions, slots, selections, or future states are accepted."""
     output=Path(output);output.mkdir(parents=True,exist_ok=False)
     state=State(global_transform=global_transform);model.eval()
     (output/'normalization.json').write_text(json.dumps({'global':global_transform},indent=2))
-    with (output/'events.jsonl').open('x') as events:
-        for _ in range(max_actions+1):
-            snapshot=write_live_snapshot(state,output/'native')
-            ids,pointer_values,_=model.generate(inputs,snapshot,output/'native',max_tokens=max_tokens)
-            selected=pointer_selections(ids,pointer_values)
-            terminal=ids[0]==TOKEN_ID['<em>']
-            if not terminal and state.step_index==max_actions: raise ValueError('generation_action_limit')
-            events.write(json.dumps(dict(action_index=state.step_index,value_ids=ids,pointer_values=pointer_values))+'\n');events.flush()
-            state,result=execute(ids,selected,state,terminal=terminal)
-            if terminal:
-                document=dict(schema_version='0.7-draft',features=state.features,sequence=state.sequence,
-                    selections=state.context.selections,result_bodies=[{'body':b} for b in result])
-                (output/'generated-crs.json').write_text(json.dumps(document,indent=2))
-                return state,result
-    raise ValueError('generation_action_limit')
+    stage='native';trace={}
+    try:
+        with (output/'events.jsonl').open('x') as events:
+            for _ in range(max_actions+1):
+                stage='native';snapshot=write_live_snapshot(state,output/'native')
+                stage='generation';trace={}
+                ids,pointer_values,_=model.generate(inputs,snapshot,output/'native',max_tokens=max_tokens,max_context=max_context,trace=trace)
+                selected=pointer_selections(ids,pointer_values)
+                terminal=ids[0]==TOKEN_ID['<em>']
+                events.write(json.dumps(dict(action_index=state.step_index,value_ids=ids,
+                    visible_tokens=[VOCABULARY[i] for i in ids],pointer_values=pointer_values))+'\n');events.flush()
+                if not terminal and state.step_index==max_actions: raise ValueError('generation_action_limit')
+                stage='execution';state,result=execute(ids,selected,state,terminal=terminal)
+                if terminal:
+                    document=dict(schema_version='0.7-draft',features=state.features,sequence=state.sequence,
+                        selections=state.context.selections,result_bodies=[{'body':b} for b in result])
+                    (output/'generated-crs.json').write_text(json.dumps(document,indent=2))
+                    if export:
+                        stage='export'
+                        from .export import export_bodies
+                        export_bodies(state,result,output)
+                    return state,result
+        raise ValueError('generation_action_limit')
+    except Exception as exc:
+        failure=dict(stage=stage,error=repr(exc),committed_actions=state.step_index,
+                     active_bodies=list(state.active_bodies),completed=False,generated_action=trace)
+        if state.active_bodies and export:
+            try:
+                from .export import export_bodies
+                failure['partial_export']=export_bodies(state,state.active_bodies,output,partial=True)
+            except Exception as export_error: failure['partial_export_error']=repr(export_error)
+        (output/'failure.json').write_text(json.dumps(failure,indent=2))
+        raise

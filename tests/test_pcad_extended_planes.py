@@ -87,7 +87,7 @@ class PlaneTests(unittest.TestCase):
         payload,_=encode(sketch({'tag':'<pface>','value':keys[0]}));payload['operation']='Sketch'
         snapshot={'candidate_banks':{'FACE':keys}};seen=[]
         def forward(backbone,embeddings,*args):return SimpleNamespace(last_hidden_state=embeddings)
-        def score(h,bank):
+        def score(h,bank,**kwargs):
             seen.append(bank.detach().clone());return torch.arange(len(bank),0,-1,dtype=bank.dtype)
         with patch('models.crs_pointercad.backbone_qwen35.position_ids',return_value=None),patch('models.crs_pointercad.backbone_qwen35.language_forward',side_effect=forward),patch.object(model,'score',side_effect=score):
             loss,details=model.action_loss(inputs,payload,snapshot,'.',return_details=True)
@@ -99,7 +99,7 @@ class PlaneTests(unittest.TestCase):
                 def __init__(self):super().__init__();self.weight=nn.Parameter(torch.zeros(1))
                 def forward(self,h):
                     logits=torch.full((len(VOCABULARY),),-100.);logits[next(plan)]=100.;return logits
-            model.value_head=Head();ids,lane,_=model.generate(inputs,snapshot,'.')
+            model.value_head=Head();ids,lane,_=model.generate(inputs,snapshot,'.',use_cache=False)
         self.assertEqual(pointer_selections(ids,lane)[1],keys[0])
         self.assertEqual(len(seen),2);torch.testing.assert_close(seen[0],seen[1])
         self.assertEqual(seen[0].shape,(2,128))

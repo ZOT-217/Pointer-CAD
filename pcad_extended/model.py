@@ -257,19 +257,23 @@ class PCADModel(nn.Module):
         return torch.stack([x[0] for x in results]),[x[1] for x in results]
 
     @torch.no_grad()
-    def generate(self,inputs,snapshot,native_root,max_tokens=8192):
+    def generate(self,inputs,snapshot,native_root,max_tokens=14770,*,max_context=20992,use_cache=True,trace=None):
         """Free values and free pointer choices; same parser derives all slots."""
-        from models.crs_pointercad.backbone_qwen35 import position_ids,language_forward
+        from .decoding import ActionDecoder
         if self.training: raise ValueError('generation_requires_eval')
         geometry=self.encode_geometry(native_root,snapshot)
         pref=self.prefix(inputs,geometry);ids=[];selections={};gen=None;decision=None
-        inputs_so_far=[self.start_embedding];result=None
-        for position in range(max_tokens):
-            # Full prefix is deliberately used here; no cache migration machinery.
-            embeddings=torch.cat((pref,torch.stack(inputs_so_far)[None].to(pref.dtype)),1)
-            rope_ids=torch.cat((inputs['input_ids'],inputs['input_ids'][:,-1:].expand(1,len(inputs_so_far))),1);mask=torch.ones_like(rope_ids)
-            h=language_forward(self.backbone,embeddings,mask,position_ids(self.backbone,rope_ids,mask,inputs.get('image_grid_thw'))).last_hidden_state[0,-1]
-            token_id=int(self.value_head(h.to(self.value_head.weight.dtype)).argmax());token=tokens_from_ids([token_id])[0]
+        decoder=ActionDecoder(self.backbone,inputs,pref,max_tokens,max_context,use_cache)
+        if trace is not None:
+            trace.update(value_ids=[],pointer_values=[],kv_cache=use_cache,prefix_tokens=pref.shape[1])
+        feedback=self.start_embedding;result=None
+        for position in range(decoder.limit):
+            h=decoder.step(feedback)
+            logits=self.value_head(h.to(self.value_head.weight.dtype))
+            if not torch.isfinite(logits).all():raise ValueError('generation_nonfinite_value_logits')
+            token_id=int(logits.argmax());token=tokens_from_ids([token_id])[0]
+            if trace is not None:
+                trace['value_ids'].append(token_id);trace['pointer_values'].append('NA')
             if gen is None:
                 gen=stream(terminal=token=='<em>');decision=next(gen)
             while decision.category=='peek': decision=gen.send(token)
@@ -282,14 +286,17 @@ class PCADModel(nn.Module):
                 if decision.category=='pointer':
                     bank_keys=snapshot['candidate_banks'][bank_name(decision.slot,decision.field)]
                     if not bank_keys: raise ValueError('generated_empty_bank:'+decision.slot)
-                    bank=torch.stack([geometry[key_string(k)] for k in bank_keys]);index=int(self.score(h,bank).argmax());selected=bank_keys[index]
+                    bank=torch.stack([geometry[key_string(k)] for k in bank_keys]);scores=self.score(h,bank)
+                    if not torch.isfinite(scores).all():raise ValueError('generation_nonfinite_pointer_scores')
+                    index=int(scores.argmax());selected=bank_keys[index]
                     selections[position]=selected
+                    if trace is not None:trace['pointer_values'][-1]=selected
                     feedback=feedback+self.feedback(bank[index].to(self.feedback.weight.dtype))
                     decision=gen.send(selected)
             except StopIteration as done:
                 result=done.value;break
-            inputs_so_far.append(feedback)
-        if result is None: raise ValueError('generation_token_limit')
+        if result is None:
+            raise ValueError('generation_context_limit' if decoder.limit<max_tokens else 'generation_token_limit')
         return ids,align_pointers(ids,selections),result
 
 
