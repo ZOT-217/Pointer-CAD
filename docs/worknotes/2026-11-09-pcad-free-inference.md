@@ -107,3 +107,23 @@ interpreting a first-epoch model's quality.
 - Evidence is under `/mnt/afs/L202500475/experiments/pcad-inference-20261109/`.
   The two mandatory runtime libraries (CAD kernel and model environment) import
   successfully in the current local PCAD environment. CLI and shell syntax checked.
+
+## Execution runtime staging
+
+Remote training successfully imports the PCAD model but its configured environment
+cannot currently import `cadquery2crs`. Training consumes precomputed Native and
+therefore did not require this executor. Stage only the existing clean source
+package from `cadquery2crs-b3-v06-crs-byte-identity-20261021`, commit
+`af58b1b62a90d5f43b9a270e358b92c6a7d41918`, into the inference directory's
+`runtime/src/cadquery2crs`. `launch_pcad_inference.sh` selects that sibling runtime
+after sourcing the existing environment, or accepts `PCAD_INFERENCE_CRS_SRC`.
+It does not modify shared environments or the running trainer's PYTHONPATH.
+
+The remote `--prepare-only` path already prepared 3 real Val records into four
+shards without starting generation. Full remote executor import verification is
+separate from cohort preparation and must pass before launch. The initial archive
+extraction hit AFS ownership restrictions; repeating with `--no-same-owner` succeeded.
+
+The full new checkpoint loader additionally loaded the actual step5500 checkpoint,
+Qwen3.5-2B, Utonia-Small and all task/BN state on CPU in 10.7 seconds. Point encoder
+parameters remained frozen; no model forward was run in that loading check.

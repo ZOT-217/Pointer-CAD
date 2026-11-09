@@ -11,6 +11,11 @@ OUT="$2"
 INDEX="$3"
 shift 3
 if [[ -n "${PCAD_ENVIRONMENT:-}" ]]; then source "$PCAD_ENVIRONMENT"; fi
+if [[ -n "${PCAD_INFERENCE_CRS_SRC:-}" ]]; then
+  export PCAD_CRS_SRC="$PCAD_INFERENCE_CRS_SRC"
+elif [[ -d "$ROOT/../runtime/src/cadquery2crs" ]]; then
+  export PCAD_CRS_SRC="$ROOT/../runtime/src"
+fi
 : "${PCAD_SHARED_ASSETS:?Set PCAD_SHARED_ASSETS to the existing AFS assets directory}"
 test -s "$PCAD_SHARED_ASSETS/READY.json"
 test -s "$PCAD_SHARED_ASSETS/local-asset-map.json"
