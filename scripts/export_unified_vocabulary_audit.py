@@ -83,7 +83,7 @@ Removed (18, zero occurrences in each of Train/Val/Test):
 | `<body_ptr>`, `<edge_ptr>`, `<face_ptr>`, `<profile_ptr>`, `<sketch_reference_ptr>`, `<resolved_geometry_ptr>` | All certified use-sites are intercepted by compile_record and become PTR_*; lowercase names exist only in decoded IR |
 | `<cp>`, `<nurbs>` | Entire local/world NURBS productions are intercepted; `<cp>` only occurs within local source NURBS. Names remain in the expanded IR, not the neural vocabulary |
 
-Static evidence: token_v1.py compile_record/numeric_role/Reader; producer profiles/pointer_v03.py emit_pointer; profiles/base.py local control points; profiles/pointer_v02.py emit_declaration and geometry_parser_v02.py. Original producer root: `/mnt/afs/L202500475/cadquery2crs-b3-v06-crs-byte-identity-20261021/src/cadquery2crs/representation`.
+Static evidence: token_v1.py compile_record/numeric_role/Reader; producer profiles/pointer_v03.py emit_pointer; profiles/base.py local control points; profiles/pointer_v02.py emit_declaration and geometry_parser_v02.py. Original producer root: `/mnt/afs/L202500475/CAD-MLLM-Pipeline/src/cadquery2crs/representation`.
 
 The first streaming audit remapped the 10 explicit compatibility labels. Producer review then proved 8 inherited IR labels redundant; an unpublished compact staging tar was relabeled once, reusing the full audit. `scripts/remap_unified_vocabulary.py` reproduces the final 18-token cleanup directly in one pass. No CRS recompilation, geometric re-encoding or asset regeneration was needed.
 

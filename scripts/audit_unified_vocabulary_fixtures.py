@@ -1,7 +1,7 @@
 """Bounded codec/parser audit using compiled candidates only; no geometry reads."""
 import argparse,gzip,json,importlib.util,sys
 from pathlib import Path
-sys.path.insert(0,'/mnt/afs/L202500475/cadquery2crs-b3-v06-crs-byte-identity-20261021/src')
+sys.path.insert(0,'/mnt/afs/L202500475/CAD-MLLM-Pipeline/src')
 from models.crs_pointercad.token_v1 import decode,validate_vocabulary,Reader,compile_record
 from cadquery2crs.representation.parser_v03 import parse_program_v03,PointerTokenStreamV03
 from cadquery2crs.representation.bindings_v02 import CausalBankV02,CausalBindingsV02,PointerBindingV02

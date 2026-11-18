@@ -16,7 +16,7 @@ def test_operation_sign_semantics_and_roundtrip():
 
 def test_causal_operation_roles():
     import sys
-    sys.path.insert(0,'/mnt/afs/L202500475/cadquery2crs-b3-v06-crs-byte-identity-20261021/src')
+    sys.path.insert(0,'/mnt/afs/L202500475/CAD-MLLM-Pipeline/src')
     from scripts.sketch_v22_grammar import ActionReaderV22,SketchCursorV22,legacy
     from cadquery2crs.representation.ir import ParameterKind
     for name in ['ChamferDistance','FilletRadius','ShellThickness','AlongDistance','AgainstDistance','BooleanTolerance','Offset']:

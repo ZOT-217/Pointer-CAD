@@ -1,14 +1,7 @@
-# Repository Guidelines
+# Pointer-CAD-Extended
 
-## Knowledge Vault
+Read PROJECT_MAP.md, CODE_READING_GUIDE.md, docs/STRICT_PCAD.md and KNOWN_ISSUES.md. The authoritative model is strict-frame PCAD v1.1: 96 labels, 1024 shared numeric bins, five typed banks, real selected-candidate feedback, dependency pruning and <em> returning active bodies. No separate final-body prediction, WorldDatum bank, ResolvedGeometry bank or extra pointer mask.
 
-- Project: `pointer-cad`
-- Vault: `/Users/wyyyy/Documents/Obsidian Vault`
-- Project index: `/Users/wyyyy/Documents/Obsidian Vault/projects/pointer-cad.md`
-- Use the `consult-vault` workflow when the task involves research background, paper context, historical decisions, idea generation, or complex debugging.
-- Read the project index first, then relevant Knowledge Notes or Reference Notes. Open Fulltext Derivatives only when evidence or citation details are needed.
+The current trainer already inherits validated DDP, Batch2, idle-rank handling, BN/nonfinite recovery and checkpoint/RNG restoration. Reuse it. ../CAD-MLLM-Pipeline owns CRS/Native and release orchestration. oneshot/ and parallel_eval/ are the independent CQ comparison, not PCAD.
 
-## Training logs
-
-- Persist every training invocation's complete stdout/stderr in its corresponding output directory on shared AFS, including startup checks and failure tracebacks.
-- Use separate log paths for each invocation/resume; retain existing logs and preserve the trainer's exit code and signal handling. Keep structured metrics alongside console logs.
+No training, dataset rebuild, public publishing, point-cloud redesign or token-reconstruction remedy unless specifically requested. Frozen experiments and production outputs remain intact. Use focused tests; keep canonical documentation concise rather than adding historical worknotes.

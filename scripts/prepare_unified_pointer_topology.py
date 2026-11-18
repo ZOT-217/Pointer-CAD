@@ -10,7 +10,7 @@ import sys
 import time
 from zipfile import ZipFile
 
-sys.path.insert(0, '/mnt/afs/L202500475/cadquery2crs-b3-v06-crs-byte-identity-20261021/src')
+sys.path.insert(0, '/mnt/afs/L202500475/CAD-MLLM-Pipeline/src')
 from pointer_v06_cad_worker import state_from_prefix
 from unified_v1_topology import adjacent_face_keys
 from cadquery2crs.adapters.pointercad.stage2_brep import _plain

@@ -3,7 +3,7 @@ import json
 from pathlib import Path
 import sys
 import math
-sys.path.insert(0, '/mnt/afs/L202500475/cadquery2crs-b3-v06-crs-byte-identity-20261021/src')
+sys.path.insert(0, '/mnt/afs/L202500475/CAD-MLLM-Pipeline/src')
 from sketch_v2_grammar import CausalSketchGrammarV2
 from cadquery2crs.representation.bindings_v02 import CausalBindingsV02
 from cadquery2crs.crs.geometry.profiles import profile_wires

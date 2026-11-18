@@ -1,7 +1,0 @@
-test_merge_and_publish_all_stage_products (tests.test_pcad_regeneration_indexes.RegenerationIndexTests.test_merge_and_publish_all_stage_products) ... {"published_pruned_records": 3, "destination": "/tmp/tmpt_d4jaic/published"}
-ok
-
-----------------------------------------------------------------------
-Ran 1 test in 0.006s
-
-OK

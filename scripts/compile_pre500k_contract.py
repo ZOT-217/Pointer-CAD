@@ -75,7 +75,7 @@ def restore_l5(payload, *, pixel_values=None):
 def compile_record(row,processor):
     start=time.monotonic();overlay=read_json(row['assets']['existing_bplus']);out=compile_overlay(overlay);s=out['supervision'];raw=read_json(row['assets']['crs'])
     import sys
-    sys.path.insert(0,'/mnt/afs/L202500475/cadquery2crs-b3-v06-crs-byte-identity-20261021/src')
+    sys.path.insert(0,'/mnt/afs/L202500475/CAD-MLLM-Pipeline/src')
     from cadquery2crs.crs import document_v07_from_dict
     document_v07_from_dict(raw) # schema/state references only, no geometry replay
     assert s['result_bodies']==[x['body'] for x in raw['result_bodies']]

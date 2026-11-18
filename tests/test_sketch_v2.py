@@ -122,7 +122,7 @@ def test_numeric_encoder_causality_forward_backward():
 
 @pytest.fixture
 def geometry():
-    root = Path('/mnt/afs/L202500475/cadquery2crs-b3-v06-crs-byte-identity-20261021/src')
+    root = Path('/mnt/afs/L202500475/CAD-MLLM-Pipeline/src')
     if not root.exists(): pytest.skip('B3 parser checkout unavailable')
     sys.path.insert(0, str(root))
     pytest.importorskip('cadquery')
