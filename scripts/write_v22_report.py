@@ -1,9 +1,9 @@
 """Build the compact handoff from persisted evidence, without running experiments."""
 import json,os,subprocess,datetime
 from pathlib import Path
-R=Path('/mnt/afs/L202500475/experiments/sketch-v22-pointer-topology-repair-20261103');A=Path('/mnt/aoss/cad-mllm-stageone/handoffs/sketch-v22-pointer-topology-repair-20261103');W=Path(__file__).resolve().parents[1]
+R=Path('/mnt/afs/L202500475/experiment/sketch-v22-pointer-topology-repair-20261103');A=Path('/mnt/aoss/cad-mllm-stageone/handoffs/sketch-v22-pointer-topology-repair-20261103');W=Path(__file__).resolve().parents[1]
 env=dict(os.environ,GIT_CONFIG_GLOBAL=str(R/'gitconfig'));commit=subprocess.check_output(['git','rev-parse','HEAD'],cwd=W,env=env,text=True).strip();logs=subprocess.check_output(['git','log','--format=%H %s','96c14283294e76f55dbcf8ee4abe8ed0fd94b0d8..HEAD'],cwd=W,env=env,text=True);(R/'commits.txt').write_text('BASE 96c14283294e76f55dbcf8ee4abe8ed0fd94b0d8\n'+logs)
-cp=R/'experiments/joint-04/step60.pt';n=json.load(open(R/'metrics/numeric-summary.json'));pairs=json.load(open(R/'metrics/paired-summary.json'))['60'];d=json.load(open(R/'metrics/data-status.json'));step=json.load(open(R/'metrics/predicted-numeric-STEP-readback60.json'))
+cp=R/'experiment/joint-04/step60.pt';n=json.load(open(R/'metrics/numeric-summary.json'));pairs=json.load(open(R/'metrics/paired-summary.json'))['60'];d=json.load(open(R/'metrics/data-status.json'));step=json.load(open(R/'metrics/predicted-numeric-STEP-readback60.json'))
 report=f'''# Sketch v2.2 / Pointer topology — Final report
 
 **NO-GO for Mixed500K-v3 L4/L5 production.** 表示与已知拓扑合同已修复并在真实数据上通过局部检查；联合训练和 checkpoint 已完成，但数值学习退化、Count/终止失败、loose EDGE 的未知邻接仍阻止正式生产。

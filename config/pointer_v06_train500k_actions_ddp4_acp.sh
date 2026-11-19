@@ -2,7 +2,7 @@
 # Manual production launch/resume only; no allocation and no automatic smoke.
 set -euo pipefail
 ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
-EXPERIMENT=/mnt/afs/L202500475/experiments/pointer-v06-bplus-train500k-actions-20261026
+EXPERIMENT=/mnt/afs/L202500475/experiment/pointer-v06-bplus-train500k-actions-20261026
 PYTHON_BIN="${B4_V06_PYTHON_BIN:-/root/miniconda/envs/PointerCAD/bin/python}"
 SELECTION="${EXPERIMENT}/data/selection.json"
 OUTPUT="${EXPERIMENT}/training/train500k-actions-ddp4-batch16-owner-state-context"

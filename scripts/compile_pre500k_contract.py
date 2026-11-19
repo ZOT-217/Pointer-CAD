@@ -108,7 +108,7 @@ def read_compiled(path):
     return p
 
 def main():
-    ap=argparse.ArgumentParser();ap.add_argument('--cohort',type=Path);ap.add_argument('--index',type=Path);ap.add_argument('--release-root',type=Path);ap.add_argument('--output',type=Path,required=True);ap.add_argument('--model',type=Path,default=Path('/mnt/afs/L202500475/hf-data/models/Qwen3.5-2B'));ap.add_argument('--production',action='store_true');ap.add_argument('--limit',type=int);ap.add_argument('--resume',action='store_true');a=ap.parse_args()
+    ap=argparse.ArgumentParser();ap.add_argument('--cohort',type=Path);ap.add_argument('--index',type=Path);ap.add_argument('--release-root',type=Path);ap.add_argument('--output',type=Path,required=True);ap.add_argument('--model',type=Path,default=Path('/mnt/afs/L202500475/outputs/model/base/Qwen3.5-2B'));ap.add_argument('--production',action='store_true');ap.add_argument('--limit',type=int);ap.add_argument('--resume',action='store_true');a=ap.parse_args()
     if bool(a.cohort)==bool(a.index):ap.error('choose cohort or canonical index')
     if a.production:
         if a.limit is not None:raise ValueError('production cannot silently limit the canonical selection')

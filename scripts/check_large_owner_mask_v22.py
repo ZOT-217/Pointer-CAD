@@ -5,7 +5,7 @@ from types import SimpleNamespace
 import numpy as np
 from models.crs_pointercad.brep_bridge import FrozenCandidateKey
 from models.crs_pointercad.selection import SelectionState,selection_role
-R=Path('/mnt/afs/L202500475/experiments/sketch-v22-pointer-topology-repair-20261103');D=R/'experiments/large-bank-P1-02';rows=json.load(open(D/'candidate-keys.json'));keys=[]
+R=Path('/mnt/afs/L202500475/experiment/sketch-v22-pointer-topology-repair-20261103');D=R/'experiment/large-bank-P1-02';rows=json.load(open(D/'candidate-keys.json'));keys=[]
 for r in rows:
  m=re.fullmatch(r"FrozenCandidateKey\(kind='(\w+)', owner='(\w+)', local_index=(\d+)\)",r['key']);assert m;keys.append(FrozenCandidateKey(m[1],m[2],int(m[3])))
 class Bank:

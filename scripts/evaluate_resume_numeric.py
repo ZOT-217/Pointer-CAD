@@ -17,9 +17,9 @@ def main():
  p=argparse.ArgumentParser();p.add_argument('--checkpoint',type=Path,required=True);p.add_argument('--output',type=Path,required=True);p.add_argument('--ordinary-only',action='store_true');a=p.parse_args();a.output.mkdir(parents=True,exist_ok=True);torch.set_num_threads(1)
  m,labels,step=load_model(a.checkpoint,torch.device('cuda:0'));m.eval();processor=load_processor(m.configured_base_model)
  if step==0:apply_role_overrides(m,dict(target_role_scales=dict(knot=10.,weight=1.,integer=1.),feedback_role_scales=dict(knot=10.)))
- C=Path('/mnt/afs/L202500475/experiments/pre500k-final-validation-20261102/cohort');sel=json.load(open(C/'selection.json'));man=json.load(open(C/'manifest.json'));col=Stage2QwenCollator(processor,grammar_vocabulary={x:i for i,x in enumerate(labels)},stage2_conditioning='multiview_vlm',sketch_version=m.sketch_version);jobs=[]
+ C=Path('/mnt/afs/L202500475/experiment/pre500k-final-validation-20261102/cohort');sel=json.load(open(C/'selection.json'));man=json.load(open(C/'manifest.json'));col=Stage2QwenCollator(processor,grammar_vocabulary={x:i for i,x in enumerate(labels)},stage2_conditioning='multiview_vlm',sketch_version=m.sketch_version);jobs=[]
  if not a.ordinary_only:
-  actions=json.load(open('/mnt/afs/L202500475/experiments/pre500k-final-validation-resume-20261103/experiments/numeric-02/actions.json'))
+  actions=json.load(open('/mnt/afs/L202500475/experiment/pre500k-final-validation-resume-20261103/experiments/numeric-02/actions.json'))
   jobs=[dict(**r,split=split) for split,rows in actions.items() for r in rows]
  jobs.extend(dict(identity=man['train'][i]['identity'],action=0,split='ordinary-control') for i in [0,1])
  results=[]

@@ -1,10 +1,10 @@
 """Bounded Chamfer source audit; no writes to staging or data-session metadata."""
 import json,collections,importlib.util,hashlib,shutil
 from pathlib import Path
-W=Path('/mnt/afs/L202500475/mixed500k-v3-staging');O=Path('/mnt/afs/L202500475/experiments/pre500k-final-validation-resume-20261103/cohort/paired-expanded');O.mkdir(parents=True,exist_ok=True)
+W=Path('/mnt/afs/L202500475/outputs/data/releases/mixed500k-v3');O=Path('/mnt/afs/L202500475/experiment/pre500k-final-validation-resume-20261103/cohort/paired-expanded');O.mkdir(parents=True,exist_ok=True)
 spec=importlib.util.spec_from_file_location('reader',W/'package/reader.py');reader=importlib.util.module_from_spec(spec);spec.loader.exec_module(reader)
 counts=collections.Counter();candidates=[]
-prior=json.load(open('/mnt/afs/L202500475/experiments/pre500k-final-validation-resume-20261103/cohort/paired/audit.json'));seen={tuple(x['identity']) for x in prior}
+prior=json.load(open('/mnt/afs/L202500475/experiment/pre500k-final-validation-resume-20261103/cohort/paired/audit.json'));seen={tuple(x['identity']) for x in prior}
 for line in (W/'indexes/train_records.jsonl').open():
  r=json.loads(line)
  if r['operation_histogram'].get('ChamferFeature') and counts[r['source']]<200 and tuple(r['identity']) not in seen:candidates.append(r);counts[r['source']]+=1
@@ -41,5 +41,5 @@ for r in candidates:
  (O/'audit.json').write_text(json.dumps(audit,indent=2))
  if len(selection)>=6:break
 (O/'audit.json').write_text(json.dumps(audit,indent=2))
-base=json.load(open('/mnt/afs/L202500475/experiments/pre500k-final-validation-20261102/cohort/selection.json'));base.update(records=selection,development_records=[],overlay_root=str(O),_overlay_root=str(O),_index_path=str(O/'selection.json'))
+base=json.load(open('/mnt/afs/L202500475/experiment/pre500k-final-validation-20261102/cohort/selection.json'));base.update(records=selection,development_records=[],overlay_root=str(O),_overlay_root=str(O),_index_path=str(O/'selection.json'))
 (O/'selection.json').write_text(json.dumps(base,indent=2));(O/'manifest.json').write_text(json.dumps(dict(paired=manifest),indent=2));print('DONE',len(selection))

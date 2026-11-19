@@ -32,9 +32,9 @@ from scripts.pointer_v05_scaleup_common import MODEL
 
 
 DEFAULT_CHECKPOINT = Path(
-    "/mnt/afs/L202500475/experiments/pointer-v06-b4-train2k-20261021/"
+    "/mnt/afs/L202500475/experiment/pointer-v06-b4-train2k-20261021/"
     "training/train2k-ddp2-owner-state-context/step-00010966.pt")
-DEFAULT_B3 = Path("/mnt/afs/L202500475/cadquery2crs-b3-v06-crs-byte-identity-20261021")
+DEFAULT_B3 = Path("/mnt/afs/L202500475/outputs/data/legacy/worktree-artifacts/cadquery2crs-b3-v06-crs-byte-identity-20261021")
 DEFAULT_CAD_PYTHON = Path("/root/miniconda/envs/cadquery2crs/bin/python")
 DEFAULT_MANIFEST = ROOT / "benchmarks/pointer_v06_freegen_20261023/manifest.json"
 SAMPLE_20329 = Path(
@@ -126,7 +126,7 @@ def _fallback_rows(manifest):
     selection = json.loads(Path(manifest["selection_source"]).read_text(encoding="utf-8"))
     validation = {item["identity"][1]: item for item in selection["validation_records"]}
     excluded = {tuple(item["identity"]) for item in selection["records"]}
-    crs_root = Path("/mnt/afs/L202500475/cadquery2crs-corpus/stage2-expanded9k-v1/NATURAL_CLEAN")
+    crs_root = Path("/mnt/afs/L202500475/outputs/data/corpus/stage2-expanded9k-v1/NATURAL_CLEAN")
     experiment_root = Path(manifest["selection_source"]).parent
     rows = []
     for sample_id in manifest.get("fallback_sample_ids", ()):

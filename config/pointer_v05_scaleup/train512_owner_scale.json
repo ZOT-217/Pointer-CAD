@@ -1,7 +1,7 @@
 {
   "experiment": "train512-owner-state-context",
   "stage": "train512",
-  "output": "/mnt/afs/L202500475/experiments/pointer-v05-b4-scaleup-20261016/train512-owner-state-context",
+  "output": "/mnt/afs/L202500475/experiment/pointer-v05-b4-scaleup-20261016/train512-owner-state-context",
   "selection": "config/pointer_v05_scaleup/index.json: split == train",
   "distinct_train_records": 512,
   "retained_pilot128_records": 128,

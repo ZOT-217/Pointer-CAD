@@ -11,8 +11,8 @@ def read_asset(locator):
 
 def main():
     p=argparse.ArgumentParser();p.add_argument('--output',type=Path,required=True);a=p.parse_args();a.output.mkdir(parents=True,exist_ok=True)
-    complex=json.load(open('/mnt/afs/L202500475/outputs/sketch-numeric-20261102/extension30/complex-probe/cohort.json'))
-    main=json.load(open('/mnt/afs/L202500475/outputs/sketch-numeric-20261102/cohort.json'))
+    complex=json.load(open('/mnt/afs/L202500475/experiment/legacy-outputs/sketch-numeric-20261102/extension30/complex-probe/cohort.json'))
+    main=json.load(open('/mnt/afs/L202500475/experiment/legacy-outputs/sketch-numeric-20261102/cohort.json'))
     ordinary=next(r for r in main['train'] if '<arc>' in r['curves'])
     circle=next(r for r in main['train'] if '<circle>' in r['curves'])
     worker=subprocess.Popen(['/root/miniconda/envs/cadquery2crs/bin/python','-u','scripts/unified_geometry_worker.py'],stdin=subprocess.PIPE,stdout=subprocess.PIPE,stderr=open(a.output/'worker-stderr.log','w'),text=True)

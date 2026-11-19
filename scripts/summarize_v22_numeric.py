@@ -2,9 +2,9 @@
 import json
 from pathlib import Path
 from collections import defaultdict
-R=Path('/mnt/afs/L202500475/experiments/sketch-v22-pointer-topology-repair-20261103');out={}
+R=Path('/mnt/afs/L202500475/experiment/sketch-v22-pointer-topology-repair-20261103');out={}
 for experiment in ['numeric-01','joint-03','joint-04']:
- root=R/'experiments'/experiment
+ root=R/'experiment'/experiment
  if not (root/'metrics.jsonl').exists():continue
  logs=[json.loads(x) for x in (root/'metrics.jsonl').read_text().splitlines()];unique={}
  for r in logs:

@@ -16,14 +16,14 @@ import tempfile
 
 
 ROOT = Path(__file__).resolve().parents[1]
-SOURCE_SELECTION = Path("/mnt/afs/L202500475/experiments/pointer-v05-b4-scaleup-20261016/train2k-owner-state-context/train2k-selection.json")
+SOURCE_SELECTION = Path("/mnt/afs/L202500475/experiment/pointer-v05-b4-scaleup-20261016/train2k-owner-state-context/train2k-selection.json")
 FIXED_INDEX = ROOT / "config/pointer_v05_scaleup/index.json"
-B3_SOURCE = Path("/mnt/afs/L202500475/cadquery2crs-b3-v06-crs-byte-identity-20261021")
+B3_SOURCE = Path("/mnt/afs/L202500475/outputs/data/legacy/worktree-artifacts/cadquery2crs-b3-v06-crs-byte-identity-20261021")
 B3_BASE_COMMIT = "1a358209307e32d377aaff8325e5c3df70da4e51"
 B3_ARCHIVED_FIX_COMMIT = "af58b1b62a90d5f43b9a270e358b92c6a7d41918"
 CORPUS_ROOT = Path("/mnt/afs/L202500475/cadquery2crs-native-v2-certified-9k")
 IMAGE_INDEX = ROOT / "config/stage2_expanded9k_zero2cad_arrow_index.json"
-ARROW_ROOT = Path("/mnt/afs/L202500475/hf-data/datasets/Zero-To-CAD-100k")
+ARROW_ROOT = Path("/mnt/afs/L202500475/outputs/data/sources/huggingface/Zero-To-CAD-100k")
 GRAMMAR_SHA256 = "d51ff734758b4a0d563ec30456d4c42d4efe82018b79cd59473b15b96ffc79ec"
 
 

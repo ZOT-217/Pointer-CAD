@@ -5,7 +5,7 @@ from scripts.compile_pre500k_contract import compile_overlay,read_json,positive_
 from scripts.validate_unified_program import Predictor
 from scripts.infer_pointer_v06 import _sample_alarm,DEFAULT_B3,DEFAULT_CAD_PYTHON
 from models.crs_pointercad.inference_v06 import continue_from_state
-R=Path('/mnt/afs/L202500475/experiments/pre500k-contract-freeze-20261103');out=R/'experiments/executor';out.mkdir(exist_ok=True)
+R=Path('/mnt/afs/L202500475/experiment/pre500k-contract-freeze-20261103');out=R/'experiment/executor';out.mkdir(exist_ok=True)
 class CheckedGT(Predictor):
     sketch_version='sketch-v2.2'
     def __init__(self,streams,pointers,sites):super().__init__(streams,pointers);self.sites=sites;self.checked=[]

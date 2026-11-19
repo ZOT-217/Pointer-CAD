@@ -19,9 +19,9 @@ from scripts.probe_pointer_v06_prefix_divergence import (  # noqa: E402
 )
 
 DEFAULT_REFERENCE = Path(
-    "/mnt/afs/L202500475/outputs/pointer-v06-numeric-rescue-20329-20261024/summary.json")
+    "/mnt/afs/L202500475/experiment/legacy-outputs/pointer-v06-numeric-rescue-20329-20261024/summary.json")
 DEFAULT_OUTPUT = Path(
-    "/mnt/afs/L202500475/outputs/pointer-v06-approx-numeric-feedback-20329-20261024")
+    "/mnt/afs/L202500475/experiment/legacy-outputs/pointer-v06-approx-numeric-feedback-20329-20261024")
 CURVE_ATOMS = {"<arc>", "<circle>", "<earc>", "<ellipse>", "<line>", "<nurbs>", "<polyline>"}
 
 
@@ -428,7 +428,7 @@ def main():
                           "atoms": result["generated_atom_count"], "warm_seconds": result["warm_seconds"],
                           "trace": result["trace"]}), flush=True)
 
-    git_dir = "/mnt/afs/L202500475/Pointer-CAD/.git/worktrees/Pointer-CAD-bplus-inference-p1-fixes-20261022"
+    git_dir = "/mnt/afs/L202500475/outputs/model/legacy/worktree-artifacts/Pointer-CAD/.git/worktrees/Pointer-CAD-bplus-inference-p1-fixes-20261022"
     revision = subprocess.run(
         ["git", f"--git-dir={git_dir}", f"--work-tree={ROOT}", "rev-parse", "HEAD"],
         text=True, capture_output=True, check=True).stdout.strip()

@@ -16,8 +16,8 @@ from models.crs_pointercad.native_v06 import CertifiedPointerV06Corpus, load_v06
 from models.crs_pointercad.training_v05 import training_action_loss_v06, action_inputs_v05
 from models.crs_pointercad.inference_v06 import ModelPredictorV06, CadWorkerClient
 
-DEFAULT_MODEL='/mnt/afs/L202500475/hf-data/models/Qwen3.5-2B'
-DEFAULT_SELECTION='/mnt/afs/L202500475/experiments/pointer-v06-b4-train2k-20261021/data-smoke/selection.json'
+DEFAULT_MODEL='/mnt/afs/L202500475/outputs/model/base/Qwen3.5-2B'
+DEFAULT_SELECTION='/mnt/afs/L202500475/experiment/pointer-v06-b4-train2k-20261021/data-smoke/selection.json'
 
 
 def build_qwen35_model(grammar, device, *, model_path=DEFAULT_MODEL, vision_lora=False):
@@ -339,7 +339,7 @@ def main():
         pred=ModelPredictorV06(model,processor,labels,use_cache=True)
         pred.prepare([sample/f'modalities/images/view_{i:02d}.png' for i in range(8)])
         with CadWorkerClient(cad_python='/root/miniconda/envs/cadquery2crs/bin/python',
-            b3_source='/mnt/afs/L202500475/cadquery2crs-b3-v06-crs-byte-identity-20261021',
+            b3_source='/mnt/afs/L202500475/outputs/data/legacy/worktree-artifacts/cadquery2crs-b3-v06-crs-byte-identity-20261021',
             grammar_runtime='cached') as worker:
             worker.request('init',prefix_crs=str(crs),prefix_actions=2)
             response=worker.request('begin_action')

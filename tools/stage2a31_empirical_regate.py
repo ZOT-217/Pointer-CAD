@@ -23,8 +23,8 @@ from models.crs_pointercad.training import PreparedStage2Corpus, training_action
 from models.model_factory import from_config
 
 
-FROZEN = Path('/mnt/afs/L202500475/cadquery2crs-corpus/stage2-clean-validation-v1')
-CHECKPOINT = Path('/mnt/afs/L202500475/hf-data/models/Qwen2.5-0.5B-Instruct')
+FROZEN = Path('/mnt/afs/L202500475/outputs/data/corpus/stage2-clean-validation-v1')
+CHECKPOINT = Path('/mnt/afs/L202500475/outputs/model/base/Qwen2.5-0.5B-Instruct')
 
 
 class GateInputs:

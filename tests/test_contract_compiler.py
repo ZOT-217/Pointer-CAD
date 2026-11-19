@@ -5,7 +5,7 @@ from scripts.compile_pre500k_contract import read_compiled,write_record,FORMAT,r
 from scripts.sketch_v22_codec import CONTRACT_VERSION
 
 def test_written_real_record_reference_positions_and_contract(tmp_path):
-    root=Path('/mnt/afs/L202500475/experiments/pre500k-contract-freeze-20261103/experiments/compiler-01')
+    root=Path('/mnt/afs/L202500475/experiment/pre500k-contract-freeze-20261103/experiments/compiler-01')
     row=json.loads((root/'records.jsonl').read_text().splitlines()[0]);p=read_compiled(root/row['path']);s=p['l4']['supervision'];l5=p['l5']
     assert l5_payload(restore_l5(p))==l5
     assert len(l5['input_ids'])==len(l5['attention_mask'])

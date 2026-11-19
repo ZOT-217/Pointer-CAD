@@ -11,7 +11,7 @@ from .record_reader import iter_records, read_bytes
 INSTRUCTION = ('Construct the CAD object shown in these eight ordered views. Return only a complete '
                'executable CadQuery Python program, without Markdown or explanation. Preserve all '
                'construction details and assign the final object to result.')
-MODEL = '/mnt/afs/L202500475/hf-data/models/Qwen3.5-2B'
+MODEL = '/mnt/afs/L202500475/outputs/model/base/Qwen3.5-2B'
 
 def backbone():
     # Load the verified standalone boundary without importing the B+ package __init__.

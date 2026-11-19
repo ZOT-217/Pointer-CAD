@@ -16,7 +16,7 @@ from scripts.prepare_pointer_v06_termination_probe import curve_lists, next_afte
 
 DEFAULT_MANIFEST = ROOT / "benchmarks/pointer_v06_termination_learning_20261023/manifest.json"
 BASE_COMMIT = "9076cb7a0b9be4605f799450589b1ca8190ad573"
-WORKTREE_GIT_DIR = Path("/mnt/afs/L202500475/Pointer-CAD/.git/worktrees/Pointer-CAD-bplus-inference-p1-fixes-20261022")
+WORKTREE_GIT_DIR = Path("/mnt/afs/L202500475/outputs/model/legacy/worktree-artifacts/Pointer-CAD/.git/worktrees/Pointer-CAD-bplus-inference-p1-fixes-20261022")
 OUTPUTS = Path("/mnt/afs/L202500475/outputs")
 DEFAULT_TRACES = (
     OUTPUTS / "pointer-v06-term-20329-baseline-20261023-image_to_cad/samples/sample-20329/image_to_cad/generation-trace.json",

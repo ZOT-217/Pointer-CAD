@@ -1,7 +1,7 @@
 {
   "schema": "pointer-v06-approx-numeric-feedback-config-v1",
   "sample_id": "sample-20329",
-  "checkpoint": "/mnt/afs/L202500475/experiments/pointer-v06-b4-train2k-20261021/training/train2k-ddp2-owner-state-context/step-00010966.pt",
+  "checkpoint": "/mnt/afs/L202500475/experiment/pointer-v06-b4-train2k-20261021/training/train2k-ddp2-owner-state-context/step-00010966.pt",
   "global_step": 10966,
   "base_commit": "31d1d25",
   "prepared_commit": "8176c31",
@@ -21,5 +21,5 @@
   "wall_timeout_seconds_per_request": 900,
   "empty_state_followup": "run image_to_cad only after a GT-prefix mode autonomously outputs <es> and commits",
   "images_source": "same eight sample-20329 views from the saved prefix-divergence inputs",
-  "output_dir": "/mnt/afs/L202500475/outputs/pointer-v06-approx-numeric-feedback-20329-20261024"
+  "output_dir": "/mnt/afs/L202500475/experiment/legacy-outputs/pointer-v06-approx-numeric-feedback-20329-20261024"
 }

@@ -1,11 +1,11 @@
 {
-  "model": "/mnt/afs/L202500475/hf-data/models/Qwen3.5-2B",
+  "model": "/mnt/afs/L202500475/outputs/model/base/Qwen3.5-2B",
   "device": "cuda:0",
   "seed": 20261105,
   "steps": 100,
   "learning_rate": 0.0001,
   "records": [
-    "/mnt/afs/L202500475/Pointer-CAD-pcad-extended-v1/outputs/pcad_extended_v1/compiled-na/records/000000"
+    "/mnt/afs/L202500475/outputs/model/legacy/worktree-artifacts/Pointer-CAD-pcad-extended-v1/outputs/pcad_extended_v1/compiled-na/records/000000"
   ],
   "world_size": 1,
   "smoke_actions": [

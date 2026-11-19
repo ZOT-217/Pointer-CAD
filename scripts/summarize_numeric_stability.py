@@ -2,13 +2,13 @@
 import json,statistics,math
 from pathlib import Path
 from collections import defaultdict
-R=Path('/mnt/afs/L202500475/experiments/pre500k-contract-freeze-20261103');summary={}
+R=Path('/mnt/afs/L202500475/experiment/pre500k-contract-freeze-20261103');summary={}
 for arm in ['S0','S1','S2']:
- d=R/'experiments'/arm;p=d/'metrics.jsonl'
+ d=R/'experiment'/arm;p=d/'metrics.jsonl'
  if not p.exists():continue
  logs=[dict(json.loads(x),_directory=str(d)) for x in p.read_text().splitlines()]
- if arm=='S2' and (R/'experiments/S2-confirm/metrics.jsonl').exists():
-  cd=R/'experiments/S2-confirm'
+ if arm=='S2' and (R/'experiment/S2-confirm/metrics.jsonl').exists():
+  cd=R/'experiment/S2-confirm'
   for line in (cd/'metrics.jsonl').read_text().splitlines():
    entry=dict(json.loads(line),_directory=str(cd))
    if entry.get('stage')=='initial':entry['stage']='step66_resume'

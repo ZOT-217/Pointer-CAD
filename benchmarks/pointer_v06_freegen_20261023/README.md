@@ -10,19 +10,19 @@ Run one process per entrypoint on sample 20329:
 
 ```bash
 cd /mnt/afs/L202500475/Pointer-CAD-bplus-inference-p1-fixes-20261022
-CHECKPOINT=/mnt/afs/L202500475/experiments/pointer-v06-b4-train2k-20261021/training/train2k-ddp2-owner-state-context/step-00010966.pt
+CHECKPOINT=/mnt/afs/L202500475/experiment/pointer-v06-b4-train2k-20261021/training/train2k-ddp2-owner-state-context/step-00010966.pt
 CUDA_VISIBLE_DEVICES=0 PYTHONDONTWRITEBYTECODE=1 timeout --kill-after=30s 40m /root/miniconda/envs/PointerCAD/bin/python -u scripts/benchmark_pointer_v06_freegen.py smoke \
   --mode image_to_cad --checkpoint "$CHECKPOINT" \
-  --output-dir /mnt/afs/L202500475/outputs/pointer-v06-smoke-20329-image-20261023 \
+  --output-dir /mnt/afs/L202500475/experiment/legacy-outputs/pointer-v06-smoke-20329-image-20261023 \
   --device cuda:0 --cad-python /root/miniconda/envs/cadquery2crs/bin/python \
-  --b3-source /mnt/afs/L202500475/cadquery2crs-b3-v06-crs-byte-identity-20261021 \
+  --b3-source /mnt/afs/L202500475/outputs/data/legacy/worktree-artifacts/cadquery2crs-b3-v06-crs-byte-identity-20261021 \
   --max-actions 8 --sample-timeout-seconds 1800
 
 CUDA_VISIBLE_DEVICES=0 PYTHONDONTWRITEBYTECODE=1 timeout --kill-after=30s 40m /root/miniconda/envs/PointerCAD/bin/python -u scripts/benchmark_pointer_v06_freegen.py smoke \
   --mode continue_from_state --checkpoint "$CHECKPOINT" \
-  --output-dir /mnt/afs/L202500475/outputs/pointer-v06-smoke-20329-continuation-20261023 \
+  --output-dir /mnt/afs/L202500475/experiment/legacy-outputs/pointer-v06-smoke-20329-continuation-20261023 \
   --device cuda:0 --cad-python /root/miniconda/envs/cadquery2crs/bin/python \
-  --b3-source /mnt/afs/L202500475/cadquery2crs-b3-v06-crs-byte-identity-20261021 \
+  --b3-source /mnt/afs/L202500475/outputs/data/legacy/worktree-artifacts/cadquery2crs-b3-v06-crs-byte-identity-20261021 \
   --max-actions 8 --prefix-actions 2 --sample-timeout-seconds 1800
 ```
 
@@ -32,13 +32,13 @@ Run both commands before starting the fixed benchmark. The smoke output includes
 
 ```bash
 cd /mnt/afs/L202500475/Pointer-CAD-bplus-inference-p1-fixes-20261022
-CHECKPOINT=/mnt/afs/L202500475/experiments/pointer-v06-b4-train2k-20261021/training/train2k-ddp2-owner-state-context/step-00010966.pt
+CHECKPOINT=/mnt/afs/L202500475/experiment/pointer-v06-b4-train2k-20261021/training/train2k-ddp2-owner-state-context/step-00010966.pt
 CUDA_VISIBLE_DEVICES=0 PYTHONDONTWRITEBYTECODE=1 timeout --kill-after=30s 9h /root/miniconda/envs/PointerCAD/bin/python -u scripts/benchmark_pointer_v06_freegen.py benchmark \
   --manifest benchmarks/pointer_v06_freegen_20261023/manifest.json \
   --checkpoint "$CHECKPOINT" \
   --output-dir /mnt/afs/L202500475/outputs/pointer-v06-freegen-8x2-step10966-20261023 \
   --device cuda:0 --cad-python /root/miniconda/envs/cadquery2crs/bin/python \
-  --b3-source /mnt/afs/L202500475/cadquery2crs-b3-v06-crs-byte-identity-20261021 \
+  --b3-source /mnt/afs/L202500475/outputs/data/legacy/worktree-artifacts/cadquery2crs-b3-v06-crs-byte-identity-20261021 \
   --max-actions 64 --sample-timeout-seconds 1800
 ```
 

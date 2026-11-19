@@ -64,12 +64,12 @@ These results establish a working opt-in single-device integration and useful th
 
 ## Reproduction
 
-Run from the development worktree. Raw invocation logs, timing JSON and gradient tensors are retained under `/mnt/afs/L202500475/experiments/bplus-v06-ddp-batch2-20261026`. Use a fresh output directory for every invocation. The harness refuses an existing output and does not evaluate, resume, checkpoint or write training data.
+Run from the development worktree. Raw invocation logs, timing JSON and gradient tensors are retained under `/mnt/afs/L202500475/experiment/bplus-v06-ddp-batch2-20261026`. Use a fresh output directory for every invocation. The harness refuses an existing output and does not evaluate, resume, checkpoint or write training data.
 
 ```bash
 export OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 PYTHONDONTWRITEBYTECODE=1
 BATCH2_PY=/root/miniconda/envs/PointerCAD/bin/python
-BATCH2_SELECTION=/mnt/afs/L202500475/experiments/pointer-v06-b4-train8k-20261025/data/selection.json
+BATCH2_SELECTION=/mnt/afs/L202500475/experiment/pointer-v06-b4-train8k-20261025/data/selection.json
 BATCH2_AUDIT=docs/audits/2026-10-26-bplus-v06-ddp-batch2
 
 CUDA_VISIBLE_DEVICES='' "$BATCH2_PY" -m pytest -q \
@@ -81,7 +81,7 @@ CUDA_VISIBLE_DEVICES='' "$BATCH2_PY" -m pytest -q \
 # Baseline: use --batch-actions 1; repeat it after Batch2 to bracket contention.
 # Varied set: use workload-varied.json. Native fallback: add
 # --batch-max-native-entities 512 to the fixed Batch2 workload.
-BATCH2_OUT=/mnt/afs/L202500475/experiments/UNIQUE-batch2-cci
+BATCH2_OUT=/mnt/afs/L202500475/experiment/UNIQUE-batch2-cci
 mkdir -p "${BATCH2_OUT}-logs"
 set -o pipefail
 "$BATCH2_PY" scripts/benchmark_pointer_v06_batch2_ddp.py \
@@ -103,8 +103,8 @@ set -o pipefail
 export OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 PYTHONDONTWRITEBYTECODE=1
 export TORCH_NCCL_ASYNC_ERROR_HANDLING=1
 BATCH2_PY=/root/miniconda/envs/PointerCAD/bin/python
-BATCH2_SELECTION=/mnt/afs/L202500475/experiments/pointer-v06-b4-train8k-20261025/data/selection.json
-BATCH2_SMOKE=/mnt/afs/L202500475/experiments/bplus-v06-batch2-MANUAL-UNIQUE-smoke
+BATCH2_SELECTION=/mnt/afs/L202500475/experiment/pointer-v06-b4-train8k-20261025/data/selection.json
+BATCH2_SMOKE=/mnt/afs/L202500475/experiment/bplus-v06-batch2-MANUAL-UNIQUE-smoke
 mkdir -p "${BATCH2_SMOKE}-logs"
 set -o pipefail
 timeout --signal=TERM --kill-after=30s 600s "$BATCH2_PY" -m torch.distributed.run \
@@ -120,14 +120,14 @@ timeout --signal=TERM --kill-after=30s 600s "$BATCH2_PY" -m torch.distributed.ru
 After the essential GPU smoke passes and a future run is approved, the exact two-rank configuration is below. This is a launch recipe, **not executed in this task**. Replace the future output with a new unique path; never point it at an existing experiment. The certified selection is read-only.
 
 ```bash
-BATCH2_FUTURE_OUTPUT=/mnt/afs/L202500475/experiments/FUTURE-UNIQUE-bplus-v06-batch2
+BATCH2_FUTURE_OUTPUT=/mnt/afs/L202500475/experiment/FUTURE-UNIQUE-bplus-v06-batch2
 mkdir -p "${BATCH2_FUTURE_OUTPUT}/logs"
 set -o pipefail
 /root/miniconda/envs/PointerCAD/bin/python -m torch.distributed.run \
   --standalone --nproc_per_node=2 \
   --log-dir "${BATCH2_FUTURE_OUTPUT}/logs/ranks" --redirects 3 --tee 3 \
   scripts/train_pointer_v06_ddp.py \
-  --selection /mnt/afs/L202500475/experiments/pointer-v06-b4-train8k-20261025/data/selection.json \
+  --selection /mnt/afs/L202500475/experiment/pointer-v06-b4-train8k-20261025/data/selection.json \
   --output "$BATCH2_FUTURE_OUTPUT" \
   --require-full-selection --epochs 2 --global-actions-per-update 8 \
   --checkpoint-every 50 --eval-every 800 --lr 1e-4 \

@@ -27,7 +27,7 @@ from scripts.pointer_v05_scaleup_common import MODEL
 from scripts.train_pointer_v06_ddp import FORMAT, build_v06_model
 
 
-DEFAULT_B3 = Path("/mnt/afs/L202500475/cadquery2crs-b3-v06-crs-byte-identity-20261021")
+DEFAULT_B3 = Path("/mnt/afs/L202500475/outputs/data/legacy/worktree-artifacts/cadquery2crs-b3-v06-crs-byte-identity-20261021")
 DEFAULT_CAD_PYTHON = Path("/root/miniconda/envs/cadquery2crs/bin/python")
 
 

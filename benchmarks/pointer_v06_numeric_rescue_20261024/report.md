@@ -36,13 +36,13 @@ cd /mnt/afs/L202500475/Pointer-CAD-bplus-inference-p1-fixes-20261022
 export PYTHONDONTWRITEBYTECODE=1 OMP_NUM_THREADS=1 MKL_NUM_THREADS=1
 timeout --kill-after=15s 8m /root/miniconda/envs/PointerCAD/bin/python -u scripts/probe_pointer_v06_numeric_rescue.py \
   --manifest benchmarks/pointer_v06_termination_learning_20261023/manifest.json \
-  --baseline-summary /mnt/afs/L202500475/outputs/pointer-v06-prefix-divergence-20329-20261024/summary.json \
-  --baseline-trace /mnt/afs/L202500475/outputs/pointer-v06-prefix-divergence-20329-20261024/trace-after-curve-3.json \
-  --checkpoint /mnt/afs/L202500475/experiments/pointer-v06-b4-train2k-20261021/training/train2k-ddp2-owner-state-context/step-00010966.pt \
-  --b3-source /mnt/afs/L202500475/cadquery2crs-b3-v06-crs-byte-identity-20261021 \
+  --baseline-summary /mnt/afs/L202500475/experiment/legacy-outputs/pointer-v06-prefix-divergence-20329-20261024/summary.json \
+  --baseline-trace /mnt/afs/L202500475/experiment/legacy-outputs/pointer-v06-prefix-divergence-20329-20261024/trace-after-curve-3.json \
+  --checkpoint /mnt/afs/L202500475/experiment/pointer-v06-b4-train2k-20261021/training/train2k-ddp2-owner-state-context/step-00010966.pt \
+  --b3-source /mnt/afs/L202500475/outputs/data/legacy/worktree-artifacts/cadquery2crs-b3-v06-crs-byte-identity-20261021 \
   --cad-python /root/miniconda/envs/cadquery2crs/bin/python \
   --device cuda:0 --max-new-atoms 48 --branch-timeout-seconds 90 --resume \
-  --output-dir /mnt/afs/L202500475/outputs/pointer-v06-numeric-rescue-20329-20261024
+  --output-dir /mnt/afs/L202500475/experiment/legacy-outputs/pointer-v06-numeric-rescue-20329-20261024
 ```
 
-The completed output is `/mnt/afs/L202500475/outputs/pointer-v06-numeric-rescue-20329-20261024/summary.json`, with separate B/C Traces and the measured report. No full CAD or IoU result is assumed.
+The completed output is `/mnt/afs/L202500475/experiment/legacy-outputs/pointer-v06-numeric-rescue-20329-20261024/summary.json`, with separate B/C Traces and the measured report. No full CAD or IoU result is assumed.

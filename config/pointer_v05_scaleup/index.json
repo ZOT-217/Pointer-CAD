@@ -1,6 +1,6 @@
 {
   "b3_commit": "88bc60c134c30ae131bb8bcf1be9c17f8d7c3e27",
-  "data_root": "/mnt/afs/L202500475/Pointer-CAD-pointer-v05-b4-scaleup/outputs/pointer-v05-scaleup-data-20261016",
+  "data_root": "/mnt/afs/L202500475/outputs/model/legacy/worktree-artifacts/Pointer-CAD-pointer-v05-b4-scaleup/outputs/pointer-v05-scaleup-data-20261016",
   "image_index_sha256": "59deaffb6bbf974815670c987be536ba567e1a5bc1b75beeff01d5ca6ff220e7",
   "records": [
     {
@@ -16008,104 +16008,104 @@
   "selection_sha256": "41a53eea97a7e9609e8f448c679eaf04301ebd98c7732087acb763f674972390",
   "shards": [
     {
-      "anchors": "/mnt/afs/L202500475/Pointer-CAD-pointer-v05-b4-scaleup/config/pointer_v05_scaleup/anchors/shard-00.json",
+      "anchors": "/mnt/afs/L202500475/outputs/model/legacy/worktree-artifacts/Pointer-CAD-pointer-v05-b4-scaleup/config/pointer_v05_scaleup/anchors/shard-00.json",
       "manifest_sha256": "06951215f1aa57af479000ac5dc577752583cbdfaf5420e925fcc16b9ba5b923",
-      "release": "/mnt/afs/L202500475/Pointer-CAD-pointer-v05-b4-scaleup/outputs/pointer-v05-scaleup-data-20261016/releases/shard-00"
+      "release": "/mnt/afs/L202500475/outputs/model/legacy/worktree-artifacts/Pointer-CAD-pointer-v05-b4-scaleup/outputs/pointer-v05-scaleup-data-20261016/releases/shard-00"
     },
     {
-      "anchors": "/mnt/afs/L202500475/Pointer-CAD-pointer-v05-b4-scaleup/config/pointer_v05_scaleup/anchors/shard-01.json",
+      "anchors": "/mnt/afs/L202500475/outputs/model/legacy/worktree-artifacts/Pointer-CAD-pointer-v05-b4-scaleup/config/pointer_v05_scaleup/anchors/shard-01.json",
       "manifest_sha256": "24552b709c8e116de6d80934e6f4b4d94e9796aa34630c4596f4116b712aee2a",
-      "release": "/mnt/afs/L202500475/Pointer-CAD-pointer-v05-b4-scaleup/outputs/pointer-v05-scaleup-data-20261016/releases/shard-01"
+      "release": "/mnt/afs/L202500475/outputs/model/legacy/worktree-artifacts/Pointer-CAD-pointer-v05-b4-scaleup/outputs/pointer-v05-scaleup-data-20261016/releases/shard-01"
     },
     {
-      "anchors": "/mnt/afs/L202500475/Pointer-CAD-pointer-v05-b4-scaleup/config/pointer_v05_scaleup/anchors/shard-02.json",
+      "anchors": "/mnt/afs/L202500475/outputs/model/legacy/worktree-artifacts/Pointer-CAD-pointer-v05-b4-scaleup/config/pointer_v05_scaleup/anchors/shard-02.json",
       "manifest_sha256": "d9576161a477f9193d3e4638841159e7048df57a3f9f0a29338563352858e7e4",
-      "release": "/mnt/afs/L202500475/Pointer-CAD-pointer-v05-b4-scaleup/outputs/pointer-v05-scaleup-data-20261016/releases/shard-02"
+      "release": "/mnt/afs/L202500475/outputs/model/legacy/worktree-artifacts/Pointer-CAD-pointer-v05-b4-scaleup/outputs/pointer-v05-scaleup-data-20261016/releases/shard-02"
     },
     {
-      "anchors": "/mnt/afs/L202500475/Pointer-CAD-pointer-v05-b4-scaleup/config/pointer_v05_scaleup/anchors/shard-03.json",
+      "anchors": "/mnt/afs/L202500475/outputs/model/legacy/worktree-artifacts/Pointer-CAD-pointer-v05-b4-scaleup/config/pointer_v05_scaleup/anchors/shard-03.json",
       "manifest_sha256": "dec4544cd4384f258679a9d6e0e323f51df6afa9c56ec9974f8e7026c37c453e",
-      "release": "/mnt/afs/L202500475/Pointer-CAD-pointer-v05-b4-scaleup/outputs/pointer-v05-scaleup-data-20261016/releases/shard-03"
+      "release": "/mnt/afs/L202500475/outputs/model/legacy/worktree-artifacts/Pointer-CAD-pointer-v05-b4-scaleup/outputs/pointer-v05-scaleup-data-20261016/releases/shard-03"
     },
     {
-      "anchors": "/mnt/afs/L202500475/Pointer-CAD-pointer-v05-b4-scaleup/config/pointer_v05_scaleup/anchors/shard-04.json",
+      "anchors": "/mnt/afs/L202500475/outputs/model/legacy/worktree-artifacts/Pointer-CAD-pointer-v05-b4-scaleup/config/pointer_v05_scaleup/anchors/shard-04.json",
       "manifest_sha256": "fbd16166c4f4796773ecd972cc0878ebc7dbb2d09cd3cfef02ef36d3bccf3695",
-      "release": "/mnt/afs/L202500475/Pointer-CAD-pointer-v05-b4-scaleup/outputs/pointer-v05-scaleup-data-20261016/releases/shard-04"
+      "release": "/mnt/afs/L202500475/outputs/model/legacy/worktree-artifacts/Pointer-CAD-pointer-v05-b4-scaleup/outputs/pointer-v05-scaleup-data-20261016/releases/shard-04"
     },
     {
-      "anchors": "/mnt/afs/L202500475/Pointer-CAD-pointer-v05-b4-scaleup/config/pointer_v05_scaleup/anchors/shard-05.json",
+      "anchors": "/mnt/afs/L202500475/outputs/model/legacy/worktree-artifacts/Pointer-CAD-pointer-v05-b4-scaleup/config/pointer_v05_scaleup/anchors/shard-05.json",
       "manifest_sha256": "0d79c818fa6fc377d7c45e196f7c8f150188a737e1c5b2b4ab1e5f3d3ef35852",
-      "release": "/mnt/afs/L202500475/Pointer-CAD-pointer-v05-b4-scaleup/outputs/pointer-v05-scaleup-data-20261016/releases/shard-05"
+      "release": "/mnt/afs/L202500475/outputs/model/legacy/worktree-artifacts/Pointer-CAD-pointer-v05-b4-scaleup/outputs/pointer-v05-scaleup-data-20261016/releases/shard-05"
     },
     {
-      "anchors": "/mnt/afs/L202500475/Pointer-CAD-pointer-v05-b4-scaleup/config/pointer_v05_scaleup/anchors/shard-06.json",
+      "anchors": "/mnt/afs/L202500475/outputs/model/legacy/worktree-artifacts/Pointer-CAD-pointer-v05-b4-scaleup/config/pointer_v05_scaleup/anchors/shard-06.json",
       "manifest_sha256": "82f29d2f9598cd14f381e91cf4b2ff22ad22b4c2f3c1a8c633a659c5dce29a84",
-      "release": "/mnt/afs/L202500475/Pointer-CAD-pointer-v05-b4-scaleup/outputs/pointer-v05-scaleup-data-20261016/releases/shard-06"
+      "release": "/mnt/afs/L202500475/outputs/model/legacy/worktree-artifacts/Pointer-CAD-pointer-v05-b4-scaleup/outputs/pointer-v05-scaleup-data-20261016/releases/shard-06"
     },
     {
-      "anchors": "/mnt/afs/L202500475/Pointer-CAD-pointer-v05-b4-scaleup/config/pointer_v05_scaleup/anchors/shard-07.json",
+      "anchors": "/mnt/afs/L202500475/outputs/model/legacy/worktree-artifacts/Pointer-CAD-pointer-v05-b4-scaleup/config/pointer_v05_scaleup/anchors/shard-07.json",
       "manifest_sha256": "5d2299b6b268bede5951000798921e61e665b787f0df07131818e64a603722ec",
-      "release": "/mnt/afs/L202500475/Pointer-CAD-pointer-v05-b4-scaleup/outputs/pointer-v05-scaleup-data-20261016/releases/shard-07"
+      "release": "/mnt/afs/L202500475/outputs/model/legacy/worktree-artifacts/Pointer-CAD-pointer-v05-b4-scaleup/outputs/pointer-v05-scaleup-data-20261016/releases/shard-07"
     },
     {
-      "anchors": "/mnt/afs/L202500475/Pointer-CAD-pointer-v05-b4-scaleup/config/pointer_v05_scaleup/anchors/shard-08.json",
+      "anchors": "/mnt/afs/L202500475/outputs/model/legacy/worktree-artifacts/Pointer-CAD-pointer-v05-b4-scaleup/config/pointer_v05_scaleup/anchors/shard-08.json",
       "manifest_sha256": "8718b827b1aacd5e87b437eaa4e77044e5508c20f4107a3e72baed00175e97c5",
-      "release": "/mnt/afs/L202500475/Pointer-CAD-pointer-v05-b4-scaleup/outputs/pointer-v05-scaleup-data-20261016/releases/shard-08"
+      "release": "/mnt/afs/L202500475/outputs/model/legacy/worktree-artifacts/Pointer-CAD-pointer-v05-b4-scaleup/outputs/pointer-v05-scaleup-data-20261016/releases/shard-08"
     },
     {
-      "anchors": "/mnt/afs/L202500475/Pointer-CAD-pointer-v05-b4-scaleup/config/pointer_v05_scaleup/anchors/shard-09.json",
+      "anchors": "/mnt/afs/L202500475/outputs/model/legacy/worktree-artifacts/Pointer-CAD-pointer-v05-b4-scaleup/config/pointer_v05_scaleup/anchors/shard-09.json",
       "manifest_sha256": "b62b99570e494493fc67502621d233008d6836439da8d32cb7d6f4ba207b79e8",
-      "release": "/mnt/afs/L202500475/Pointer-CAD-pointer-v05-b4-scaleup/outputs/pointer-v05-scaleup-data-20261016/releases/shard-09"
+      "release": "/mnt/afs/L202500475/outputs/model/legacy/worktree-artifacts/Pointer-CAD-pointer-v05-b4-scaleup/outputs/pointer-v05-scaleup-data-20261016/releases/shard-09"
     },
     {
-      "anchors": "/mnt/afs/L202500475/Pointer-CAD-pointer-v05-b4-scaleup/config/pointer_v05_scaleup/anchors/shard-10.json",
+      "anchors": "/mnt/afs/L202500475/outputs/model/legacy/worktree-artifacts/Pointer-CAD-pointer-v05-b4-scaleup/config/pointer_v05_scaleup/anchors/shard-10.json",
       "manifest_sha256": "d8a82ad3415f0d6c7ab963e9d5d579334c3f4d46d576981b10b9579db9b83de6",
-      "release": "/mnt/afs/L202500475/Pointer-CAD-pointer-v05-b4-scaleup/outputs/pointer-v05-scaleup-data-20261016/releases/shard-10"
+      "release": "/mnt/afs/L202500475/outputs/model/legacy/worktree-artifacts/Pointer-CAD-pointer-v05-b4-scaleup/outputs/pointer-v05-scaleup-data-20261016/releases/shard-10"
     },
     {
-      "anchors": "/mnt/afs/L202500475/Pointer-CAD-pointer-v05-b4-scaleup/config/pointer_v05_scaleup/anchors/shard-11.json",
+      "anchors": "/mnt/afs/L202500475/outputs/model/legacy/worktree-artifacts/Pointer-CAD-pointer-v05-b4-scaleup/config/pointer_v05_scaleup/anchors/shard-11.json",
       "manifest_sha256": "9c0b2b9cf2b6919e96270b0a94cf6e991947792434aff45cf4b9a1400ac12750",
-      "release": "/mnt/afs/L202500475/Pointer-CAD-pointer-v05-b4-scaleup/outputs/pointer-v05-scaleup-data-20261016/releases/shard-11"
+      "release": "/mnt/afs/L202500475/outputs/model/legacy/worktree-artifacts/Pointer-CAD-pointer-v05-b4-scaleup/outputs/pointer-v05-scaleup-data-20261016/releases/shard-11"
     },
     {
-      "anchors": "/mnt/afs/L202500475/Pointer-CAD-pointer-v05-b4-scaleup/config/pointer_v05_scaleup/anchors/shard-12.json",
+      "anchors": "/mnt/afs/L202500475/outputs/model/legacy/worktree-artifacts/Pointer-CAD-pointer-v05-b4-scaleup/config/pointer_v05_scaleup/anchors/shard-12.json",
       "manifest_sha256": "951e187288b9572d18e0c7e3e899afa5e519646a6098bc533d6e86f2dd807f3f",
-      "release": "/mnt/afs/L202500475/Pointer-CAD-pointer-v05-b4-scaleup/outputs/pointer-v05-scaleup-data-20261016/releases/shard-12"
+      "release": "/mnt/afs/L202500475/outputs/model/legacy/worktree-artifacts/Pointer-CAD-pointer-v05-b4-scaleup/outputs/pointer-v05-scaleup-data-20261016/releases/shard-12"
     },
     {
-      "anchors": "/mnt/afs/L202500475/Pointer-CAD-pointer-v05-b4-scaleup/config/pointer_v05_scaleup/anchors/shard-13.json",
+      "anchors": "/mnt/afs/L202500475/outputs/model/legacy/worktree-artifacts/Pointer-CAD-pointer-v05-b4-scaleup/config/pointer_v05_scaleup/anchors/shard-13.json",
       "manifest_sha256": "bb07b6ee6c24557a6624265b1ca80c078616141cbcee426514e8034ca0c898d6",
-      "release": "/mnt/afs/L202500475/Pointer-CAD-pointer-v05-b4-scaleup/outputs/pointer-v05-scaleup-data-20261016/releases/shard-13"
+      "release": "/mnt/afs/L202500475/outputs/model/legacy/worktree-artifacts/Pointer-CAD-pointer-v05-b4-scaleup/outputs/pointer-v05-scaleup-data-20261016/releases/shard-13"
     },
     {
-      "anchors": "/mnt/afs/L202500475/Pointer-CAD-pointer-v05-b4-scaleup/config/pointer_v05_scaleup/anchors/shard-14.json",
+      "anchors": "/mnt/afs/L202500475/outputs/model/legacy/worktree-artifacts/Pointer-CAD-pointer-v05-b4-scaleup/config/pointer_v05_scaleup/anchors/shard-14.json",
       "manifest_sha256": "fa3b06b84d5093460e95385d081d2cc18b08ba2c4f48ac658460fb566aaa71a7",
-      "release": "/mnt/afs/L202500475/Pointer-CAD-pointer-v05-b4-scaleup/outputs/pointer-v05-scaleup-data-20261016/releases/shard-14"
+      "release": "/mnt/afs/L202500475/outputs/model/legacy/worktree-artifacts/Pointer-CAD-pointer-v05-b4-scaleup/outputs/pointer-v05-scaleup-data-20261016/releases/shard-14"
     },
     {
-      "anchors": "/mnt/afs/L202500475/Pointer-CAD-pointer-v05-b4-scaleup/config/pointer_v05_scaleup/anchors/shard-15.json",
+      "anchors": "/mnt/afs/L202500475/outputs/model/legacy/worktree-artifacts/Pointer-CAD-pointer-v05-b4-scaleup/config/pointer_v05_scaleup/anchors/shard-15.json",
       "manifest_sha256": "f0a5abee80e8d5cdb8573e392e438a2bc3ff1ac88fdb3e524c7d50ac682054ca",
-      "release": "/mnt/afs/L202500475/Pointer-CAD-pointer-v05-b4-scaleup/outputs/pointer-v05-scaleup-data-20261016/releases/shard-15"
+      "release": "/mnt/afs/L202500475/outputs/model/legacy/worktree-artifacts/Pointer-CAD-pointer-v05-b4-scaleup/outputs/pointer-v05-scaleup-data-20261016/releases/shard-15"
     },
     {
-      "anchors": "/mnt/afs/L202500475/Pointer-CAD-pointer-v05-b4-scaleup/config/pointer_v05_scaleup/anchors/shard-16.json",
+      "anchors": "/mnt/afs/L202500475/outputs/model/legacy/worktree-artifacts/Pointer-CAD-pointer-v05-b4-scaleup/config/pointer_v05_scaleup/anchors/shard-16.json",
       "manifest_sha256": "6120e70f7ec4d402c2d919ea23f85e10a9eae0fbbc0a9e0464fe0d4ad06d9cfa",
-      "release": "/mnt/afs/L202500475/Pointer-CAD-pointer-v05-b4-scaleup/outputs/pointer-v05-scaleup-data-20261016/releases/shard-16"
+      "release": "/mnt/afs/L202500475/outputs/model/legacy/worktree-artifacts/Pointer-CAD-pointer-v05-b4-scaleup/outputs/pointer-v05-scaleup-data-20261016/releases/shard-16"
     },
     {
-      "anchors": "/mnt/afs/L202500475/Pointer-CAD-pointer-v05-b4-scaleup/config/pointer_v05_scaleup/anchors/shard-17.json",
+      "anchors": "/mnt/afs/L202500475/outputs/model/legacy/worktree-artifacts/Pointer-CAD-pointer-v05-b4-scaleup/config/pointer_v05_scaleup/anchors/shard-17.json",
       "manifest_sha256": "941ff8d4d0fd30e9ff9943ebae8e4eb666143569c890e15e8d7076e397ac0d83",
-      "release": "/mnt/afs/L202500475/Pointer-CAD-pointer-v05-b4-scaleup/outputs/pointer-v05-scaleup-data-20261016/releases/shard-17"
+      "release": "/mnt/afs/L202500475/outputs/model/legacy/worktree-artifacts/Pointer-CAD-pointer-v05-b4-scaleup/outputs/pointer-v05-scaleup-data-20261016/releases/shard-17"
     },
     {
-      "anchors": "/mnt/afs/L202500475/Pointer-CAD-pointer-v05-b4-scaleup/config/pointer_v05_scaleup/anchors/shard-18.json",
+      "anchors": "/mnt/afs/L202500475/outputs/model/legacy/worktree-artifacts/Pointer-CAD-pointer-v05-b4-scaleup/config/pointer_v05_scaleup/anchors/shard-18.json",
       "manifest_sha256": "c10d844187339be29a7bf0de00d2c2629ad6f077d58d43dd7935a08bb4f074d0",
-      "release": "/mnt/afs/L202500475/Pointer-CAD-pointer-v05-b4-scaleup/outputs/pointer-v05-scaleup-data-20261016/releases/shard-18"
+      "release": "/mnt/afs/L202500475/outputs/model/legacy/worktree-artifacts/Pointer-CAD-pointer-v05-b4-scaleup/outputs/pointer-v05-scaleup-data-20261016/releases/shard-18"
     },
     {
-      "anchors": "/mnt/afs/L202500475/Pointer-CAD-pointer-v05-b4-scaleup/config/pointer_v05_scaleup/anchors/shard-19.json",
+      "anchors": "/mnt/afs/L202500475/outputs/model/legacy/worktree-artifacts/Pointer-CAD-pointer-v05-b4-scaleup/config/pointer_v05_scaleup/anchors/shard-19.json",
       "manifest_sha256": "94d1f98093584673eea2460514db59c59457a0286628ef6d75663abba30b1e5d",
-      "release": "/mnt/afs/L202500475/Pointer-CAD-pointer-v05-b4-scaleup/outputs/pointer-v05-scaleup-data-20261016/releases/shard-19"
+      "release": "/mnt/afs/L202500475/outputs/model/legacy/worktree-artifacts/Pointer-CAD-pointer-v05-b4-scaleup/outputs/pointer-v05-scaleup-data-20261016/releases/shard-19"
     }
   ],
   "source_native_manifest_sha256": "c63384912da374bde46a7976d066992ec03f3dc290f34f8ec6393c09bd6d8b50"

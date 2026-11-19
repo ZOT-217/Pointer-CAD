@@ -102,7 +102,7 @@ def test_tail_and_resume_never_duplicate_actions():
 
 
 def test_final_release_counts_end_and_normalizes_validation_label(tmp_path):
-    derived=tmp_path/'derived';canonical=tmp_path/'canonical';derived.mkdir();canonical.mkdir()
+    derived=tmp_path/'outputs/data/builds';canonical=tmp_path/'canonical';derived.mkdir();canonical.mkdir()
     counts={};retained={}
     for i,split in enumerate(('train','val','test')):
         rgb=[{'path':f'view_{v:02d}.png','view_index':v} for v in range(8)]

@@ -31,7 +31,7 @@ class RegenerationTests(unittest.TestCase):
         row=dict(record_key='fixture',source='fixture',split='train',identity={},
                  operation_histogram=dict(Counter(e['type'] for e in source['sequence'])),
                  assets={'crs':{'path':str(path)},'rgb':{}})
-        return compile_record(row,root/'derived')
+        return compile_record(row,root/'outputs/data/builds')
 
     def assert_snapshots(self,root):
         data=json.loads((root/'supervision.json').read_text())
@@ -64,13 +64,13 @@ class RegenerationTests(unittest.TestCase):
                 source=document(state,list(state.active_bodies));root=Path(tmp)
                 report=self.compile(source,root)
                 self.assertEqual(report['result_bodies'],2 if multiple else 1)
-                data,snap=self.assert_snapshots(root/'derived')
+                data,snap=self.assert_snapshots(root/'outputs/data/builds')
                 self.assertEqual(set(snap['active_bodies']),set(state.active_bodies))
                 self.assertEqual(len(snap['owners']),len(state.context.bodies))
                 self.assertEqual(len(snap['profiles']),2 if multiple else 1)
                 self.assertEqual(len(snap['parameter_candidates']),3)
                 if multiple:
-                    before=json.loads((root/'derived'/data['actions'][-1]['snapshot']).read_text())
+                    before=json.loads((root/'outputs/data/builds'/data['actions'][-1]['snapshot']).read_text())
                     self.assertEqual(before['owners'][0],snap['owners'][0])
                     self.assertEqual(len(before['owners']),1)
                 end,_=encode('<em>',terminal=True)
@@ -89,8 +89,8 @@ class RegenerationTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             root=Path(tmp);report=self.compile(source,root)
             self.assertEqual(report['pruned_actions'],2)
-            data,snap=self.assert_snapshots(root/'derived')
-            first=json.loads((root/'derived'/data['actions'][0]['snapshot']).read_text())
+            data,snap=self.assert_snapshots(root/'outputs/data/builds')
+            first=json.loads((root/'outputs/data/builds'/data['actions'][0]['snapshot']).read_text())
             self.assertEqual(first['owners'],[])
             self.assertEqual(list(snap['profiles']),['profile_000001'])
             self.assertEqual(len(snap['owners']),1)
@@ -101,9 +101,9 @@ class RegenerationTests(unittest.TestCase):
             state,_,_=run(T('st',bodies=[key_dict(state.bank('BODY')[0])],transform=T('move',vector=[amount,0,0])),state)
         with tempfile.TemporaryDirectory() as tmp:
             root=Path(tmp);self.compile(document(state,list(state.active_bodies)),root)
-            data,snap=self.assert_snapshots(root/'derived')
+            data,snap=self.assert_snapshots(root/'outputs/data/builds')
             self.assertEqual(len(snap['owners']),3)
-            before=json.loads((root/'derived'/data['actions'][-1]['snapshot']).read_text())
+            before=json.loads((root/'outputs/data/builds'/data['actions'][-1]['snapshot']).read_text())
             self.assertEqual(len(before['candidate_banks']['BODY']),2)
             self.assertEqual(len(data['actions'][-1]['pointer_targets'][0]['positive_keys']),1)
 
@@ -117,10 +117,10 @@ class RegenerationTests(unittest.TestCase):
             orientation='<perp>',transition='<right>',combine=T('new')),state)
         with tempfile.TemporaryDirectory() as tmp:
             root=Path(tmp);self.compile(document(state,list(state.active_bodies)),root)
-            data,snap=self.assert_snapshots(root/'derived')
+            data,snap=self.assert_snapshots(root/'outputs/data/builds')
             self.assertEqual(list(snap['references']),['reference_000001'])
             self.assertEqual(list(snap['profiles']),['profile_000001'])
-            first=json.loads((root/'derived'/data['actions'][0]['snapshot']).read_text())
+            first=json.loads((root/'outputs/data/builds'/data['actions'][0]['snapshot']).read_text())
             self.assertFalse(first['references'])
             self.assertEqual(data['actions'][1]['pointer_targets'][1]['key']['owner'],'reference_000001')
 
@@ -132,11 +132,11 @@ class RegenerationTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             root=Path(tmp)
             with self.assertRaisesRegex(ValueError,'final_live_body_mismatch'):self.compile(source,root)
-            derived=json.loads((root/'derived/pruned-crs.json').read_text());document_v07_from_dict(derived)
-            stage=json.loads((root/'derived/stages.json').read_text())
+            derived=json.loads((root/'outputs/data/builds/pruned-crs.json').read_text());document_v07_from_dict(derived)
+            stage=json.loads((root/'outputs/data/builds/stages.json').read_text())
             self.assertTrue(stage['pruned_json']);self.assertTrue(stage['native']);self.assertFalse(stage['supervision'])
-            self.assertFalse((root/'derived/supervision.json').exists())
-            snap=json.loads((root/'derived/native/state-000003.json').read_text())
+            self.assertFalse((root/'outputs/data/builds/supervision.json').exists())
+            snap=json.loads((root/'outputs/data/builds/native/state-000003.json').read_text())
             self.assertEqual(len(snap['owners']),2)
             self.assertEqual(snap['active_bodies'],['body_000002'])
 
@@ -146,8 +146,8 @@ class RegenerationTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             root=Path(tmp)
             with self.assertRaisesRegex(ValueError,'reconstruction:checkpoint_mismatch'):self.compile(source,root)
-            stages=json.loads((root/'derived/stages.json').read_text())
+            stages=json.loads((root/'outputs/data/builds/stages.json').read_text())
             self.assertTrue(stages['pruned_json']);self.assertFalse(stages['native'])
-            self.assertFalse((root/'derived/supervision.json').exists())
+            self.assertFalse((root/'outputs/data/builds/supervision.json').exists())
 
 if __name__=='__main__':unittest.main()

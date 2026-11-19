@@ -19,6 +19,6 @@
   "frozen_research_configs": [
     "configs/numeric-resume.json",
     "configs/pointer-resume.json",
-    "experiments/numeric-02/config.json"
+    "experiment/numeric-02/config.json"
   ]
 }

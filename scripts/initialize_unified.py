@@ -7,7 +7,7 @@ from models.crs_pointercad.backbone_qwen35 import checkpoint_payload
 
 
 def main():
-    p=argparse.ArgumentParser();p.add_argument('--config',type=Path,default=Path('config/unified/primary.json'));p.add_argument('--cohort',type=Path,default=Path('/mnt/afs/L202500475/outputs/sketch-numeric-20261102/cohort.json'));p.add_argument('--output',type=Path,required=True);p.add_argument('--device',default='cuda:0');a=p.parse_args()
+    p=argparse.ArgumentParser();p.add_argument('--config',type=Path,default=Path('config/unified/primary.json'));p.add_argument('--cohort',type=Path,default=Path('/mnt/afs/L202500475/experiment/legacy-outputs/sketch-numeric-20261102/cohort.json'));p.add_argument('--output',type=Path,required=True);p.add_argument('--device',default='cuda:0');a=p.parse_args()
     a.output.mkdir(parents=True,exist_ok=True)
     if (a.output/'step0.pt').exists():raise ValueError('immutable initialization already exists')
     config=json.loads(a.config.read_text());cohort=json.loads(a.cohort.read_text())

@@ -3,7 +3,7 @@ No daemon stop, auth files, full Codex databases, or other sessions are copied.
 """
 import argparse, datetime, json, os, shutil, sqlite3, subprocess
 from pathlib import Path
-ROOT = Path('/mnt/afs/L202500475/experiments/pre500k-contract-freeze-20261103')
+ROOT = Path('/mnt/afs/L202500475/experiment/pre500k-contract-freeze-20261103')
 def save(session_id, rollout):
     stamp = datetime.datetime.now(datetime.timezone.utc).strftime('%Y%m%dT%H%M%SZ')
     dest = ROOT / 'session-saves' / stamp

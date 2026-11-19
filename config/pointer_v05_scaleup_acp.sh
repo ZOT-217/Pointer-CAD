@@ -5,7 +5,7 @@ ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
 MODE="${1:?use preflight, microfit, pilot128, pilot128-continue, train512, evaluate or resume}"
 shift
 PYTHON_BIN=/root/miniconda/envs/PointerCAD/bin/python
-OUTPUT_ROOT=/mnt/afs/L202500475/experiments/pointer-v05-b4-scaleup-20261016
+OUTPUT_ROOT=/mnt/afs/L202500475/experiment/pointer-v05-b4-scaleup-20261016
 export PYTHONPATH="${ROOT}:${PYTHONPATH:-}"
 export PYTHONUNBUFFERED=1
 export PYTHONDONTWRITEBYTECODE=1

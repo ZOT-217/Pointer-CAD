@@ -7,11 +7,11 @@ from models.crs_pointercad.backbone_qwen35 import load_processor
 from models.crs_pointercad.numeric_v22 import enable_operation_contract
 from scripts.probe_pointer_pre500k import Study
 from scripts.train_pointer_v05_scaleup import uvnet_bn_batch_stats
-R=Path('/mnt/afs/L202500475/experiments/pre500k-contract-freeze-20261103');out=R/'experiments/drift-attribution';out.mkdir(exist_ok=True);torch.set_num_threads(1)
-old=Path('/mnt/afs/L202500475/experiments/sketch-v22-pointer-topology-repair-20261103/experiments/joint-03/step48.pt');m,labels,_=load_model(old,torch.device('cuda:0'));enable_operation_contract(m);m.language_model.gradient_checkpointing_disable()
-a=SimpleNamespace(output=out,cohort=Path('/mnt/afs/L202500475/experiments/sketch-v22-pointer-topology-repair-20261103/cohort'));study=Study(a,m,load_processor(m.configured_base_model),{x:i for i,x in enumerate(labels)});row=study.manifest['train'][0];observations={}
+R=Path('/mnt/afs/L202500475/experiment/pre500k-contract-freeze-20261103');out=R/'experiment/drift-attribution';out.mkdir(exist_ok=True);torch.set_num_threads(1)
+old=Path('/mnt/afs/L202500475/experiment/sketch-v22-pointer-topology-repair-20261103/experiments/joint-03/step48.pt');m,labels,_=load_model(old,torch.device('cuda:0'));enable_operation_contract(m);m.language_model.gradient_checkpointing_disable()
+a=SimpleNamespace(output=out,cohort=Path('/mnt/afs/L202500475/experiment/sketch-v22-pointer-topology-repair-20261103/cohort'));study=Study(a,m,load_processor(m.configured_base_model),{x:i for i,x in enumerate(labels)});row=study.manifest['train'][0];observations={}
 try:
- for name,path in [('initial',old),('S0',R/'experiments/S0/step60.pt'),('S1',R/'experiments/S1/step60.pt')]:
+ for name,path in [('initial',old),('S0',R/'experiment/S0/step60.pt'),('S1',R/'experiment/S1/step60.pt')]:
   saved=torch.load(path,map_location='cpu',mmap=True,weights_only=False);m.load_state_dict(saved['model'],strict=False);del saved;m.eval()
   with torch.no_grad(),uvnet_bn_batch_stats(m,True):
    it=study.item(row);outp=m.forward_ragged(**study.kwargs(it));seq=it[0];b=next(x for x in seq.action_boundaries if x.action_index==row['action']);ix=[i for i,t in enumerate(seq.scalar_positions) if t.action_index==row['action'] and seq.scalar_sources[i]['v22']['role']=='signed_length'];positions=[seq.scalar_positions[i].model_position-b.start+seq.conditioning_end for i in ix];h=outp.hidden_states[0,positions].float().cpu();w=m.numeric_heads.scalar.weight.detach().float().cpu().clone();bias=m.numeric_heads.scalar.bias.detach().float().cpu().clone();observations[name]=(h,w,bias);del outp

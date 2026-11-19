@@ -20,7 +20,7 @@ from scripts.pointer_v05_ddp import _exact
 
 
 ROOT = Path(__file__).resolve().parents[1]
-EXPERIMENT = Path('/mnt/afs/L202500475/experiments/pointer-v06-b4-train8k-20261025')
+EXPERIMENT = Path('/mnt/afs/L202500475/experiment/pointer-v06-b4-train8k-20261025')
 BASE = '0e470d2e1f96e93e60439f9496dd197c1b2e4016'
 PATCHED = {'scripts/pointer_v05_ddp.py', 'scripts/train_pointer_v06_ddp.py', 'models/brep_embed.py'}
 

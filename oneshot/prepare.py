@@ -10,7 +10,7 @@ from .record_reader import iter_records
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument('--release', default='/mnt/afs/L202500475/mixed500k-v3-staging')
+    ap.add_argument('--release', default='/mnt/afs/L202500475/outputs/data/releases/mixed500k-v3')
     ap.add_argument('--output', required=True, type=Path)
     ap.add_argument('--model', default=MODEL)
     args = ap.parse_args()

@@ -10,10 +10,10 @@ The old `follow.py` is a historical streaming entrypoint and is not used by this
 
 ```bash
 scripts/run_exp3.sh -m oneshot.generate \
-  --checkpoint /mnt/afs/L202500475/experiments/exp3-inference-20261104/checkpoint/step-003871.pt \
-  --model /mnt/afs/L202500475/hf-data/models/Qwen3.5-2B \
-  --index /mnt/afs/L202500475/mixed500k-v3-staging/publication/release/indexes/test_records.jsonl \
-  --output /mnt/afs/L202500475/experiments/exp3-inference-20261104/full-test-20261104-01/generation \
+  --checkpoint /mnt/afs/L202500475/experiment/exp3-inference-20261104/checkpoint/step-003871.pt \
+  --model /mnt/afs/L202500475/outputs/model/base/Qwen3.5-2B \
+  --index /mnt/afs/L202500475/outputs/data/releases/mixed500k-v3/publication/release/indexes/test_records.jsonl \
+  --output /mnt/afs/L202500475/experiment/exp3-inference-20261104/full-test-20261104-01/generation \
   --max-new-tokens 2048 --seconds-per-program 120 --resume
 ```
 
@@ -65,7 +65,7 @@ geometry means include explicit coverage. No generated program is repaired.
 
 Worktree: `/mnt/afs/L202500475/Pointer-CAD-exp3-evalfix-20261104`.
 New supervisor/log root:
-`/mnt/afs/L202500475/experiments/exp3-inference-20261104/full-test-sequential-20261104-01`.
+`/mnt/afs/L202500475/experiment/exp3-inference-20261104/full-test-sequential-20261104-01`.
 It resumes the 66 preserved generation records in the earlier generation directory,
 finishes all 1536 records, then evaluates the whole cohort into its new `evaluation/`
 directory with four record workers × one OCC thread. It does not merge the earlier

@@ -115,10 +115,10 @@ def test_numeric_override_serializes_replacement_and_next_forward_reads_written_
     assert model.seen_embeddings[0, -1].tolist() == [17.0, 17.0, 17.0, 17.0]
 
 
-@pytest.mark.skipif(not Path("/mnt/afs/L202500475/outputs/pointer-v06-numeric-rescue-20329-20261024/trace-B-all-aligned-scalars.json").exists(),
+@pytest.mark.skipif(not Path("/mnt/afs/L202500475/experiment/legacy-outputs/pointer-v06-numeric-rescue-20329-20261024/trace-B-all-aligned-scalars.json").exists(),
                     reason="saved numeric-rescue B trace is unavailable")
 def test_resume_validates_and_reuses_completed_b_trace():
-    path = Path("/mnt/afs/L202500475/outputs/pointer-v06-numeric-rescue-20329-20261024/trace-B-all-aligned-scalars.json")
+    path = Path("/mnt/afs/L202500475/experiment/legacy-outputs/pointer-v06-numeric-rescue-20329-20261024/trace-B-all-aligned-scalars.json")
     trace = load_saved_intervention_trace(
         path, "all_aligned_scalars", {"after_curve": 3, "prefix_atoms": 53})
     assert trace["termination"] == "closed_and_committed"

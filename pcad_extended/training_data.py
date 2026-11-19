@@ -3,6 +3,7 @@ import hashlib
 import json
 import math
 from pathlib import Path
+from cad_mllm_workspace_paths import local_path
 from . import VERSION, CONTRACT
 from .inputs import ordered_rgb, matched_record, multimodal_inputs
 
@@ -18,7 +19,7 @@ def read_index(path):
 
 class FinalRelease:
     def __init__(self, root, training_indexes):
-        self.root=Path(root);indexes=Path(training_indexes)
+        self.root=Path(local_path(root));indexes=Path(local_path(training_indexes))
         receipt=json.loads((self.root/'TRANSFER_REPORT.json').read_text())
         if receipt.get('status')!='copy_and_representative_checks_complete':
             raise ValueError('completed_strict_overlay_transfer_required')
@@ -28,6 +29,7 @@ class FinalRelease:
         for split in ('train','val','test'):
             rows,digest=read_index(indexes/f'{split}_records.jsonl')
             for row in rows:
+                row['path']=local_path(row['path'])
                 key=(row['source'],row['record_key'])
                 if key in seen or row['split']!=split or row['status']!='retained' or row.get('contract')!=CONTRACT:
                     raise ValueError('strict_split_membership_mismatch:'+str(key))

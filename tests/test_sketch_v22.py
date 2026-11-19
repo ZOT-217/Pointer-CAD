@@ -39,7 +39,7 @@ def test_version_rejected():
 def test_parser_explicit_causal_roles_match_compiler():
     import importlib.util,sys,json
     from pathlib import Path
-    root=Path('/mnt/afs/L202500475/cadquery2crs-b3-v06-crs-byte-identity-20261021')
+    root=Path('/mnt/afs/L202500475/outputs/data/legacy/worktree-artifacts/cadquery2crs-b3-v06-crs-byte-identity-20261021')
     sys.path.insert(0,str(root/'src'))
     from cadquery2crs.representation import ActionProgram,get_profile
     from cadquery2crs.supervision.bindings_v05 import fixture_bindings_v05

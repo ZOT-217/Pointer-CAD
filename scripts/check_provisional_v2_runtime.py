@@ -34,7 +34,7 @@ def check_dependencies():
     if missing:
         hint = ""
         if "ijson" in missing:
-            wheelhouse = ROOT.parent / "experiments/stageone-vlm-v2-runtime-20261012/wheels"
+            wheelhouse = ROOT.parent / "experiment/stageone-vlm-v2-runtime-20261012/wheels"
             offline = (f" --no-index --find-links {shlex.quote(str(wheelhouse))}"
                        if wheelhouse.is_dir() else "")
             hint = ("\nInstall the pilot's additional dependency into this exact interpreter:\n"

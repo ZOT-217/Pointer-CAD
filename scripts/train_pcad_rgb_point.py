@@ -8,6 +8,7 @@ import os
 import subprocess
 import time
 from pathlib import Path
+from cad_mllm_workspace_paths import local_path, relocate_paths
 
 import numpy as np
 import torch
@@ -102,7 +103,9 @@ def main():
     p=argparse.ArgumentParser();p.add_argument('--config',type=Path,required=True);p.add_argument('--output',type=Path,required=True)
     p.add_argument('--resume',type=Path);p.add_argument('--smoke',action='store_true');
     p.add_argument('--benchmark-updates',type=int,default=0,help='Isolated bounded benchmark; never a formal-training time limit');a=p.parse_args()
-    c=json.loads(a.config.read_text());validate_config(c)
+    a.config=Path(local_path(a.config));a.output=Path(local_path(a.output))
+    if a.resume is not None:a.resume=Path(local_path(a.resume))
+    c=relocate_paths(json.loads(a.config.read_text()));validate_config(c)
     if (a.smoke or a.benchmark_updates) and a.resume: raise ValueError('smoke_or_benchmark_is_fresh_only')
     if a.benchmark_updates<0 or (a.smoke and a.benchmark_updates):raise ValueError('invalid_benchmark')
     d=Distributed();log=None;last_item=None

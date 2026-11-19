@@ -3871,5 +3871,5 @@
   },
   "sampling": "bounded metadata/EDGE-enriched; frequencies are sample only; no Test reads",
   "missing_historical": [],
-  "stress_supplement": "/mnt/afs/L202500475/experiments/pointer-v06-bplus-train500k-zero-balanced-20261027/data/selection.json"
+  "stress_supplement": "/mnt/afs/L202500475/experiment/pointer-v06-bplus-train500k-zero-balanced-20261027/data/selection.json"
 }

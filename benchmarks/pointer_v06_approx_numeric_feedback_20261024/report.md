@@ -13,12 +13,12 @@ cd /mnt/afs/L202500475/Pointer-CAD-bplus-inference-p1-fixes-20261022
 export PYTHONDONTWRITEBYTECODE=1 OMP_NUM_THREADS=1 MKL_NUM_THREADS=1
 timeout --kill-after=15s 50m /root/miniconda/envs/PointerCAD/bin/python -u scripts/probe_pointer_v06_numeric_feedback.py \
   --manifest benchmarks/pointer_v06_termination_learning_20261023/manifest.json \
-  --reference-summary /mnt/afs/L202500475/outputs/pointer-v06-numeric-rescue-20329-20261024/summary.json \
-  --checkpoint /mnt/afs/L202500475/experiments/pointer-v06-b4-train2k-20261021/training/train2k-ddp2-owner-state-context/step-00010966.pt \
-  --b3-source /mnt/afs/L202500475/cadquery2crs-b3-v06-crs-byte-identity-20261021 \
+  --reference-summary /mnt/afs/L202500475/experiment/legacy-outputs/pointer-v06-numeric-rescue-20329-20261024/summary.json \
+  --checkpoint /mnt/afs/L202500475/experiment/pointer-v06-b4-train2k-20261021/training/train2k-ddp2-owner-state-context/step-00010966.pt \
+  --b3-source /mnt/afs/L202500475/outputs/data/legacy/worktree-artifacts/cadquery2crs-b3-v06-crs-byte-identity-20261021 \
   --cad-python /root/miniconda/envs/cadquery2crs/bin/python \
   --device cuda:0 --wall-timeout-seconds 900 \
-  --output-dir /mnt/afs/L202500475/outputs/pointer-v06-approx-numeric-feedback-20329-20261024
+  --output-dir /mnt/afs/L202500475/experiment/legacy-outputs/pointer-v06-approx-numeric-feedback-20329-20261024
 ```
 
 The raw A row is reconstructed from the saved Numeric Rescue summary and prefix trace; its generated Qwen Subtoken total is re-encoded with the loaded checkpoint tokenizer because the old trace did not store that total. No raw GPU run is repeated. The runner also reuses the saved image paths. It stores each new prefix trace separately, plus the optional `image_to_cad` generation trace, `summary.json`, `results.jsonl`, and a generated report. A timeout is recorded as time-censored. No ACP job has been started by Codex.

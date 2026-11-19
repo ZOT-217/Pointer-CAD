@@ -1,21 +1,21 @@
 """Build evidence-backed delivery summaries; does not run experiments."""
 import json, pathlib, datetime, subprocess, os, shutil
-R=pathlib.Path('/mnt/afs/L202500475/experiments/pre500k-final-validation-resume-20261103')
+R=pathlib.Path('/mnt/afs/L202500475/experiment/pre500k-final-validation-resume-20261103')
 W=pathlib.Path(__file__).resolve().parents[1]
 def read(p):return json.loads((R/p).read_text())
 def write(p,v): (R/p).write_text(json.dumps(v,indent=2,ensure_ascii=False)+'\n')
-p=read('experiments/pointer-summary.json'); n=read('experiments/numeric-role-summary.json'); sem=read('experiments/numeric-semantics.json')
-joint={x['label']:x for x in read('experiments/joint-numeric60/results.json')}
-for x in read('experiments/joint-numeric60-retry/results.json'):joint[x['label']]=x
+p=read('experiment/pointer-summary.json'); n=read('experiment/numeric-role-summary.json'); sem=read('experiment/numeric-semantics.json')
+joint={x['label']:x for x in read('experiment/joint-numeric60/results.json')}
+for x in read('experiment/joint-numeric60-retry/results.json'):joint[x['label']]=x
 matrix=[]
 for label,x in joint.items():
  actions=x.get('actions',[]);committed=sum(a['committed'] for a in actions);export=x.get('export') or {}
  matrix.append(dict(label=label,identity=x['identity'],protocol='C: predicted continuation from GT history; first sketches have no GT history',checkpoint=x.get('checkpoint'),prefix_actions=x.get('prefix_actions'),termination=x.get('termination'),failure=x.get('failure',x.get('error')),grammar_termination_success=x.get('termination')=='predicted_em',numeric_validity=False if (x.get('failure') or {}).get('code')=='semantic_validation' else None,sketch_connectivity=None,predicted_pointer_count=sum(a['pointer_count'] for a in actions),committed_predicted_actions=committed,executor_success=bool(committed),new_predicted_STEP_success=bool(committed and export.get('step')),GT_prefix_partial_STEP=export.get('step') if not committed else None,trace=x.get('trace')))
-write('experiments/joint-summary.json',matrix)
+write('experiment/joint-summary.json',matrix)
 checkpoints=[]
-for f in sorted((R/'experiments').rglob('*.pt')):checkpoints.append(dict(path=str(f),bytes=f.stat().st_size,mtime_utc=datetime.datetime.fromtimestamp(f.stat().st_mtime,datetime.timezone.utc).isoformat(),packaged=False))
-write('experiments/checkpoint-references.json',checkpoints)
-pair=read('experiments/paired-executor/results.json');align=read('experiments/paired-graph-alignment.json')
+for f in sorted((R/'experiment').rglob('*.pt')):checkpoints.append(dict(path=str(f),bytes=f.stat().st_size,mtime_utc=datetime.datetime.fromtimestamp(f.stat().st_mtime,datetime.timezone.utc).isoformat(),packaged=False))
+write('experiment/checkpoint-references.json',checkpoints)
+pair=read('experiment/paired-executor/results.json');align=read('experiment/paired-graph-alignment.json')
 pt=['| Arm | updates | EDGE Hit@1 / Hit@5 | single pointer strict Hit@1 | heldout predicted P/R | exact set | stress predicted recall | bank20445 recall |','|---|---:|---|---:|---:|---:|---:|---:|']
 for arm,v in p['arms'].items():
  dec=v['decode']['heldout/predicted'];big=[z for z in v['largest_bank'] if z['prefix']=='predicted'][0]['sets'][0]['recall'];stress=v['decode']['stress/predicted']
@@ -48,9 +48,9 @@ No CPU pass is treated as a GPU pass; gradient flow is not learning benefit; GT 
 
 ## Environment and initialization
 
-Existing `/root/miniconda/envs/zero2cad-rp/bin/python`, Qwen3.5-2B `/mnt/afs/L202500475/hf-data/models/Qwen3.5-2B`, H100 MIG3g.40gb. torch2.13.0+cu130, Transformers5.14.0.dev0, dgl1.1.3+cu121, peft0.19.1; no package installation/upgrade. CAD worker uses existing cadquery2crs environment. Environment receipt is environment.json.
+Existing `/root/miniconda/envs/zero2cad-rp/bin/python`, Qwen3.5-2B `/mnt/afs/L202500475/outputs/model/base/Qwen3.5-2B`, H100 MIG3g.40gb. torch2.13.0+cu130, Transformers5.14.0.dev0, dgl1.1.3+cu121, peft0.19.1; no package installation/upgrade. CAD worker uses existing cadquery2crs environment. Environment receipt is environment.json.
 
-Unified step0: `/mnt/afs/L202500475/Pointer-CAD-unified-integration-20261102/outputs/integration/initialization/step0.pt`, initialization ID `pre500k-a8843bcf99455af68fb9d8cb`. All arms reset trainables and Native BN buffers to the same step0 state and use fresh AdamW(lr1e-4, default betas0.9/0.999, eps1e-8, weight_decay0.01), grad clip1. Four actions/update, identical ordered training cohort, deterministic seeds, random teacher ordering OFF. No Qwen2.5 weights/optimizer reused. Pointer optimization uses pointer loss only; numeric optimization includes grammar/scalar/record/pointer components. Those are separate diagnostic checkpoints, not a jointly trained final model.
+Unified step0: `/mnt/afs/L202500475/outputs/model/legacy/worktree-artifacts/Pointer-CAD-unified-integration-20261102/outputs/integration/initialization/step0.pt`, initialization ID `pre500k-a8843bcf99455af68fb9d8cb`. All arms reset trainables and Native BN buffers to the same step0 state and use fresh AdamW(lr1e-4, default betas0.9/0.999, eps1e-8, weight_decay0.01), grad clip1. Four actions/update, identical ordered training cohort, deterministic seeds, random teacher ordering OFF. No Qwen2.5 weights/optimizer reused. Pointer optimization uses pointer loss only; numeric optimization includes grammar/scalar/record/pointer components. Those are separate diagnostic checkpoints, not a jointly trained final model.
 
 ## Sketch numeric semantics and learning
 
@@ -113,7 +113,7 @@ Data remains `ready_for_review_not_published` per staging review_ready.json/SESS
 
 ## Delivery
 
-AFS `/mnt/afs/L202500475/experiments/pre500k-final-validation-resume-20261103/`.
+AFS `/mnt/afs/L202500475/experiment/pre500k-final-validation-resume-20261103/`.
 AOSS `/mnt/aoss/cad-mllm-stageone/handoffs/pre500k-final-validation-resume-20261103/`.
 Archive `pre500k-final-validation-resume-20261103.tar.gz` contains source/config/cohort manifests, tests, real metrics/logs/traces, patches, reports and reproduction commands, excluding full model/data, checkpoint tensors and duplicate caches. A standalone final session snapshot attachment preserves the project transcript/metadata. Exact successful upload/readback receipts are DELIVERY.json; no planned upload is counted as delivered. See HANDOFF.md for safe next-session commands and limits.
 '''

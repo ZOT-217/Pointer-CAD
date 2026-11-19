@@ -16,7 +16,7 @@ def _fixture(tmp_path):
     config.mkdir(parents=True)
     for name in ("index.json", "microfit.json"):
         (config / name).write_text("{}")
-    output = tmp_path / "experiments"
+    output = tmp_path / "experiment"
     fake_python = tmp_path / "fake-python"
     fake_python.write_text(
         "#!/usr/bin/env python3\n"
@@ -27,7 +27,7 @@ def _fixture(tmp_path):
     fake_python.chmod(0o755)
     source = LAUNCHER.read_text()
     python_assignment = "PYTHON_BIN=/root/miniconda/envs/PointerCAD/bin/python"
-    output_assignment = "OUTPUT_ROOT=/mnt/afs/L202500475/experiments/pointer-v05-b4-scaleup-20261016"
+    output_assignment = "OUTPUT_ROOT=/mnt/afs/L202500475/experiment/pointer-v05-b4-scaleup-20261016"
     assert python_assignment in source and output_assignment in source
     script = root / "config" / LAUNCHER.name
     script.write_text(source.replace(python_assignment, f"PYTHON_BIN={fake_python}")

@@ -2,7 +2,7 @@
 # Manual evaluation on a GPU already allocated by the user.
 set -euo pipefail
 ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
-EXPERIMENT=/mnt/afs/L202500475/experiments/pointer-v06-bplus-train500k-zero-balanced-20261027
+EXPERIMENT=/mnt/afs/L202500475/experiment/pointer-v06-bplus-train500k-zero-balanced-20261027
 PYTHON_BIN="${B4_V06_PYTHON_BIN:-/root/miniconda/envs/PointerCAD/bin/python}"
 MODE="${1:?Use e1, dev128, dev512, termination, freegen, or final-test}"
 STEP="${2:-62502}"

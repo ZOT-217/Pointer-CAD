@@ -3,8 +3,8 @@
 set -euo pipefail
 ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
 PYTHON_BIN="${B4_V06_PYTHON_BIN:-/root/miniconda/envs/PointerCAD/bin/python}"
-SELECTION="${B4_V06_SELECTION:-/mnt/afs/L202500475/experiments/pointer-v06-b4-train2k-20261021/data/selection.json}"
-OUTPUT_ROOT="${B4_V06_OUTPUT_ROOT:-/mnt/afs/L202500475/experiments/pointer-v06-b4-train2k-20261021/training}"
+SELECTION="${B4_V06_SELECTION:-/mnt/afs/L202500475/experiment/pointer-v06-b4-train2k-20261021/data/selection.json}"
+OUTPUT_ROOT="${B4_V06_OUTPUT_ROOT:-/mnt/afs/L202500475/experiment/pointer-v06-b4-train2k-20261021/training}"
 RUN_NAME="${B4_V06_RUN_NAME:-train2k}"
 EVAL_EVERY="${B4_V06_EVAL_EVERY:-800}"
 CHECKPOINT_EVERY="${B4_V06_CHECKPOINT_EVERY:-50}"

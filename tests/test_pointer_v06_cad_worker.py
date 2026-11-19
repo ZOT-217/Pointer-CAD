@@ -13,7 +13,7 @@ import pytest
 
 B3 = Path(os.environ.get(
     "POINTER_V06_B3_SOURCE",
-    "/mnt/afs/L202500475/cadquery2crs-b3-v06-crs-byte-identity-20261021"))
+    "/mnt/afs/L202500475/outputs/data/legacy/worktree-artifacts/cadquery2crs-b3-v06-crs-byte-identity-20261021"))
 sys.path.insert(0, str(B3 / "src"))
 from cadquery2crs.crs.contexts import ReconstructionContext
 from cadquery2crs.representation import ActionProgram, RefKind, get_profile

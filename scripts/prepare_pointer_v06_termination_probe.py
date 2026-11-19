@@ -13,8 +13,8 @@ from pathlib import Path
 import re
 import sys
 
-DEFAULT_SELECTION = Path("/mnt/afs/L202500475/experiments/pointer-v06-b4-train2k-20261021/data/selection.json")
-DEFAULT_B3 = Path("/mnt/afs/L202500475/cadquery2crs-b3-v06-crs-byte-identity-20261021")
+DEFAULT_SELECTION = Path("/mnt/afs/L202500475/experiment/pointer-v06-b4-train2k-20261021/data/selection.json")
+DEFAULT_B3 = Path("/mnt/afs/L202500475/outputs/data/legacy/worktree-artifacts/cadquery2crs-b3-v06-crs-byte-identity-20261021")
 CURVE_PATH = re.compile(r"^(.*\.loops\[(\d+)\]\.profile_curves\[(\d+)\])$")
 
 

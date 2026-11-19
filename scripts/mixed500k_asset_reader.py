@@ -9,6 +9,7 @@ import pathlib
 import shutil
 import zipfile
 from functools import lru_cache
+from cad_mllm_workspace_paths import local_path
 
 @lru_cache(maxsize=1)
 def _local_map(path):
@@ -28,7 +29,7 @@ class AssetReader(io.RawIOBase):
         source = locator.get('path') or locator['archive']
         effective = locator
         mirror = os.environ.get('CAD_MLLM_AOSS_MIRROR')
-        if mirror:
+        if mirror and source.startswith('/mnt/aoss/'):
             relative = pathlib.Path(source).relative_to('/mnt/aoss')
             if '..' in relative.parts:raise ValueError('asset locator escapes AOSS root')
             mapping_path = os.environ.get('CAD_MLLM_LOCAL_ASSET_MAP')
@@ -52,7 +53,7 @@ class AssetReader(io.RawIOBase):
             # Never fall back to AOSS if a local training root was requested.
         else:
             path = source
-        self.file=open(path,'rb')
+        self.file=open(local_path(path),'rb')
         self.base=effective.get('offset',0)
         self.length=effective.get('size')
         if self.length is None:

@@ -20,14 +20,14 @@ from scripts.probe_pointer_v06_prefix_divergence import (  # noqa: E402
 )
 
 DEFAULT_BASELINE_TRACE = Path(
-    "/mnt/afs/L202500475/outputs/pointer-v06-prefix-divergence-20329-20261024/"
+    "/mnt/afs/L202500475/experiment/legacy-outputs/pointer-v06-prefix-divergence-20329-20261024/"
     "trace-after-curve-3.json")
 DEFAULT_CHECKPOINT = Path(
-    "/mnt/afs/L202500475/experiments/pointer-v06-b4-train2k-20261021/training/"
+    "/mnt/afs/L202500475/experiment/pointer-v06-b4-train2k-20261021/training/"
     "train2k-ddp2-owner-state-context/step-00010966.pt")
-DEFAULT_B3 = Path("/mnt/afs/L202500475/cadquery2crs-b3-v06-crs-byte-identity-20261021")
+DEFAULT_B3 = Path("/mnt/afs/L202500475/outputs/data/legacy/worktree-artifacts/cadquery2crs-b3-v06-crs-byte-identity-20261021")
 DEFAULT_CAD_PYTHON = Path("/root/miniconda/envs/cadquery2crs/bin/python")
-DEFAULT_OUTPUT = Path("/mnt/afs/L202500475/outputs/pointer-v06-numeric-serialization-20329-20261024")
+DEFAULT_OUTPUT = Path("/mnt/afs/L202500475/experiment/legacy-outputs/pointer-v06-numeric-serialization-20329-20261024")
 SCALAR_POSITIONS = (56, 58, 60, 62)
 PREFIX_ATOMS = 63
 SCALAR_ROLES = ("start_point.x", "start_point.y", "end_point.x", "end_point.y")
@@ -476,7 +476,7 @@ def main():
     if any(candidates != candidate_sets[0] for candidates in candidate_sets[1:]):
         raise AssertionError("Worker returned different legal Grammar candidates across controlled conditions")
     revision = subprocess.run(
-        ["git", f"--git-dir=/mnt/afs/L202500475/Pointer-CAD/.git/worktrees/Pointer-CAD-bplus-inference-p1-fixes-20261022",
+        ["git", f"--git-dir=/mnt/afs/L202500475/outputs/model/legacy/worktree-artifacts/Pointer-CAD/.git/worktrees/Pointer-CAD-bplus-inference-p1-fixes-20261022",
          f"--work-tree={ROOT}", "rev-parse", "HEAD"],
         text=True, capture_output=True, check=True).stdout.strip()
     summary = {

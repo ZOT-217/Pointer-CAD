@@ -25,7 +25,7 @@ from scripts.train_pointer_v05_scaleup import uvnet_bn_batch_stats
 ROOT = Path(__file__).resolve().parents[1]
 B3 = Path(os.environ.get(
     "POINTER_V06_B3_SOURCE",
-    "/mnt/afs/L202500475/cadquery2crs-b3-v06-crs-byte-identity-20261021"))
+    "/mnt/afs/L202500475/outputs/data/legacy/worktree-artifacts/cadquery2crs-b3-v06-crs-byte-identity-20261021"))
 CAD_PYTHON = Path(os.environ.get("POINTER_V06_CAD_PYTHON", "/root/miniconda/envs/cadquery2crs/bin/python"))
 CRS = Path(os.environ.get("POINTER_V06_ARCHIVED_CRS",
     "/mnt/aoss/cad-e2e-sample-smoke-20261017/dataset/train/"
@@ -34,7 +34,7 @@ CRS = Path(os.environ.get("POINTER_V06_ARCHIVED_CRS",
 FIXTURE = ROOT / "tests/fixtures/pointer_v06_b3_17_action.json.gz"
 SMOKE_SELECTION = Path(os.environ.get(
     "POINTER_V06_SMOKE_SELECTION",
-    "/mnt/afs/L202500475/experiments/pointer-v06-b4-train2k-20261021/data-smoke/selection.json"))
+    "/mnt/afs/L202500475/experiment/pointer-v06-b4-train2k-20261021/data-smoke/selection.json"))
 FRAME3 = [0.25, -0.5, 0.75, 1, 0, 0, 0, 1, 0, 0, 0, 1]
 
 

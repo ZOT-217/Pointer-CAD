@@ -16,5 +16,5 @@ GPU input positions count actual newly computed positions (uncached prefixes cou
 
 Curve-list diagnostics are in `curve-decisions.jsonl`: each legal logit, rank, probability and the `<sx>` minus best exit margin. Existing traces without logits cannot supply these values.
 
-- [pointer-v06-smoke-20329-image-32k-20261023 / image_to_cad](/mnt/afs/L202500475/outputs/pointer-v06-smoke-20329-image-32k-20261023/samples/sample-20329/image_to_cad/generation-trace.json)
-- [pointer-v06-smoke-20329-continuation-32k-20261023 / continue_from_state](/mnt/afs/L202500475/outputs/pointer-v06-smoke-20329-continuation-32k-20261023/samples/sample-20329/continue_from_state/generation-trace.json)
+- [pointer-v06-smoke-20329-image-32k-20261023 / image_to_cad](/mnt/afs/L202500475/experiment/legacy-outputs/pointer-v06-smoke-20329-image-32k-20261023/samples/sample-20329/image_to_cad/generation-trace.json)
+- [pointer-v06-smoke-20329-continuation-32k-20261023 / continue_from_state](/mnt/afs/L202500475/experiment/legacy-outputs/pointer-v06-smoke-20329-continuation-32k-20261023/samples/sample-20329/continue_from_state/generation-trace.json)

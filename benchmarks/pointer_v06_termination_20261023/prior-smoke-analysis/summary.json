@@ -4,7 +4,7 @@
       "run": "pointer-v06-smoke-20329-image-32k-20261023",
       "sample_id": "sample-20329",
       "mode": "image_to_cad",
-      "checkpoint": "/mnt/afs/L202500475/experiments/pointer-v06-b4-train2k-20261021/training/train2k-ddp2-owner-state-context/step-00010966.pt",
+      "checkpoint": "/mnt/afs/L202500475/experiment/pointer-v06-b4-train2k-20261021/training/train2k-ddp2-owner-state-context/step-00010966.pt",
       "global_step": 10966,
       "qwen_cache": "off",
       "grammar_runtime": "reference",
@@ -35,13 +35,13 @@
       "gpu_peak_allocated_bytes": 10677831168,
       "gpu_peak_reserved_bytes": 41938845696,
       "worker_grammar_runtime": null,
-      "trace": "/mnt/afs/L202500475/outputs/pointer-v06-smoke-20329-image-32k-20261023/samples/sample-20329/image_to_cad/generation-trace.json"
+      "trace": "/mnt/afs/L202500475/experiment/legacy-outputs/pointer-v06-smoke-20329-image-32k-20261023/samples/sample-20329/image_to_cad/generation-trace.json"
     },
     {
       "run": "pointer-v06-smoke-20329-continuation-32k-20261023",
       "sample_id": "sample-20329",
       "mode": "continue_from_state",
-      "checkpoint": "/mnt/afs/L202500475/experiments/pointer-v06-b4-train2k-20261021/training/train2k-ddp2-owner-state-context/step-00010966.pt",
+      "checkpoint": "/mnt/afs/L202500475/experiment/pointer-v06-b4-train2k-20261021/training/train2k-ddp2-owner-state-context/step-00010966.pt",
       "global_step": 10966,
       "qwen_cache": "off",
       "grammar_runtime": "reference",
@@ -72,7 +72,7 @@
       "gpu_peak_allocated_bytes": 10706023936,
       "gpu_peak_reserved_bytes": 41938845696,
       "worker_grammar_runtime": null,
-      "trace": "/mnt/afs/L202500475/outputs/pointer-v06-smoke-20329-continuation-32k-20261023/samples/sample-20329/continue_from_state/generation-trace.json"
+      "trace": "/mnt/afs/L202500475/experiment/legacy-outputs/pointer-v06-smoke-20329-continuation-32k-20261023/samples/sample-20329/continue_from_state/generation-trace.json"
     }
   ],
   "comparisons": [],

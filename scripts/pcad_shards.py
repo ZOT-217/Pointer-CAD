@@ -6,7 +6,7 @@ from concurrent.futures import ProcessPoolExecutor,as_completed
 from pcad_extended.producer import compile_record,dump
 from pcad_extended import VERSION
 
-ROOT=Path('/mnt/afs/L202500475/derived/pcad-extended-v1.1/regenerated-01')
+ROOT=Path('/mnt/afs/L202500475/outputs/data/builds/pcad-extended-v1.1/regenerated-01')
 
 def cpu_workers(requested):
     count=min(64,requested,len(os.sched_getaffinity(0)))

@@ -1,8 +1,8 @@
 """Read existing v3 metadata and a bounded real CRS cohort; no production writes."""
 import collections, hashlib, importlib.util, json, shutil
 from pathlib import Path
-W=Path('/mnt/afs/L202500475/mixed500k-v3-staging')
-O=Path('/mnt/afs/L202500475/experiments/pre500k-final-validation-20261102/cohort')
+W=Path('/mnt/afs/L202500475/outputs/data/releases/mixed500k-v3')
+O=Path('/mnt/afs/L202500475/experiment/pre500k-final-validation-20261102/cohort')
 spec=importlib.util.spec_from_file_location('reader',W/'package/reader.py');reader=importlib.util.module_from_spec(spec);spec.loader.exec_module(reader)
 def walk(x,path=''):
  if isinstance(x,dict):

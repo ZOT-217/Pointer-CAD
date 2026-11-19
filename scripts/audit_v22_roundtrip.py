@@ -3,7 +3,7 @@ from pathlib import Path
 from scripts.sketch_v22_codec import serialize_curve,parse_curve
 from models.crs_pointercad.sketch_v22 import compile_sketch_v22
 from models.crs_pointercad.sketch_v2 import compile_sketch_v2
-R=Path('/mnt/afs/L202500475/experiments/sketch-v22-pointer-topology-repair-20261103');M=json.load(open('/mnt/afs/L202500475/experiments/pre500k-final-validation-20261102/cohort/manifest.json'))
+R=Path('/mnt/afs/L202500475/experiment/sketch-v22-pointer-topology-repair-20261103');M=json.load(open('/mnt/afs/L202500475/experiment/pre500k-final-validation-20261102/cohort/manifest.json'))
 def curves(x):
     if isinstance(x,dict):
         if x.get('type')=='NurbsCurve3D':yield x

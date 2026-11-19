@@ -168,7 +168,7 @@ def test_authored_seven_curve_compiler_and_parser(geometry):
     from cadquery2crs.supervision.serialization_v06 import serialize_supervision_v06
     from cadquery2crs.representation.bindings_v02 import CausalBindingsV02
     from scripts.sketch_v2_grammar import CausalSketchGrammarV2
-    path=Path('/mnt/afs/L202500475/cadquery2crs-b3-v06-crs-byte-identity-20261021/tests/pointer_v02_fixtures.py')
+    path=Path('/mnt/afs/L202500475/outputs/data/legacy/worktree-artifacts/cadquery2crs-b3-v06-crs-byte-identity-20261021/tests/pointer_v02_fixtures.py')
     spec=importlib.util.spec_from_file_location('v2_authored_cases',path)
     f=importlib.util.module_from_spec(spec);sys.modules[spec.name]=f;spec.loader.exec_module(f)
     action=f.sketch_action()

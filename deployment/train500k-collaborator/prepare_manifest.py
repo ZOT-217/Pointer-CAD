@@ -12,9 +12,9 @@ import sys
 
 AFS_ROOT = Path("/mnt/afs/L202500475")
 REPO = AFS_ROOT / "Pointer-CAD-bplus-v06-train500k-actions-20261026"
-EXPERIMENT = AFS_ROOT / "experiments/pointer-v06-bplus-train500k-zero-balanced-20261027"
-MODEL = AFS_ROOT / "hf-data/models/Qwen2.5-VL-3B-Instruct"
-DEPLOYMENT = AFS_ROOT / "deployments/pointer-v06-zero-balanced-collaborator-20261027"
+EXPERIMENT = AFS_ROOT / "experiment/pointer-v06-bplus-train500k-zero-balanced-20261027"
+MODEL = AFS_ROOT / "outputs/model/base/Qwen2.5-VL-3B-Instruct"
+DEPLOYMENT = AFS_ROOT / "runtime/deployments/pointer-v06-zero-balanced-collaborator-20261027"
 WORKSPACE = Path("/mnt/afs/260010167/cad-mllm-stageone-workspace/zero-balanced-500k")
 EXPECTED_COMMIT = "abbb85827259a6c6a1366902b9a22ecc43461200"
 SOURCE_HASH_PATHS = (
@@ -154,7 +154,7 @@ def build(args):
     e1_manifest = read_json(e1_manifest_path)
     require(len(e1_manifest.get("entries", [])) == 128, "E1 image subset is incomplete")
 
-    old = AFS_ROOT / "experiments/pointer-v06-bplus-train500k-actions-20261026"
+    old = AFS_ROOT / "experiment/pointer-v06-bplus-train500k-actions-20261026"
     metadata = selected_metadata(old / "data/selected-metadata.jsonl")
     cached_native = {r["key"]: r["native_pack_bytes"] for r in
                      map(json.loads, (experiment / "data/selected-native-metadata.jsonl").open())}
@@ -221,7 +221,7 @@ def build(args):
         }
 
     deployment.mkdir(parents=True, exist_ok=True)
-    derived_dir = deployment / "derived"
+    derived_dir = deployment / "outputs/data/builds"
     derived_dir.mkdir(parents=True, exist_ok=True)
 
     def derive(document):
@@ -231,7 +231,7 @@ def build(args):
                 if paths is None:
                     continue
                 original_overlay = Path(selection["overlay_root"]) / row["overlay"]
-                row["overlay"] = str(original_overlay.relative_to(AFS_ROOT / "experiments"))
+                row["overlay"] = str(original_overlay.relative_to(AFS_ROOT / "experiment"))
                 row["native_record"] = paths["native_record"]
                 row["image_manifest"] = paths["image_manifest"]
                 if "image_source" in paths:

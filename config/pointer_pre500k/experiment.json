@@ -2,7 +2,7 @@
   "schema": "pointer-pre500k-controlled-v1",
   "status": "PREPARED_NOT_STARTED",
   "initialization": "identical model parameters, Native buffers, RNG and new AdamW for each arm",
-  "cohort": "/mnt/afs/L202500475/experiments/pointer-pre500k-20261102/cohort",
+  "cohort": "/mnt/afs/L202500475/experiment/pointer-pre500k-20261102/cohort",
   "optimizer": {
     "name": "AdamW",
     "lr": 0.0001,

@@ -1,7 +1,7 @@
 {
   "schema": "pointer-v06-termination-probe-v1",
-  "selection": "/mnt/afs/L202500475/experiments/pointer-v06-b4-train2k-20261021/data/selection.json",
-  "b3_source": "/mnt/afs/L202500475/cadquery2crs-b3-v06-crs-byte-identity-20261021",
+  "selection": "/mnt/afs/L202500475/experiment/pointer-v06-b4-train2k-20261021/data/selection.json",
+  "b3_source": "/mnt/afs/L202500475/outputs/data/legacy/worktree-artifacts/cadquery2crs-b3-v06-crs-byte-identity-20261021",
   "records": [
     {
       "sample_id": "sample-20329",
@@ -12,7 +12,7 @@
         "000",
         "v000"
       ],
-      "overlay": "/mnt/afs/L202500475/experiments/pointer-v06-b4-train2k-20261021/data/overlays/train/3ef96832b7639c18bd39e2af.json",
+      "overlay": "/mnt/afs/L202500475/experiment/pointer-v06-b4-train2k-20261021/data/overlays/train/3ef96832b7639c18bd39e2af.json",
       "sketch_actions": [
         0,
         2
@@ -299,7 +299,7 @@
         "000",
         "v000"
       ],
-      "overlay": "/mnt/afs/L202500475/experiments/pointer-v06-b4-train2k-20261021/data/overlays/fixed_e1/7b3f48f30a3adefd523bbf2f.json",
+      "overlay": "/mnt/afs/L202500475/experiment/pointer-v06-b4-train2k-20261021/data/overlays/fixed_e1/7b3f48f30a3adefd523bbf2f.json",
       "sketch_actions": [
         0
       ],
@@ -405,7 +405,7 @@
         "000",
         "v000"
       ],
-      "overlay": "/mnt/afs/L202500475/experiments/pointer-v06-b4-train2k-20261021/data/overlays/fixed_e1/cda1c85c0ceb53b152fff76f.json",
+      "overlay": "/mnt/afs/L202500475/experiment/pointer-v06-b4-train2k-20261021/data/overlays/fixed_e1/cda1c85c0ceb53b152fff76f.json",
       "sketch_actions": [
         0
       ],
@@ -511,7 +511,7 @@
         "000",
         "v000"
       ],
-      "overlay": "/mnt/afs/L202500475/experiments/pointer-v06-b4-train2k-20261021/data/overlays/fixed_e1/be267c93769f39d326ab15a3.json",
+      "overlay": "/mnt/afs/L202500475/experiment/pointer-v06-b4-train2k-20261021/data/overlays/fixed_e1/be267c93769f39d326ab15a3.json",
       "sketch_actions": [
         0
       ],
@@ -617,7 +617,7 @@
         "000",
         "v000"
       ],
-      "overlay": "/mnt/afs/L202500475/experiments/pointer-v06-b4-train2k-20261021/data/overlays/fixed_e1/40df59c09aa9dc7f23d8ecec.json",
+      "overlay": "/mnt/afs/L202500475/experiment/pointer-v06-b4-train2k-20261021/data/overlays/fixed_e1/40df59c09aa9dc7f23d8ecec.json",
       "sketch_actions": [
         0,
         2
@@ -814,7 +814,7 @@
         "000",
         "v000"
       ],
-      "overlay": "/mnt/afs/L202500475/experiments/pointer-v06-b4-train2k-20261021/data/overlays/fixed_e1/8028738980062becc2a4c623.json",
+      "overlay": "/mnt/afs/L202500475/experiment/pointer-v06-b4-train2k-20261021/data/overlays/fixed_e1/8028738980062becc2a4c623.json",
       "sketch_actions": [
         0,
         3,
@@ -1102,7 +1102,7 @@
         "000",
         "v000"
       ],
-      "overlay": "/mnt/afs/L202500475/experiments/pointer-v06-b4-train2k-20261021/data/overlays/fixed_e1/171cc3b2df08f41cf62e17cf.json",
+      "overlay": "/mnt/afs/L202500475/experiment/pointer-v06-b4-train2k-20261021/data/overlays/fixed_e1/171cc3b2df08f41cf62e17cf.json",
       "sketch_actions": [
         0
       ],

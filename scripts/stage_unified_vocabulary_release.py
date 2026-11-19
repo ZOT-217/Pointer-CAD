@@ -10,7 +10,7 @@ def main():
  p=argparse.ArgumentParser();p.add_argument('--source',type=Path,required=True);p.add_argument('--destination',type=Path,required=True);p.add_argument('--code-archive',type=Path,required=True);a=p.parse_args()
  workspace=Path('/mnt/afs/260010167/cad-mllm-stageone-workspace')
  if a.destination.parent!=workspace or a.destination.name!='mixed500k-v3-unified-token-vocab-final-20261104':raise ValueError('must use isolated vocabulary release root')
- a.destination.mkdir(exist_ok=False);d=a.destination/'supervision';d.mkdir();began=time.monotonic()
+ a.destination.mkdir(exist_ok=False);d=a.destination/'outputs/data/legacy/supervision';d.mkdir();began=time.monotonic()
  # Small explicit metadata set; no traversal of any current training dependency.
  for name in ['vocabulary.json','contract-audit.json','production-report.json','compiled-locations.json']+[s+'/'+f for s in ('train','val','test') for f in ('records.jsonl','run.json')]:
   target=d/name;target.parent.mkdir(parents=True,exist_ok=True);shutil.copyfile(a.source/name,target)

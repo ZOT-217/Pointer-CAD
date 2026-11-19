@@ -1,6 +1,6 @@
 {
   "schema": "pointer-v06-termination-single-case-v1",
-  "checkpoint": "/mnt/afs/L202500475/experiments/pointer-v06-b4-train2k-20261021/training/train2k-ddp2-owner-state-context/step-00010966.pt",
+  "checkpoint": "/mnt/afs/L202500475/experiment/pointer-v06-b4-train2k-20261021/training/train2k-ddp2-owner-state-context/step-00010966.pt",
   "global_step": 10966,
   "sample_id": "sample-20329",
   "images": [
@@ -27,7 +27,7 @@
     "optimized": {"qwen_cache": "action", "grammar_runtime": "cached"}
   },
   "diagnosis_only_supervision_summary": {
-    "source_overlay": "/mnt/afs/L202500475/experiments/pointer-v06-b4-train2k-20261021/data/overlays/train/3ef96832b7639c18bd39e2af.json",
+    "source_overlay": "/mnt/afs/L202500475/experiment/pointer-v06-b4-train2k-20261021/data/overlays/train/3ef96832b7639c18bd39e2af.json",
     "grammar_targets": 136,
     "pointer_targets": 4,
     "record_targets": 14,

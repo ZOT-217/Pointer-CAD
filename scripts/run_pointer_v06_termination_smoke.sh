@@ -7,7 +7,7 @@ case "$phase" in baseline|parity|optimized) ;; *) exit 64 ;; esac
 repo_root=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)
 cd "$repo_root"
 inference_python=${POINTER_V06_INFERENCE_PYTHON:-/root/miniconda/envs/PointerCAD/bin/python}
-checkpoint=${POINTER_V06_CHECKPOINT:-/mnt/afs/L202500475/experiments/pointer-v06-b4-train2k-20261021/training/train2k-ddp2-owner-state-context/step-00010966.pt}
+checkpoint=${POINTER_V06_CHECKPOINT:-/mnt/afs/L202500475/experiment/pointer-v06-b4-train2k-20261021/training/train2k-ddp2-owner-state-context/step-00010966.pt}
 export PYTHONDONTWRITEBYTECODE=1 OMP_NUM_THREADS=1 MKL_NUM_THREADS=1
 if [[ "$phase" == parity ]]; then
   [[ ! -e "$output_prefix" && ! -e "$output_prefix.console.log" ]]

@@ -1,11 +1,11 @@
 {
   "kind": "CPU grammar-only bounded actual-trace replay; no Qwen or OCC execution",
-  "b3_source": "/mnt/afs/L202500475/cadquery2crs-b3-v06-crs-byte-identity-20261021",
+  "b3_source": "/mnt/afs/L202500475/outputs/data/legacy/worktree-artifacts/cadquery2crs-b3-v06-crs-byte-identity-20261021",
   "python": "3.11.15 | packaged by conda-forge | (main, Jun 11 2026, 03:34:02) [GCC 14.3.0]",
   "rows": [
     {
       "mode": "image_to_cad",
-      "source_trace": "/mnt/afs/L202500475/outputs/pointer-v06-smoke-20329-image-32k-20261023/samples/sample-20329/image_to_cad/generation-trace.json",
+      "source_trace": "/mnt/afs/L202500475/experiment/legacy-outputs/pointer-v06-smoke-20329-image-32k-20261023/samples/sample-20329/image_to_cad/generation-trace.json",
       "atoms": 384,
       "lines": 36,
       "decisions_and_statuses_exactly_equal": true,
@@ -29,7 +29,7 @@
     },
     {
       "mode": "continue_from_state",
-      "source_trace": "/mnt/afs/L202500475/outputs/pointer-v06-smoke-20329-continuation-32k-20261023/samples/sample-20329/continue_from_state/generation-trace.json",
+      "source_trace": "/mnt/afs/L202500475/experiment/legacy-outputs/pointer-v06-smoke-20329-continuation-32k-20261023/samples/sample-20329/continue_from_state/generation-trace.json",
       "atoms": 384,
       "lines": 36,
       "decisions_and_statuses_exactly_equal": true,

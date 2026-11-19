@@ -14,8 +14,10 @@
 | 推理、执行、STEP | `pcad_extended/generation.py`、`decoding.py`、`inference.py`、`runtime.py`、`export.py`；`scripts/pcad_infer_parallel.py` |
 | 独立 CadQuery 对照 | `oneshot/`（训练来自 dab3f080；评测来自 aafe008）、`parallel_eval/` |
 
-CRS/Native 包来自 `../CAD-MLLM-Pipeline/src`。当前 launcher 默认使用 `../experiments/runtime/qwen35` 与 `utonia-small`，支持已有环境覆盖参数。历史 B+ 和 baseline 代码未作为当前 PCAD 训练入口。
+CRS/Native 包来自 `../CAD-MLLM-Pipeline/src`。当前 launcher 默认使用 `../runtime/model/qwen35` 与 `utonia-small`，支持已有环境覆盖参数。历史 B+ 和 baseline 代码未作为当前 PCAD 训练入口。
 
-冻结训练 checkout `../experiments/mixed500k-strict-frame-20261108-preparation/code` 保持 `71742189`，仅供已有实验复现；不在该目录开发。Zero2CAD 是外部比较基线。旧源码目录下的 outputs 或环境符号链接是资产位置，不是活动 worktree。
+冻结训练 checkout 在 `../archive/pcad-training-71742189`，保持 `71742189`；实验目录的 `code` 链接指向它。Zero2CAD 比较代码在 `../archive/zero2cad_rp`。新开发只使用本仓库。
+
+目录和 IO 规则见 [../WORKSPACE.md](../WORKSPACE.md)。当前 launcher 启用存在的本地 `CAD_MLLM_PATH_MAP`；asset reader 和训练索引适配器在内存中解析搬迁路径，不重写已发布索引或改变 checkpoint 的 index fingerprint。训练/推理预先将所需资产 staging 到 AFS，沿用现有 AOSS mirror/range reader；不在训练步内回退读取 AOSS。
 
 从 [CODE_READING_GUIDE.md](CODE_READING_GUIDE.md) 开始人工审阅。表示规则见 [docs/STRICT_PCAD.md](docs/STRICT_PCAD.md)，未决问题见 [KNOWN_ISSUES.md](KNOWN_ISSUES.md)，数据发布见 [../CAD-MLLM-Pipeline/DATA_RELEASE.md](../CAD-MLLM-Pipeline/DATA_RELEASE.md)。

@@ -1,5 +1,5 @@
 {
-  "model": "/mnt/afs/L202500475/hf-data/models/Qwen3.5-2B",
+  "model": "/mnt/afs/L202500475/outputs/model/base/Qwen3.5-2B",
   "device": "cuda:0",
   "seed": 20261106,
   "steps": 100,
@@ -7,7 +7,7 @@
   "lambda_pointer": 1.0,
   "world_size": 1,
   "records": [
-    "/mnt/afs/L202500475/derived/pcad-extended-v1.1/regeneration-checks/representatives-01/records/001446"
+    "/mnt/afs/L202500475/outputs/data/builds/pcad-extended-v1.1/regeneration-checks/representatives-01/records/001446"
   ],
   "smoke_actions": [
     0,

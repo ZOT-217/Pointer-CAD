@@ -14,8 +14,8 @@ compiler:
   output_overwrite: false
 backbone:
   family: Qwen3.5-2B
-  model: /mnt/afs/L202500475/hf-data/models/Qwen3.5-2B
-  initialization: /mnt/afs/L202500475/Pointer-CAD-unified-integration-20261102/outputs/integration/initialization/step0.pt
+  model: /mnt/afs/L202500475/outputs/model/base/Qwen3.5-2B
+  initialization: /mnt/afs/L202500475/outputs/model/legacy/worktree-artifacts/Pointer-CAD-unified-integration-20261102/outputs/integration/initialization/step0.pt
   initialization_id: pre500k-a8843bcf99455af68fb9d8cb
   views: 8
   mrope: multimodal_runtime
@@ -77,7 +77,7 @@ context:
   long_action_gpu_resource_admission: not_tested_in_this_session
   inference_termination_is_production_gate: false
 data:
-  staging: /mnt/afs/L202500475/mixed500k-v3-staging
+  staging: /mnt/afs/L202500475/outputs/data/releases/mixed500k-v3
   proposed_release: /mnt/aoss/mixed500k-v3
   release_status: waiting_for_independent_publication
   train_records: 41285

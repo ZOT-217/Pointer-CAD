@@ -1,8 +1,8 @@
 import json,collections,sys,importlib.util
 from pathlib import Path
-W=Path('/mnt/afs/L202500475/mixed500k-v3-staging');out=Path('/mnt/afs/L202500475/experiments/pre500k-final-validation-resume-20261103/experiments/pair-search-more.jsonl')
+W=Path('/mnt/afs/L202500475/outputs/data/releases/mixed500k-v3');out=Path('/mnt/afs/L202500475/experiment/pre500k-final-validation-resume-20261103/experiments/pair-search-more.jsonl')
 spec=importlib.util.spec_from_file_location('reader',W/'package/reader.py');reader=importlib.util.module_from_spec(spec);spec.loader.exec_module(reader)
-counts=collections.Counter();tested=0;found=[];seen={json.loads(x)['identity'][1] for x in Path('/mnt/afs/L202500475/experiments/pre500k-final-validation-resume-20261103/experiments/pair-search-all.jsonl').open()}
+counts=collections.Counter();tested=0;found=[];seen={json.loads(x)['identity'][1] for x in Path('/mnt/afs/L202500475/experiment/pre500k-final-validation-resume-20261103/experiments/pair-search-all.jsonl').open()}
 for line in (W/'indexes/train_records.jsonl').open():
  r=json.loads(line)
  if not r['operation_histogram'].get('ChamferFeature') or r['identity'][1] in seen:continue

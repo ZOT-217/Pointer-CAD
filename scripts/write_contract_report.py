@@ -1,9 +1,9 @@
 """Assemble final decisions from persisted evidence; does not execute experiments."""
 import json,subprocess,os,datetime,statistics
 from pathlib import Path
-R=Path('/mnt/afs/L202500475/experiments/pre500k-contract-freeze-20261103');W=Path(__file__).resolve().parents[1];A=Path('/mnt/aoss/cad-mllm-stageone/handoffs/pre500k-contract-freeze-20261103')
+R=Path('/mnt/afs/L202500475/experiment/pre500k-contract-freeze-20261103');W=Path(__file__).resolve().parents[1];A=Path('/mnt/aoss/cad-mllm-stageone/handoffs/pre500k-contract-freeze-20261103')
 commit=subprocess.check_output(['git','rev-parse','HEAD'],cwd=W,env=dict(os.environ,GIT_CONFIG_GLOBAL=str(R/'gitconfig')),text=True).strip()
-st=json.load(open(R/'metrics/stability-summary.json'));co=json.load(open(R/'experiments/compiler-01/complete.json'));cp=json.load(open(R/'metrics/checkpoint-final.json'));release=json.load(open(R/'metrics/data-release.json'))
+st=json.load(open(R/'metrics/stability-summary.json'));co=json.load(open(R/'experiment/compiler-01/complete.json'));cp=json.load(open(R/'metrics/checkpoint-final.json'));release=json.load(open(R/'metrics/data-release.json'))
 assert sum(x['updates'] for x in st.values())==48 and all(x['complete'] for x in st.values())
 comparisons=[]
 for arm in ['S0','S1','S2']:

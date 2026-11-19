@@ -53,7 +53,7 @@ def cpu_sample():
         chosen.append(min((r for r in candidates if pred(r) and r not in chosen),key=lambda r:(r['max_action_atoms'],r['actions'],r['key'])))
     sample={**s,'records':[r['record'] for r in chosen]}
     corpus=CertifiedPointerV06Corpus(sample,split='train')
-    processor=AutoProcessor.from_pretrained('/mnt/afs/L202500475/hf-data/models/Qwen2.5-VL-3B-Instruct',local_files_only=True,use_fast=False)
+    processor=AutoProcessor.from_pretrained('/mnt/afs/L202500475/outputs/model/base/Qwen2.5-VL-3B-Instruct',local_files_only=True,use_fast=False)
     first=next(iter(corpus.records.values())).supervision
     collator=Stage2QwenCollator(processor,grammar_vocabulary={label:i for i,label in enumerate(first['grammar_vocabulary'])})
     results=[]

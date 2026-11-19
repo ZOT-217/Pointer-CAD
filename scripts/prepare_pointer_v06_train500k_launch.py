@@ -52,7 +52,7 @@ def main():
     config={'experiment':'B+ v0.6 Train500K-Actions','base_commit':'db004c7c02ddbba2238197b84692c3e13651fd1a',
         'selection':str(data/'selection.json'),'selection_sha256':sha(data/'selection.json'),
         'selection_summary':str(data/'selection-summary.json'),'split_policy':str(data/'split-policy.json'),
-        'output':str(run),'base_model':'/mnt/afs/L202500475/hf-data/models/Qwen2.5-VL-3B-Instruct',
+        'output':str(run),'base_model':'/mnt/afs/L202500475/outputs/model/base/Qwen2.5-VL-3B-Instruct',
         'base_revision':'66285546d2b821cf421d4f5eb2576359d3770cd3',
         'initialization':'fresh original base; fresh LoRA/Native/Grammar/Pointer/numeric/Owner heads, no Train8K weights',
         'training_records':len(selection['records']),'actions_per_epoch':total,

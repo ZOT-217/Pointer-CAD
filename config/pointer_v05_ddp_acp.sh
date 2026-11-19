@@ -3,7 +3,7 @@
 set -euo pipefail
 ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
 PYTHON_BIN="${B4_DDP_PYTHON_BIN:-/root/miniconda/envs/PointerCAD/bin/python}"
-OUTPUT_ROOT="${B4_DDP_OUTPUT_ROOT:-/mnt/afs/L202500475/experiments/pointer-v05-b4-ddp-20261020}"
+OUTPUT_ROOT="${B4_DDP_OUTPUT_ROOT:-/mnt/afs/L202500475/experiment/pointer-v05-b4-ddp-20261020}"
 PRESET="${1:?expected single_gpu, ddp2, ddp4, ddp8 or ddp16}"
 STAGE="${2:-pilot128-trial}"
 [[ $# -le 2 ]] || { echo 'Expected a preset and optional training stage' >&2; exit 1; }
@@ -28,7 +28,7 @@ case "${STAGE}" in
   train2k)
     TRAIN_STAGE=train2k
     TRAIN_ARGS=(--checkpoint-every 50 --eval-every 800
-      --train2k-selection /mnt/afs/L202500475/experiments/pointer-v05-b4-scaleup-20261016/train2k-owner-state-context/train2k-selection.json)
+      --train2k-selection /mnt/afs/L202500475/experiment/pointer-v05-b4-scaleup-20261016/train2k-owner-state-context/train2k-selection.json)
     ;;
   *) echo "Unsupported training stage: ${STAGE}" >&2; exit 1 ;;
 esac

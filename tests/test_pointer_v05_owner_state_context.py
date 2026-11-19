@@ -233,7 +233,7 @@ def test_launcher_uses_own_latest_checkpoint_including_completed_step(tmp_path):
     script = root / "config" / LAUNCHER.name
     script.write_text(source.replace("PYTHON_BIN=/root/miniconda/envs/PointerCAD/bin/python",
                                      f"PYTHON_BIN={fake_python}")
-                      .replace("OUTPUT=/mnt/afs/L202500475/experiments/pointer-v05-b4-scaleup-20261016/pilot128-owner-state-context",
+                      .replace("OUTPUT=/mnt/afs/L202500475/experiment/pointer-v05-b4-scaleup-20261016/pilot128-owner-state-context",
                                f"OUTPUT={output}"))
     calls = tmp_path / "calls.jsonl"
     env = {**os.environ, "B4_TEST_CALLS": str(calls)}

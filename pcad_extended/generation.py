@@ -9,6 +9,7 @@ import math
 import os
 from pathlib import Path
 import time
+from cad_mllm_workspace_paths import local_path
 
 from . import CONTRACT
 
@@ -60,21 +61,21 @@ def select_records(index=None, record=None, *, max_records=None, keys_json=None)
     if record:
         if index or keys_json or max_records:
             raise ValueError('single_record_selection_conflict')
-        return [sanitize(json.loads(Path(record).read_text()))]
-    requested = json.loads(Path(keys_json).read_text()) if keys_json else None
+        return [sanitize(json.loads(Path(local_path(record)).read_text()))]
+    requested = json.loads(Path(local_path(keys_json)).read_text()) if keys_json else None
     if requested is not None and (not isinstance(requested,list) or any(
             not isinstance(k,list) or len(k)!=3 for k in requested)):
         raise ValueError('keys_json_requires_source_record_variant_triples')
     requested_set = {tuple(k) for k in requested} if requested is not None else None
     selected = []
-    with Path(index).open() as stream:
+    with Path(local_path(index)).open() as stream:
         for line in stream:
             if not line.strip(): continue
             row = json.loads(line)
             if requested_set is not None and tuple(key(row)) not in requested_set: continue
             if row.get('status') != 'retained' or row.get('contract') != CONTRACT:
                 raise ValueError('training_ready_index_required')
-            selected.append(sanitize(json.loads(Path(row['path']).read_text()),row))
+            selected.append(sanitize(json.loads(Path(local_path(row['path'])).read_text()),row))
             if max_records is not None and len(selected) >= max_records: break
     keys = [tuple(key(r)) for r in selected]
     if not keys or len(set(keys)) != len(keys):
@@ -87,7 +88,7 @@ def select_records(index=None, record=None, *, max_records=None, keys_json=None)
 def checkpoint_identity(path):
     path = Path(path).resolve()
     if path.suffix != '.pt': raise ValueError('complete_pt_checkpoint_required')
-    st = path.stat()
+    st = Path(local_path(path)).stat()
     return dict(path=str(path), bytes=st.st_size, mtime_ns=st.st_mtime_ns)
 
 
@@ -101,12 +102,14 @@ def load_checkpoint(config, device):
         raise ValueError('checkpoint_changed_since_preparation')
     # Our own training checkpoints include optimizer/RNG Python objects. mmap
     # keeps optimizer storage off the GPU; only model state is restored.
-    saved = torch.load(path,map_location='cpu',weights_only=False,mmap=True)
+    saved = torch.load(local_path(path),map_location='cpu',weights_only=False,mmap=True)
     if saved.get('format') != FORMAT or saved.get('contract') != CONTRACT:
         raise ValueError('strict_DDP_checkpoint_required')
     cfg = saved['config']
-    model_path = config.get('model') or cfg['model']
+    model_path = local_path(config.get('model') or cfg['model'])
     point_weights = config.get('point_weights') or cfg.get('point_weights')
+    if point_weights is not None:
+        point_weights = local_path(point_weights)
     if config.get('point_weights') and not cfg.get('point_weights'):
         raise ValueError('cannot_add_point_modality_to_image_checkpoint')
     if config['max_context'] > cfg['max_action_tokens']:

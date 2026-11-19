@@ -29,7 +29,7 @@ from scripts.pointer_v05_ddp import ActionLossModule
 FIXTURE = Path(__file__).with_name("fixtures") / "pointer_v06_b3_17_action.json.gz"
 SMOKE_SELECTION = Path(os.environ.get(
     "POINTER_V06_SMOKE_SELECTION",
-    "/mnt/afs/L202500475/experiments/pointer-v06-b4-train2k-20261021/data-smoke/selection.json"))
+    "/mnt/afs/L202500475/experiment/pointer-v06-b4-train2k-20261021/data-smoke/selection.json"))
 POINTER_IDENTITY_SHA256 = "4f80a2b32f046188a6919ed2ba316fd100fa1d97b1999c910d5237ebc5f779bf"
 
 

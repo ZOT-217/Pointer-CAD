@@ -41,8 +41,8 @@ def main():
     collator=Stage2QwenCollator(processor,grammar_vocabulary=grammar,stage2_conditioning='multiview_vlm',sketch_version=model.sketch_version)
     optimizer=torch.optim.AdamW([p for p in model.parameters() if p.requires_grad],lr=1e-4)
     assert all(any(p is q for g in optimizer.param_groups for q in g['params']) for p in model.brep.graph_encoder.parameters())
-    baseline=load_v06_selection('/mnt/afs/L202500475/experiments/pointer-v06-b4-train2k-20261021/data-smoke/selection.json')
-    pointer_root=Path('/mnt/afs/L202500475/experiments/pointer-pre500k-20261102/cohort');sel=json.loads((pointer_root/'selection.json').read_text());man=json.loads((pointer_root/'manifest.json').read_text())
+    baseline=load_v06_selection('/mnt/afs/L202500475/experiment/pointer-v06-b4-train2k-20261021/data-smoke/selection.json')
+    pointer_root=Path('/mnt/afs/L202500475/experiment/pointer-pre500k-20261102/cohort');sel=json.loads((pointer_root/'selection.json').read_text());man=json.loads((pointer_root/'manifest.json').read_text())
     rows=sel['records']+sel['development_records'];lookup={tuple(r['identity']):r for r in rows}
     jobs=[]
     base_row=next(r for r in baseline['records'] if r['identity'][1]=='sample-20329')

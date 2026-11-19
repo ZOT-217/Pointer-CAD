@@ -20,7 +20,7 @@ def main():
             if r.get('publication_status')=='v3_staged_not_published':raise ValueError('Still using staged records')
             # No local staging paths may reach ACP; existing mounted AOSS paths are retained.
             refs=[r['assets']['cadquery'],*r['assets']['rgb']]
-            if any('mixed500k-v3-staging/' in str(ref) for ref in refs):raise ValueError('Staged input locator remains')
+            if any('outputs/data/releases/mixed500k-v3/' in str(ref) for ref in refs):raise ValueError('Staged input locator remains')
         receipt[split]={'path':str(index),'records':count,'sha256':digest(index.read_bytes())}
     config=json.loads(args.template.read_text());config.update({'release':str(args.release),'train_index':receipt['train']['path'],
                'val_index':receipt['val']['path'],'test_index':receipt['test']['path'],'release_receipt':receipt})

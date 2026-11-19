@@ -48,7 +48,7 @@ def numeric_metrics(model,it,out):
 def main():
  p=argparse.ArgumentParser();p.add_argument('--initialization',type=Path,required=True);p.add_argument('--cohort',type=Path,required=True);p.add_argument('--output',type=Path,required=True);p.add_argument('--updates',type=int,default=50);p.add_argument('--mode',choices=['numeric','joint'],default='numeric');p.add_argument('--rows',type=Path);p.add_argument('--code-commit',required=True);p.add_argument('--initial-evidence',type=Path);p.add_argument('--resume',type=Path,required=True);p.add_argument('--numeric-lr-factor',type=float,default=1.);p.add_argument('--backbone-lr-factor',type=float,default=1.);p.add_argument('--eval-every',type=int,default=6);a=p.parse_args();assert 0<a.updates<=20;assert a.numeric_lr_factor in (1.,.1);assert a.backbone_lr_factor in (1.,.1)
  import os,subprocess
- a.code_commit=subprocess.check_output(['git','rev-parse',a.code_commit],env=dict(os.environ,GIT_CONFIG_GLOBAL='/mnt/afs/L202500475/experiments/pre500k-contract-freeze-20261103/gitconfig'),text=True).strip()
+ a.code_commit=subprocess.check_output(['git','rev-parse',a.code_commit],env=dict(os.environ,GIT_CONFIG_GLOBAL='/mnt/afs/L202500475/experiment/pre500k-contract-freeze-20261103/gitconfig'),text=True).strip()
  a.output.mkdir(parents=True,exist_ok=True);assert not (a.output/'metrics.jsonl').exists();torch.set_num_threads(1);torch.manual_seed(20261103);random.seed(20261103)
  saved_resume=None
  if a.resume:

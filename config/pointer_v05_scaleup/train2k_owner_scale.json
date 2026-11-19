@@ -1,7 +1,7 @@
 {
   "experiment": "train2k-owner-state-context",
   "stage": "train2k",
-  "output": "/mnt/afs/L202500475/experiments/pointer-v05-b4-scaleup-20261016/train2k-owner-state-context",
+  "output": "/mnt/afs/L202500475/experiment/pointer-v05-b4-scaleup-20261016/train2k-owner-state-context",
   "selection": {
     "distinct_train_records": 2048,
     "selection_seed": "train2k-owner-state-context-20261020",

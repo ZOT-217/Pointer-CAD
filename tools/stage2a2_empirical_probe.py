@@ -12,8 +12,8 @@ from pathlib import Path
 import time
 
 
-CORPUS = Path("/mnt/afs/L202500475/cadquery2crs-corpus/stage2-clean-validation-v1")
-CHECKPOINT = Path("/mnt/afs/L202500475/hf-data/models/Qwen2.5-0.5B-Instruct")
+CORPUS = Path("/mnt/afs/L202500475/outputs/data/corpus/stage2-clean-validation-v1")
+CHECKPOINT = Path("/mnt/afs/L202500475/outputs/model/base/Qwen2.5-0.5B-Instruct")
 
 
 def corpus_probe() -> dict:

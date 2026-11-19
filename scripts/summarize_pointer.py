@@ -1,6 +1,6 @@
 import json,collections
 from pathlib import Path
-p=Path('/mnt/afs/L202500475/experiments/pre500k-final-validation-resume-20261103/experiments/pointer-01/metrics.jsonl')
+p=Path('/mnt/afs/L202500475/experiment/pre500k-final-validation-resume-20261103/experiments/pointer-01/metrics.jsonl')
 r=[json.loads(x) for x in p.open()]
 summary={}
 for v in ['P0','P1','P2']:

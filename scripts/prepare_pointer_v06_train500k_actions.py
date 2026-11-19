@@ -17,11 +17,11 @@ from pathlib import Path
 import statistics
 
 ROOT = Path(__file__).resolve().parents[1]
-EXPERIMENTS = Path('/mnt/afs/L202500475/experiments')
+EXPERIMENTS = Path('/mnt/afs/L202500475/experiment')
 EXPERIMENT = EXPERIMENTS / 'pointer-v06-bplus-train500k-actions-20261026'
 TRAIN8K = EXPERIMENTS / 'pointer-v06-b4-train8k-20261025/data/selection.json'
 INDEX = EXPERIMENTS / 'zero2cad-stageone-20261024/job-A-bplus-v06/index.jsonl'
-ARROW = Path('/mnt/afs/L202500475/hf-data/datasets/Zero-To-CAD-100k')
+ARROW = Path('/mnt/afs/L202500475/outputs/data/sources/huggingface/Zero-To-CAD-100k')
 SEED = 'pointer-v06-train500k-actions-20261026-proportional-strata-v1'
 VERSION = 'train500k-metadata-v2'
 FAMILIES = ['revolve', 'sweep', 'loft', 'shell', 'fillet', 'chamfer', 'boolean']

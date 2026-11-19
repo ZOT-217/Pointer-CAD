@@ -21,10 +21,10 @@ from scripts.probe_pointer_v06_prefix_divergence import (  # noqa: E402
 )
 
 DEFAULT_BASELINE = Path(
-    "/mnt/afs/L202500475/outputs/pointer-v06-prefix-divergence-20329-20261024/"
+    "/mnt/afs/L202500475/experiment/legacy-outputs/pointer-v06-prefix-divergence-20329-20261024/"
     "trace-after-curve-3.json"
 )
-DEFAULT_OUTPUT = Path("/mnt/afs/L202500475/outputs/pointer-v06-numeric-rescue-20329-20261024")
+DEFAULT_OUTPUT = Path("/mnt/afs/L202500475/experiment/legacy-outputs/pointer-v06-numeric-rescue-20329-20261024")
 
 
 class NumericRescue:
@@ -446,7 +446,7 @@ def main():
                           "trace": str(args.output_dir / branch["trace_file"])}), flush=True)
 
     revision = subprocess.run(
-        ["git", f"--git-dir=/mnt/afs/L202500475/Pointer-CAD/.git/worktrees/Pointer-CAD-bplus-inference-p1-fixes-20261022",
+        ["git", f"--git-dir=/mnt/afs/L202500475/outputs/model/legacy/worktree-artifacts/Pointer-CAD/.git/worktrees/Pointer-CAD-bplus-inference-p1-fixes-20261022",
          f"--work-tree={ROOT}", "rev-parse", "HEAD"], text=True, capture_output=True, check=True).stdout.strip()
     summary = {
         "schema": "pointer-v06-numeric-rescue-v1",

@@ -27,7 +27,7 @@ def main():
  copy(ROOT/'config/pointer_pre500k/experiment.json','configs/pointer-experiment.json')
  for p in (ROOT/'outputs/integration/initialization').iterdir():
   if p.name in ('step0.pt','metadata.json'):copy(p,'initialization/'+p.name)
- copy(ROOT/'hf-reference.json','initialization/pretrained-reference.json') if (ROOT/'hf-reference.json').exists() else copy(Path('/mnt/afs/L202500475/hf-data/models/Qwen3.5-2B/DOWNLOAD_RECEIPT.json'),'initialization/pretrained-reference.json')
+ copy(ROOT/'hf-reference.json','initialization/pretrained-reference.json') if (ROOT/'hf-reference.json').exists() else copy(Path('/mnt/afs/L202500475/outputs/model/base/Qwen3.5-2B/DOWNLOAD_RECEIPT.json'),'initialization/pretrained-reference.json')
  sources=set(git('diff','--name-only',BASE,final).decode().splitlines())
  sources.update(git('diff','--name-only','43c55ab',BASE).decode().splitlines())
  sources.update(['tests/test_pointer_v06_inference.py','tests/test_pointer_v06_consumer.py','tests/test_pointer_v06_batch2_ddp.py','tests/test_pointer_v05_owner_state_context.py','tests/fixtures/pointer_v06_b3_17_action.json.gz'])
@@ -37,9 +37,9 @@ def main():
  for dirname in ['experiments','gpu-smoke','gpu-smoke-final','geometry','decode']:
   for p in sorted((exp/dirname).rglob('*')):
    if p.is_file() and p.suffix not in ('.pt','.pyc'):
-    copy(p,'experiments/'+str(p.relative_to(exp)))
+    copy(p,'experiment/'+str(p.relative_to(exp)))
  for n in ['fp32-cache-control.json','acceptance.json']:
-  copy(ROOT/'docs/backbone/qwen35'/n,'experiments/reused-backbone/'+n)
+  copy(ROOT/'docs/backbone/qwen35'/n,'experiment/reused-backbone/'+n)
  (package/'patches').mkdir()
  (package/'patches/integration.mbox').write_bytes(git('format-patch','--stdout',BASE+'..'+final))
  (package/'patches/unified-adaptation.patch').write_bytes(git('diff','eb1b742',final,'--','models','scripts','tests','config'))

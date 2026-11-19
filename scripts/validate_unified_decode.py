@@ -13,7 +13,7 @@ from scripts.train_pointer_v05_scaleup import uvnet_bn_batch_stats
 def main():
  p=argparse.ArgumentParser();p.add_argument('--checkpoint',type=Path,required=True);p.add_argument('--output',type=Path,required=True);a=p.parse_args();a.output.mkdir(parents=True,exist_ok=True)
  model,labels,step=load_model(a.checkpoint,torch.device('cuda:0'));processor=load_processor(model.configured_base_model);model.language_model.gradient_checkpointing_disable()
- selection=load_v06_selection('/mnt/afs/L202500475/experiments/pointer-v06-b4-train2k-20261021/data-smoke/selection.json');corpus=CertifiedPointerV06Corpus(selection,split='train');key=next(k for k in corpus.records if k[1]=='sample-20329')
+ selection=load_v06_selection('/mnt/afs/L202500475/experiment/pointer-v06-b4-train2k-20261021/data-smoke/selection.json');corpus=CertifiedPointerV06Corpus(selection,split='train');key=next(k for k in corpus.records if k[1]=='sample-20329')
  seq=corpus.collate_record(key,Stage2QwenCollator(processor,grammar_vocabulary={x:i for i,x in enumerate(labels)}));state,brep=corpus.state_for(key,2)
  with torch.no_grad(),uvnet_bn_batch_stats(model,True):
   native=model._native_maps((state,),[brep])[0];grid=seq.image_grid_thw.to('cuda');features=model.encode_visual(seq.pixel_values,grid);prefix=seq.input_ids[:seq.conditioning_end].unsqueeze(0).to('cuda');emb,_=model._prepare_embeddings(prefix,state,attention_mask=torch.ones_like(prefix),native_maps=native,image_grid_thw=grid,visual_features=features,context_position=seq.context_position)
@@ -34,7 +34,7 @@ def main():
    ref,cached=predictors;cached.action_ids=list(ref.action_ids);cached.action_embeddings=list(ref.action_embeddings);cached.action_atoms=list(ref.action_atoms)
   row=next(r for r in selection['records'] if tuple(r['identity'])==key);sample=Path(row['image_manifest']).parents[2];crs=sample/'variants/000-v000/representations/crs.json'
   pred=ModelPredictorV06(model,processor,labels,use_cache=True);pred.prepare([sample/f'modalities/images/view_{i:02d}.png' for i in range(8)])
-  with CadWorkerClient(cad_python='/root/miniconda/envs/cadquery2crs/bin/python',b3_source='/mnt/afs/L202500475/cadquery2crs-b3-v06-crs-byte-identity-20261021',grammar_runtime='sketch-v2') as worker:
+  with CadWorkerClient(cad_python='/root/miniconda/envs/cadquery2crs/bin/python',b3_source='/mnt/afs/L202500475/outputs/data/legacy/worktree-artifacts/cadquery2crs-b3-v06-crs-byte-identity-20261021',grammar_runtime='sketch-v2') as worker:
    worker.request('init',prefix_crs=str(crs),prefix_actions=2);response=worker.request('begin_action');pred.start_action(response['snapshot'],response['summary']);grammar=iter(('<st>','<body_ptr>','TranslateTransform','<vec>','<es>'));atoms=[]
    for _ in range(20):
     d=response['decision']

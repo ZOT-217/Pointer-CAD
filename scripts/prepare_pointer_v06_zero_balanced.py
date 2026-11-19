@@ -17,9 +17,9 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 AFS = Path('/mnt/afs/L202500475')
-OLD = AFS/'experiments/pointer-v06-bplus-train500k-actions-20261026'
-OUT = AFS/'experiments/pointer-v06-bplus-train500k-zero-balanced-20261027'
-ZERO_INDEX = AFS/'experiments/zero2cad-stageone-20261024/job-A-bplus-v06/index.jsonl'
+OLD = AFS/'experiment/pointer-v06-bplus-train500k-actions-20261026'
+OUT = AFS/'experiment/pointer-v06-bplus-train500k-zero-balanced-20261027'
+ZERO_INDEX = AFS/'experiment/zero2cad-stageone-20261024/job-A-bplus-v06/index.jsonl'
 SEED = 'zero-balanced-20261027-v1'
 
 def read(p): return json.loads(Path(p).read_text())
@@ -43,7 +43,7 @@ def rank(k): return hashlib.sha256(f'{SEED}|{k}'.encode()).hexdigest()
 
 def compact(meta,source='Zero2CAD',family=None):
     r=meta['record'];r=dict(r)
-    if not Path(r['overlay']).is_absolute(): r['overlay']=str(AFS/'experiments'/r['overlay'])
+    if not Path(r['overlay']).is_absolute(): r['overlay']=str(AFS/'experiment'/r['overlay'])
     return dict(key=r['sample_key'],source=source,
         family=family,record=r,actions=r['actions'],operations=meta['operations'],
         pointer_kinds=meta['pointer_kinds'],grammar_count=meta['grammar_count'],
@@ -211,7 +211,7 @@ def main():
     if a.inventory_only:return
     chosen=select(rows);old=read(OLD/'data/selection.json')
     selection={k:v for k,v in old.items() if k not in {'records','fit_record_identities','source_train8k_selection','source_train8k_selection_sha256','nested_train8k_records','ranked_additional_records'}}
-    selection.update(records=[r['record'] for r in chosen],overlay_root=str(AFS/'experiments'),
+    selection.update(records=[r['record'] for r in chosen],overlay_root=str(AFS/'experiment'),
         fit_record_identities=[r['record']['identity'] for r in chosen[:128]],
         distinct_train_records=len(chosen),actions_per_epoch=sum(r['actions'] for r in chosen),
         pointer_targets_per_epoch=sum(r['record']['pointers'] for r in chosen),selection_seed=SEED,

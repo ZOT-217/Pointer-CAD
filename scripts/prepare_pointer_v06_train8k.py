@@ -14,7 +14,7 @@ import sys
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
-EXPERIMENTS = Path("/mnt/afs/L202500475/experiments")
+EXPERIMENTS = Path("/mnt/afs/L202500475/experiment")
 TRAIN2K_SELECTION = EXPERIMENTS / "pointer-v06-b4-train2k-20261021/data/selection.json"
 STAGEONE_INDEX = EXPERIMENTS / "zero2cad-stageone-20261024/job-A-bplus-v06/index.jsonl"
 STAGEONE_CONFIG = EXPERIMENTS / "zero2cad-stageone-20261024/job-A-bplus-v06/config.json"
