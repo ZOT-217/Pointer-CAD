@@ -65,7 +65,6 @@ class PointerCADTokenizer(Qwen2Tokenizer):
 
 
 class PointerCADProcessor(ProcessorMixin):
-
     attributes = ["tokenizer"]
     valid_kwargs = ["chat_template"]
 
@@ -145,4 +144,6 @@ class PointerCADProcessor(ProcessorMixin):
             truncation=True if max_length is not None else None,
         )
 
-        return PointerCADBatchFeature(data={**text_inputs, **breps_inputs, **cad_inputs})
+        return PointerCADBatchFeature(
+            data={**text_inputs, **breps_inputs, **cad_inputs}
+        )

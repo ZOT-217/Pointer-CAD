@@ -1,31 +1,107 @@
 """Build evidence-backed delivery summaries; does not run experiments."""
+
 import json, pathlib, datetime, subprocess, os, shutil
-R=pathlib.Path('/mnt/afs/L202500475/experiment/pre500k-final-validation-resume-20261103')
-W=pathlib.Path(__file__).resolve().parents[1]
-def read(p):return json.loads((R/p).read_text())
-def write(p,v): (R/p).write_text(json.dumps(v,indent=2,ensure_ascii=False)+'\n')
-p=read('experiment/pointer-summary.json'); n=read('experiment/numeric-role-summary.json'); sem=read('experiment/numeric-semantics.json')
-joint={x['label']:x for x in read('experiment/joint-numeric60/results.json')}
-for x in read('experiment/joint-numeric60-retry/results.json'):joint[x['label']]=x
-matrix=[]
-for label,x in joint.items():
- actions=x.get('actions',[]);committed=sum(a['committed'] for a in actions);export=x.get('export') or {}
- matrix.append(dict(label=label,identity=x['identity'],protocol='C: predicted continuation from GT history; first sketches have no GT history',checkpoint=x.get('checkpoint'),prefix_actions=x.get('prefix_actions'),termination=x.get('termination'),failure=x.get('failure',x.get('error')),grammar_termination_success=x.get('termination')=='predicted_em',numeric_validity=False if (x.get('failure') or {}).get('code')=='semantic_validation' else None,sketch_connectivity=None,predicted_pointer_count=sum(a['pointer_count'] for a in actions),committed_predicted_actions=committed,executor_success=bool(committed),new_predicted_STEP_success=bool(committed and export.get('step')),GT_prefix_partial_STEP=export.get('step') if not committed else None,trace=x.get('trace')))
-write('experiment/joint-summary.json',matrix)
-checkpoints=[]
-for f in sorted((R/'experiment').rglob('*.pt')):checkpoints.append(dict(path=str(f),bytes=f.stat().st_size,mtime_utc=datetime.datetime.fromtimestamp(f.stat().st_mtime,datetime.timezone.utc).isoformat(),packaged=False))
-write('experiment/checkpoint-references.json',checkpoints)
-pair=read('experiment/paired-executor/results.json');align=read('experiment/paired-graph-alignment.json')
-pt=['| Arm | updates | EDGE Hit@1 / Hit@5 | single pointer strict Hit@1 | heldout predicted P/R | exact set | stress predicted recall | bank20445 recall |','|---|---:|---|---:|---:|---:|---:|---:|']
-for arm,v in p['arms'].items():
- dec=v['decode']['heldout/predicted'];big=[z for z in v['largest_bank'] if z['prefix']=='predicted'][0]['sets'][0]['recall'];stress=v['decode']['stress/predicted']
- pt.append(f"| {arm} | {v['updates']} | {v['EDGE_hit1']:.2%} / {v['EDGE_hit5']:.2%} | {v['single_pointer_hit1']:.2%} | {dec['recall']:.2%} | {dec['exact']:.2%} | {stress['recall']:.2%} ({stress['actions']}/9) | {big:.2%} |")
-nt=['| Role | train MAE / exact | heldout MAE / exact |','|---|---|---|']
-for role in ['degree','control_points_count','knots_count','knot','weight','coordinates']:
- tr=n['train']['roles'][role];he=n['heldout']['roles'][role];nt.append(f"| {role} | {tr['MAE']:.6g} / {tr['exact']:.2%} | {he['MAE']:.6g} / {he['exact']:.2%} |")
-jt=['| Case / sample | GT prefix actions | C outcome | New action / predicted STEP |','|---|---:|---|---|']
-for x in matrix:jt.append(f"| {x['label']} / {x['identity'][1]} | {x['prefix_actions']} | {x['failure']} | {x['committed_predicted_actions']} / {x['new_predicted_STEP_success']} |")
-report='''# Pre-500K Final Validation Resume — 2026-11-03 label, executed 2026-11-02 UTC
+
+R = pathlib.Path(
+    "/mnt/afs/L202500475/experiment/pre500k-final-validation-resume-20261103"
+)
+W = pathlib.Path(__file__).resolve().parents[1]
+
+
+def read(p):
+    return json.loads((R / p).read_text())
+
+
+def write(p, v):
+    (R / p).write_text(json.dumps(v, indent=2, ensure_ascii=False) + "\n")
+
+
+p = read("experiment/pointer-summary.json")
+n = read("experiment/numeric-role-summary.json")
+sem = read("experiment/numeric-semantics.json")
+joint = {x["label"]: x for x in read("experiment/joint-numeric60/results.json")}
+for x in read("experiment/joint-numeric60-retry/results.json"):
+    joint[x["label"]] = x
+matrix = []
+for label, x in joint.items():
+    actions = x.get("actions", [])
+    committed = sum(a["committed"] for a in actions)
+    export = x.get("export") or {}
+    matrix.append(
+        dict(
+            label=label,
+            identity=x["identity"],
+            protocol="C: predicted continuation from GT history; first sketches have no GT history",
+            checkpoint=x.get("checkpoint"),
+            prefix_actions=x.get("prefix_actions"),
+            termination=x.get("termination"),
+            failure=x.get("failure", x.get("error")),
+            grammar_termination_success=x.get("termination") == "predicted_em",
+            numeric_validity=False
+            if (x.get("failure") or {}).get("code") == "semantic_validation"
+            else None,
+            sketch_connectivity=None,
+            predicted_pointer_count=sum(a["pointer_count"] for a in actions),
+            committed_predicted_actions=committed,
+            executor_success=bool(committed),
+            new_predicted_STEP_success=bool(committed and export.get("step")),
+            GT_prefix_partial_STEP=export.get("step") if not committed else None,
+            trace=x.get("trace"),
+        )
+    )
+write("experiment/joint-summary.json", matrix)
+checkpoints = []
+for f in sorted((R / "experiment").rglob("*.pt")):
+    checkpoints.append(
+        dict(
+            path=str(f),
+            bytes=f.stat().st_size,
+            mtime_utc=datetime.datetime.fromtimestamp(
+                f.stat().st_mtime, datetime.timezone.utc
+            ).isoformat(),
+            packaged=False,
+        )
+    )
+write("experiment/checkpoint-references.json", checkpoints)
+pair = read("experiment/paired-executor/results.json")
+align = read("experiment/paired-graph-alignment.json")
+pt = [
+    "| Arm | updates | EDGE Hit@1 / Hit@5 | single pointer strict Hit@1 | heldout predicted P/R | exact set | stress predicted recall | bank20445 recall |",
+    "|---|---:|---|---:|---:|---:|---:|---:|",
+]
+for arm, v in p["arms"].items():
+    dec = v["decode"]["heldout/predicted"]
+    big = [z for z in v["largest_bank"] if z["prefix"] == "predicted"][0]["sets"][0][
+        "recall"
+    ]
+    stress = v["decode"]["stress/predicted"]
+    pt.append(
+        f"| {arm} | {v['updates']} | {v['EDGE_hit1']:.2%} / {v['EDGE_hit5']:.2%} | {v['single_pointer_hit1']:.2%} | {dec['recall']:.2%} | {dec['exact']:.2%} | {stress['recall']:.2%} ({stress['actions']}/9) | {big:.2%} |"
+    )
+nt = ["| Role | train MAE / exact | heldout MAE / exact |", "|---|---|---|"]
+for role in [
+    "degree",
+    "control_points_count",
+    "knots_count",
+    "knot",
+    "weight",
+    "coordinates",
+]:
+    tr = n["train"]["roles"][role]
+    he = n["heldout"]["roles"][role]
+    nt.append(
+        f"| {role} | {tr['MAE']:.6g} / {tr['exact']:.2%} | {he['MAE']:.6g} / {he['exact']:.2%} |"
+    )
+jt = [
+    "| Case / sample | GT prefix actions | C outcome | New action / predicted STEP |",
+    "|---|---:|---|---|",
+]
+for x in matrix:
+    jt.append(
+        f"| {x['label']} / {x['identity'][1]} | {x['prefix_actions']} | {x['failure']} | {x['committed_predicted_actions']} / {x['new_predicted_STEP_success']} |"
+    )
+report = (
+    """# Pre-500K Final Validation Resume — 2026-11-03 label, executed 2026-11-02 UTC
 
 **Decision: No-Go for Mixed500K-v3 L4/L5 supervision production and 500K training.** Bounded diagnostics have real GPU evidence, but the numeric production contract is incomplete and predicted topology/geometry fails. No full production, dataset rebuild, split change, ACP launch, model migration or full OCC replay was performed.
 
@@ -62,7 +138,9 @@ Token slots/source maps/action offsets/Pointer remapping are unchanged by the nu
 
 12 records were reused,6 train/6 diagnostic heldout, one selected NURBS action per record. Exact identities/actions are `experiments/numeric-02/actions.json`, original locators in `cohort/nurbs-manifest.json` and `cohort/nurbs-selection.json`. Heldout here is withheld diagnostic Train-source data, not the official Val/Test split. All initial/final role losses and first-minibatch gradients are in `numeric-01/metrics.jsonl`, `numeric-02/metrics.jsonl`; initial run failed before any update due to eval-only BN use, then the runner was corrected and its completed initial evaluation reused. Numeric02 completed60 updates and saved step20/40/60 with optimizer state.
 
-'''+ '\n'.join(nt)+'''
+"""
+    + "\n".join(nt)
+    + """
 
 Coordinate units are metres; knot units are original parameter units; exact is meaningful for discrete roles (continuous exact values are not acceptance metrics). These are occurrence-weighted statistics;72 heldout NURBS curves are within6 records and are not72 independent records. Heldout knot sequences were nondecreasing in only1/72 curves (train1/6). Heldout coordinates improved0.09936→0.02812m, while train knot MAE remains168.85. Heldout unit-weight MAE worsened relative to some train examples and remains1.0924; nonunit generalization cannot be claimed.
 
@@ -74,7 +152,9 @@ Ordinary controls sample-09933 and sample-09963 show coordinate MAE0.03459m at s
 
 P0=A ON/GNN OFF/CE/raw feedback. P1=A ON/GNN ON/CE/graph-enriched feedback. P2=A ON/GNN ON/remaining-set softmax/graph-enriched feedback. GNN context scale0.1.174 train actions,65 heldout actions (51 independent records);9 stress records. Identical reset/optimizer/cohort order. EDGE ranking uses remaining-set positives, not only strict next-target equality. Full banks are scored; Hit@5 is a metric and not a top-k candidate truncation.
 
-'''+ '\n'.join(pt)+'''
+"""
+    + "\n".join(pt)
+    + """
 
 Heldout teacher ranking covers309 EDGE slots in31 independent records. Single-pointer strict accuracy uses25 slots (19 nontrivial slots); see pointer-summary.json for nontrivial accuracy and GT-prefix summaries. Predicted-prefix set metrics use the same8 selected medium/long heldout actions, fixed GT grammar/cardinality and real model-selected pointer feedback; they are not free-running termination. Set precision equals recall here because no-repeat supplies exactly the GT count. GT-prefix set precision/recall differs: independent predictions are conditioned on GT earlier pointers and can repeat each other; these are not autoregressive duplicate violations.
 
@@ -94,7 +174,9 @@ GT paired actions commit4/4 and export STEP; only sample-36382 reaches the suppl
 
 Protocol A uses GT-prefix teacher-forced metrics and GT controls (numeric/Pointer logs and paired executor); protocol B uses predicted pointers with fixed GT grammar/cardinality (all arms' set metrics and paired executor). These are not evidence of a fully generated CAD model. Protocol C below uses the numeric60 research checkpoint, full-prefix numeric feedback, all new grammar/numeric/pointer predictions, and a maximum1 action/256 atoms/120 seconds per case. GT history is explicit. No selected final joint checkpoint can be frozen because the acceptance gates failed.
 
-'''+ '\n'.join(jt)+'''
+"""
+    + "\n".join(jt)
+    + """
 
 The fillet/large-bank jobs initially had missing CRS paths, before any generation. Only those two jobs were retried after reading their existing certified CRS and matching recorded SHA256. The large-bank job times out during long GT-history setup (zero generated actions); this is an uncompleted live continuation, not an invalid model selection result. Its20445-bank predicted-pointer experiment completed separately. All5 completed numeric60 continuations predict invalid knot sequences, including cases whose intended feature is Fillet/Chamfer; none commits a new action. Sketch connectivity is therefore unavailable, not reported as passing. Existing GT-prefix STEP files in these runs are partial controls, not generated STEP successes. See joint-summary.json for explicit nulls and trace paths.
 
@@ -116,6 +198,7 @@ Data remains `ready_for_review_not_published` per staging review_ready.json/SESS
 AFS `/mnt/afs/L202500475/experiment/pre500k-final-validation-resume-20261103/`.
 AOSS `/mnt/aoss/cad-mllm-stageone/handoffs/pre500k-final-validation-resume-20261103/`.
 Archive `pre500k-final-validation-resume-20261103.tar.gz` contains source/config/cohort manifests, tests, real metrics/logs/traces, patches, reports and reproduction commands, excluding full model/data, checkpoint tensors and duplicate caches. A standalone final session snapshot attachment preserves the project transcript/metadata. Exact successful upload/readback receipts are DELIVERY.json; no planned upload is counted as delivered. See HANDOFF.md for safe next-session commands and limits.
-'''
-(R/'REPORT.md').write_text(report)
-print('Wrote REPORT.md and evidence summaries')
+"""
+)
+(R / "REPORT.md").write_text(report)
+print("Wrote REPORT.md and evidence summaries")

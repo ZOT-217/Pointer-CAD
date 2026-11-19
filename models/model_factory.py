@@ -1,4 +1,5 @@
 """Explicit model-mode factory shared by smoke tooling and future training."""
+
 from __future__ import annotations
 
 from .crs_pointercad import ModelMode, build_pointercad

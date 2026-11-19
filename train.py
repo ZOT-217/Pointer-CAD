@@ -128,7 +128,9 @@ def main(local_rank, rank_offset, world_size, master_addr, master_port):
         if local_rank == 0:
             logger.info(f"Using saved checkpoint at {checkpoint_file_load}")
         checkpoint = torch.load(checkpoint_file_load, map_location=device)
-        missing_keys_info = pointercad.load_state_dict(checkpoint["model"], strict=False)
+        missing_keys_info = pointercad.load_state_dict(
+            checkpoint["model"], strict=False
+        )
         if local_rank == 0 and len(missing_keys_info.missing_keys) > 0:
             logger.warning(
                 f"Missing keys in the checkpoint: {[key.split('.')[0] for key in missing_keys_info.missing_keys]}"
@@ -453,7 +455,14 @@ def train_model(
 
 @torch.no_grad()
 def validation_one_epoch(
-    val_loader, model, processor, epoch=0, topk=1, total_batch=5, bit=8, max_seq_len=3072
+    val_loader,
+    model,
+    processor,
+    epoch=0,
+    topk=1,
+    total_batch=5,
+    bit=8,
+    max_seq_len=3072,
 ):
     """
     Perform one validation epoch on the given validation loader.
@@ -527,7 +536,11 @@ def validation_one_epoch(
                 gt_pointer_sources = iter_dict["pointer_source"]
                 gt_scales = iter_dict["scale"]
                 inputs = processor(
-                    text=text, breps=breps, values=None, pointers=None, max_length=max_seq_len
+                    text=text,
+                    breps=breps,
+                    values=None,
+                    pointers=None,
+                    max_length=max_seq_len,
                 )
 
                 inputs = inputs.to(device)

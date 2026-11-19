@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Freeze a deterministic, nested B+ v0.6 Train8K selection from existing outputs."""
+
 from __future__ import annotations
 
 import argparse
@@ -65,7 +66,9 @@ def ranked_pool(index_path: Path, validation_ids):
             continue
         row = json.loads(line)
         indexed_rows += 1
-        status_counts[row.get("status", "missing")] = status_counts.get(row.get("status", "missing"), 0) + 1
+        status_counts[row.get("status", "missing")] = (
+            status_counts.get(row.get("status", "missing"), 0) + 1
+        )
         if row.get("status") != "ok" or row.get("split") != "train":
             continue
         sample_key = row.get("sample_key")
@@ -76,20 +79,32 @@ def ranked_pool(index_path: Path, validation_ids):
         except ValueError:
             continue
         if row.get("source_dataset") != physical["dataset"]:
-            raise ValueError(f"stageone source dataset differs from sample key at line {line_number}")
+            raise ValueError(
+                f"stageone source dataset differs from sample key at line {line_number}"
+            )
         if tuple(identity) in validation_ids:
             continue
-        artifacts = [artifact for artifact in row.get("artifacts", [])
-                     if artifact.get("variant_id") == "000-v000"
-                     and artifact.get("supervision_version") == "0.6-causal-generative"]
+        artifacts = [
+            artifact
+            for artifact in row.get("artifacts", [])
+            if artifact.get("variant_id") == "000-v000"
+            and artifact.get("supervision_version") == "0.6-causal-generative"
+        ]
         if len(artifacts) != 1:
             continue
         if sample_key in rows_by_key:
             raise ValueError(f"duplicate Train Ready index identity: {sample_key}")
-        rows_by_key[sample_key] = {"index": row, "artifact": artifacts[0],
-                                   "identity": identity, "physical": physical}
-    return rows_by_key, {"indexed_rows": indexed_rows, "status_counts": status_counts,
-                         "eligible_v06_train_records": len(rows_by_key)}
+        rows_by_key[sample_key] = {
+            "index": row,
+            "artifact": artifacts[0],
+            "identity": identity,
+            "physical": physical,
+        }
+    return rows_by_key, {
+        "indexed_rows": indexed_rows,
+        "status_counts": status_counts,
+        "eligible_v06_train_records": len(rows_by_key),
+    }
 
 
 def selected_row(candidate, overlay_root: Path, expected_counts=None):
@@ -97,13 +112,19 @@ def selected_row(candidate, overlay_root: Path, expected_counts=None):
     identity, physical = candidate["identity"], candidate["physical"]
     sample_dir = Path(index_row["sample_dir"]).resolve()
     sample = load(sample_dir / "sample.json")
-    if (sample.get("schema") != "cad-sample-delivery-v1"
-            or sample.get("sample_key") != index_row["sample_key"]
-            or sample.get("status", {}).get("train_ready") is not True):
-        raise ValueError(f"selected sample is not the indexed Train Ready record: {index_row['sample_key']}")
+    if (
+        sample.get("schema") != "cad-sample-delivery-v1"
+        or sample.get("sample_key") != index_row["sample_key"]
+        or sample.get("status", {}).get("train_ready") is not True
+    ):
+        raise ValueError(
+            f"selected sample is not the indexed Train Ready record: {index_row['sample_key']}"
+        )
     observed = sample.get("physical_source", {})
     if any(observed.get(name) != value for name, value in physical.items()):
-        raise ValueError(f"selected physical source identity differs: {index_row['sample_key']}")
+        raise ValueError(
+            f"selected physical source identity differs: {index_row['sample_key']}"
+        )
 
     variant_key = artifact["variant_id"]
     variant = sample.get("variants", {}).get(variant_key)
@@ -114,9 +135,14 @@ def selected_row(candidate, overlay_root: Path, expected_counts=None):
     native_root = native_record_path.parent
     native = load(native_record_path)
     producer_hashes = variant["producer_hashes"]
-    if (native.get("identity") != identity or native.get("admission", {}).get("status") != "PASS"
-            or native.get("record_pack_sha256") != producer_hashes.get("record_pack_sha256")):
-        raise ValueError(f"selected Native record identity differs: {index_row['sample_key']}")
+    if (
+        native.get("identity") != identity
+        or native.get("admission", {}).get("status") != "PASS"
+        or native.get("record_pack_sha256") != producer_hashes.get("record_pack_sha256")
+    ):
+        raise ValueError(
+            f"selected Native record identity differs: {index_row['sample_key']}"
+        )
     record_pack = native_root / "record.pack"
     crs_path = sample_dir / paths["crs"]
     if not record_pack.is_file() or record_pack.stat().st_size == 0:
@@ -125,64 +151,106 @@ def selected_row(candidate, overlay_root: Path, expected_counts=None):
         raise FileNotFoundError(f"selected CRS is unavailable: {crs_path}")
 
     image_info = sample["modalities"]["images"]
-    if (image_info.get("producer") != IMAGE_PRODUCER
-            or image_info.get("camera_contract") != CAMERA_CONTRACT
-            or len(image_info.get("views", ())) != 8):
+    if (
+        image_info.get("producer") != IMAGE_PRODUCER
+        or image_info.get("camera_contract") != CAMERA_CONTRACT
+        or len(image_info.get("views", ())) != 8
+    ):
         raise ValueError(f"selected image protocol differs: {index_row['sample_key']}")
     image_manifest = (sample_dir / image_info["b4_manifest"]).resolve()
     if not image_manifest.is_file() or image_manifest.stat().st_size == 0:
-        raise FileNotFoundError(f"selected image manifest is unavailable: {image_manifest}")
+        raise FileNotFoundError(
+            f"selected image manifest is unavailable: {image_manifest}"
+        )
     image_document = load(image_manifest)
     if image_document.get("format") != "stage2-eight-view-images-v1":
-        raise ValueError(f"selected image manifest has an unsupported format: {image_manifest}")
-    image_entries = [entry for entry in image_document.get("entries", ())
-                     if tuple(entry.get("corpus_identity", ())) == tuple(identity)]
+        raise ValueError(
+            f"selected image manifest has an unsupported format: {image_manifest}"
+        )
+    image_entries = [
+        entry
+        for entry in image_document.get("entries", ())
+        if tuple(entry.get("corpus_identity", ())) == tuple(identity)
+    ]
     if len(image_entries) != 1:
-        raise ValueError(f"selected Train2K image manifest lacks one identity: {index_row['sample_key']}")
+        raise ValueError(
+            f"selected Train2K image manifest lacks one identity: {index_row['sample_key']}"
+        )
     image_views = image_entries[0].get("views", ())
-    if (len(image_views) != 8
-            or [view.get("view_index") for view in image_views] != list(range(8))
-            or any(view.get("source") != "canonical_render"
-                   or view.get("renderer_version") != IMAGE_PRODUCER for view in image_views)):
-        raise ValueError(f"selected image manifest differs from Train2K protocol: {image_manifest}")
+    if (
+        len(image_views) != 8
+        or [view.get("view_index") for view in image_views] != list(range(8))
+        or any(
+            view.get("source") != "canonical_render"
+            or view.get("renderer_version") != IMAGE_PRODUCER
+            for view in image_views
+        )
+    ):
+        raise ValueError(
+            f"selected image manifest differs from Train2K protocol: {image_manifest}"
+        )
     image_root = image_manifest.parent.resolve()
     for image_view in image_views:
         image_path = (image_root / image_view["locator"]).resolve()
-        if (not image_path.is_relative_to(image_root)
-                or not image_path.is_file() or image_path.stat().st_size == 0):
-            raise FileNotFoundError(f"selected canonical image is unavailable: {image_path}")
+        if (
+            not image_path.is_relative_to(image_root)
+            or not image_path.is_file()
+            or image_path.stat().st_size == 0
+        ):
+            raise FileNotFoundError(
+                f"selected canonical image is unavailable: {image_path}"
+            )
 
     v05_path = sample_dir / paths["pointer_v05"]
     v05_overlay = load(v05_path)
     v05_anchor_files = dict(v05_overlay["evidence"]["anchor"]["files"])
-    v05_sources = {item["role"]: item for item in v05_overlay["evidence"]["source_artifacts"]}
-    if (v05_overlay.get("schema") != "native-v2-pointer-v05-overlay-v1"
-            or tuple(v05_overlay["evidence"]["anchor"]["identity"]) != tuple(identity)
-            or v05_overlay["evidence"]["execution_id"] != variant["execution_id"]
-            or v05_anchor_files.get("record.pack") != producer_hashes["record_pack_sha256"]
-            or v05_sources["crs"]["sha256"] != producer_hashes["crs_sha256"]):
-        raise ValueError(f"selected packaged v0.5 eligibility evidence differs: {v05_path}")
+    v05_sources = {
+        item["role"]: item for item in v05_overlay["evidence"]["source_artifacts"]
+    }
+    if (
+        v05_overlay.get("schema") != "native-v2-pointer-v05-overlay-v1"
+        or tuple(v05_overlay["evidence"]["anchor"]["identity"]) != tuple(identity)
+        or v05_overlay["evidence"]["execution_id"] != variant["execution_id"]
+        or v05_anchor_files.get("record.pack") != producer_hashes["record_pack_sha256"]
+        or v05_sources["crs"]["sha256"] != producer_hashes["crs_sha256"]
+    ):
+        raise ValueError(
+            f"selected packaged v0.5 eligibility evidence differs: {v05_path}"
+        )
 
     overlay_path = Path(artifact["path"]).resolve()
     if not overlay_path.is_relative_to(overlay_root):
         raise ValueError(f"selected v0.6 overlay escapes overlay root: {overlay_path}")
     overlay = load(overlay_path)
     supervision = overlay["supervision"]
-    source_crs = next(item for item in overlay["evidence"]["source_artifacts"] if item["role"] == "crs")
-    if (overlay.get("schema") != OVERLAY_SCHEMA
-            or overlay.get("producer_version") != "b3-causal-bplus-v1"
-            or tuple(overlay["evidence"]["anchor"]["identity"]) != tuple(identity)
-            or overlay["evidence"]["execution_id"] != variant["execution_id"]
-            or supervision.get("execution", {}).get("execution_id") != variant["execution_id"]
-            or supervision.get("supervision_version") != "0.6-causal-generative"
-            or supervision.get("grammar_vocabulary_sha256") != GRAMMAR_SHA256
-            or source_crs.get("sha256") != producer_hashes.get("crs_sha256")
-            or overlay.get("source_crs_sha256") != producer_hashes.get("crs_sha256")):
-        raise ValueError(f"selected v0.6 overlay identity or contract differs: {overlay_path}")
+    source_crs = next(
+        item
+        for item in overlay["evidence"]["source_artifacts"]
+        if item["role"] == "crs"
+    )
+    if (
+        overlay.get("schema") != OVERLAY_SCHEMA
+        or overlay.get("producer_version") != "b3-causal-bplus-v1"
+        or tuple(overlay["evidence"]["anchor"]["identity"]) != tuple(identity)
+        or overlay["evidence"]["execution_id"] != variant["execution_id"]
+        or supervision.get("execution", {}).get("execution_id")
+        != variant["execution_id"]
+        or supervision.get("supervision_version") != "0.6-causal-generative"
+        or supervision.get("grammar_vocabulary_sha256") != GRAMMAR_SHA256
+        or source_crs.get("sha256") != producer_hashes.get("crs_sha256")
+        or overlay.get("source_crs_sha256") != producer_hashes.get("crs_sha256")
+    ):
+        raise ValueError(
+            f"selected v0.6 overlay identity or contract differs: {overlay_path}"
+        )
     actions = len(supervision["command"]["action_boundaries"])
     pointers = len(supervision["pointer_targets"])
-    if (actions != artifact.get("actions") or pointers != artifact.get("pointers")
-            or expected_counts and (actions, pointers) != expected_counts):
+    if (
+        actions != artifact.get("actions")
+        or pointers != artifact.get("pointers")
+        or expected_counts
+        and (actions, pointers) != expected_counts
+    ):
         raise ValueError(f"selected v0.6 target counts differ: {overlay_path}")
 
     return {
@@ -247,10 +315,12 @@ def prepare(args):
     output_path = args.selection.resolve()
     overlay_root = args.overlay_root.resolve()
     train2k = load(train2k_path)
-    if (train2k.get("schema") != "pointer-v06-b4-train2k-selection-v1"
-            or train2k.get("selection_purpose") != "full_train2k"
-            or len(train2k.get("records", ())) != 2048
-            or len(train2k.get("validation_records", ())) != 128):
+    if (
+        train2k.get("schema") != "pointer-v06-b4-train2k-selection-v1"
+        or train2k.get("selection_purpose") != "full_train2k"
+        or len(train2k.get("records", ())) != 2048
+        or len(train2k.get("validation_records", ())) != 128
+    ):
         raise ValueError("source is not the frozen full Train2K selection")
     validation_ids = {tuple(row["identity"]) for row in train2k["validation_records"]}
     pool, pool_summary = ranked_pool(pool_index_path, validation_ids)
@@ -263,16 +333,32 @@ def prepare(args):
     for identity, old_row in baseline_by_identity.items():
         candidate = pool.get(old_row["sample_key"])
         if candidate is None or tuple(candidate["identity"]) != identity:
-            raise ValueError(f"Train2K identity is missing from the v0.6 production pool: {old_row['sample_key']}")
+            raise ValueError(
+                f"Train2K identity is missing from the v0.6 production pool: {old_row['sample_key']}"
+            )
         nested_candidates.append((candidate, old_row))
 
-    nested_keys = {candidate["index"]["sample_key"] for candidate, _ in nested_candidates}
-    used_physical = {(parse_sample_key(row["sample_key"])[0]["dataset"],
-                      parse_sample_key(row["sample_key"])[0]["uuid"]) for row in baseline}
-    extra_candidates = [candidate for key, candidate in pool.items() if key not in nested_keys]
-    extra_candidates.sort(key=lambda candidate: (
-        hashlib.sha256(f"{args.seed}|{candidate['index']['sample_key']}".encode()).hexdigest(),
-        candidate["index"]["sample_key"]))
+    nested_keys = {
+        candidate["index"]["sample_key"] for candidate, _ in nested_candidates
+    }
+    used_physical = {
+        (
+            parse_sample_key(row["sample_key"])[0]["dataset"],
+            parse_sample_key(row["sample_key"])[0]["uuid"],
+        )
+        for row in baseline
+    }
+    extra_candidates = [
+        candidate for key, candidate in pool.items() if key not in nested_keys
+    ]
+    extra_candidates.sort(
+        key=lambda candidate: (
+            hashlib.sha256(
+                f"{args.seed}|{candidate['index']['sample_key']}".encode()
+            ).hexdigest(),
+            candidate["index"]["sample_key"],
+        )
+    )
     extras = []
     identities = set(baseline_by_identity)
     for candidate in extra_candidates:
@@ -286,21 +372,36 @@ def prepare(args):
         if len(extras) == TARGET_RECORDS - len(baseline):
             break
     if len(extras) != TARGET_RECORDS - len(baseline):
-        raise ValueError(f"eligible production pool only supplied {len(extras)} of 6144 new records")
+        raise ValueError(
+            f"eligible production pool only supplied {len(extras)} of 6144 new records"
+        )
 
     records = []
-    selected_candidates = nested_candidates + [(candidate, None) for candidate in extras]
+    selected_candidates = nested_candidates + [
+        (candidate, None) for candidate in extras
+    ]
+
     def validate_selected(item):
         candidate, old_row = item
         expected_counts = (old_row["actions"], old_row["pointers"]) if old_row else None
         return selected_row(candidate, overlay_root, expected_counts=expected_counts)
 
     with ThreadPoolExecutor(max_workers=args.asset_workers) as workers:
-        for number, record in enumerate(workers.map(validate_selected, selected_candidates), 1):
+        for number, record in enumerate(
+            workers.map(validate_selected, selected_candidates), 1
+        ):
             records.append(record)
             if number % 256 == 0:
-                print(json.dumps({"phase": "selected_asset_checks", "done": number,
-                                  "total": TARGET_RECORDS}), flush=True)
+                print(
+                    json.dumps(
+                        {
+                            "phase": "selected_asset_checks",
+                            "done": number,
+                            "total": TARGET_RECORDS,
+                        }
+                    ),
+                    flush=True,
+                )
     if len({tuple(row["identity"]) for row in records}) != TARGET_RECORDS:
         raise ValueError("selected Train8K identities are not distinct")
     if {tuple(row["identity"]) for row in records} & validation_ids:
@@ -308,11 +409,19 @@ def prepare(args):
 
     validation_records = []
     for row in train2k["validation_records"]:
-        validation_records.append({**row, "overlay":
-            (Path("pointer-v06-b4-train2k-20261021/data") / row["overlay"]).as_posix()})
+        validation_records.append(
+            {
+                **row,
+                "overlay": (
+                    Path("pointer-v06-b4-train2k-20261021/data") / row["overlay"]
+                ).as_posix(),
+            }
+        )
         validation_overlay = overlay_root / validation_records[-1]["overlay"]
         if not validation_overlay.is_file():
-            raise FileNotFoundError(f"fixed E1 v0.6 overlay is unavailable: {validation_overlay}")
+            raise FileNotFoundError(
+                f"fixed E1 v0.6 overlay is unavailable: {validation_overlay}"
+            )
 
     actions = sum(row["actions"] for row in records)
     pointers = sum(row["pointers"] for row in records)

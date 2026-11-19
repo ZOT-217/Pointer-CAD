@@ -1,4 +1,5 @@
 """Action-local numerical recovery; no sampler changes or target modifications."""
+
 import torch
 from torch import nn
 from scripts.token_v1_distributed import rng_state, restore_rng
@@ -6,12 +7,16 @@ from scripts.token_v1_distributed import rng_state, restore_rng
 
 class ForwardState:
     """Only mutable BN statistics and RNG; frozen features need no rollback."""
+
     def __init__(self, model):
         self.device = next(model.parameters()).device
         self.rng = rng_state(self.device)
-        self.buffers = [(m, name, b.detach().clone()) for m in model.modules()
-                        if isinstance(m, nn.modules.batchnorm._BatchNorm)
-                        for name, b in m.named_buffers(recurse=False)]
+        self.buffers = [
+            (m, name, b.detach().clone())
+            for m in model.modules()
+            if isinstance(m, nn.modules.batchnorm._BatchNorm)
+            for name, b in m.named_buffers(recurse=False)
+        ]
 
     def restore(self):
         with torch.no_grad():
@@ -23,14 +28,20 @@ class ForwardState:
 
 
 def finite_tensors(values):
-    flags = [torch.isfinite(t).all() for t in values if t is not None and t.is_floating_point()]
+    flags = [
+        torch.isfinite(t).all()
+        for t in values
+        if t is not None and t.is_floating_point()
+    ]
     return not flags or bool(torch.stack(flags).all())
 
 
 def require_finite_parameters(model):
     # Failure path only. A broken model cannot be repaired by skipping data.
     if not finite_tensors(model.parameters()):
-        raise FloatingPointError('nonfinite model parameters; action skipping is unsafe')
+        raise FloatingPointError(
+            "nonfinite model parameters; action skipping is unsafe"
+        )
 
 
 class ActionRecovery:
@@ -41,6 +52,7 @@ class ActionRecovery:
     the whole block, probe singleton derivatives without DDP/optimizer updates,
     then replay healthy actions through the original wrapped update, once only.
     """
+
     def __init__(self, module, on_skip):
         self.module = module
         self.model = module.model
@@ -74,7 +86,7 @@ class ActionRecovery:
         del losses, details
         if len(items) > 1:
             return self.singles(items)
-        self.reject(items[0], 'nonfinite_forward_loss')
+        self.reject(items[0], "nonfinite_forward_loss")
         return self.module.idle(), []
 
     def singles(self, items):
@@ -99,14 +111,16 @@ class ActionRecovery:
                 self.state.restore()
                 losses, _ = self.forward([item])
                 if id(item) not in self.rejected:
-                    grads = torch.autograd.grad(losses.sum() * scale, params, allow_unused=True)
+                    grads = torch.autograd.grad(
+                        losses.sum() * scale, params, allow_unused=True
+                    )
                     if not finite_tensors(grads):
-                        self.reject(item, 'nonfinite_singleton_gradient')
+                        self.reject(item, "nonfinite_singleton_gradient")
                     del grads
                 del losses
         finally:
             self.state.restore()
-            del self.module.details[self.detail_start:]
+            del self.module.details[self.detail_start :]
             self.model.zero_grad(set_to_none=True)
         # If singletons are healthy, replay singles (a batch-only instability).
         return [None if id(item) in self.rejected else item for item in self.items]

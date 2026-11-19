@@ -165,13 +165,13 @@ def test_model(model: PointerCAD, prompt, device, use_sampling):
             pred_vector = list(zip(pred_value.tolist(), pred_pointer.tolist()))
             if pred_model.from_vector(pred_vector, 8):
                 logger.info(
-                    f"Generation task completed. The model contains {i+1} part(s) in total."
+                    f"Generation task completed. The model contains {i + 1} part(s) in total."
                 )
                 pred_model.normalize()
                 mesh = create_mesh(pred_model)
                 break
             logger.info(
-                f"Generation of part {i+1} completed, continuing to generate the next part"
+                f"Generation of part {i + 1} completed, continuing to generate the next part"
             )
         else:
             logger.warning(

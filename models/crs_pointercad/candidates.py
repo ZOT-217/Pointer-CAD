@@ -1,4 +1,5 @@
 """Typed, prefix-causal candidate banks and deterministic views."""
+
 from __future__ import annotations
 
 from dataclasses import dataclass
@@ -25,7 +26,9 @@ class CandidateBank:
             raise ValueError("candidate external keys must be unique")
 
     @classmethod
-    def build(cls, pointer_type: PointerType, entries: Iterable[CandidateEntry[Any]]) -> "CandidateBank":
+    def build(
+        cls, pointer_type: PointerType, entries: Iterable[CandidateEntry[Any]]
+    ) -> "CandidateBank":
         return cls(pointer_type, tuple(entries))
 
     def __len__(self) -> int:
@@ -50,35 +53,57 @@ class CandidateBank:
 
     def positive_mask(self, keys: Iterable[Any], *, device=None) -> torch.Tensor:
         positives = set(keys)
-        return torch.tensor([entry.external_key in positives for entry in self.entries],
-                            dtype=torch.bool, device=device)
+        return torch.tensor(
+            [entry.external_key in positives for entry in self.entries],
+            dtype=torch.bool,
+            device=device,
+        )
 
     def embeddings(self, *, device=None, dtype=None) -> torch.Tensor:
         values = [entry.embedding for entry in self.entries]
         if not values:
             return torch.empty((0, 128), device=device, dtype=dtype or torch.float32)
         if any(value is None for value in values):
-            raise ValueError("all candidate embeddings must be materialized before scoring")
+            raise ValueError(
+                "all candidate embeddings must be materialized before scoring"
+            )
         result = torch.stack(values)
         return result.to(device=device, dtype=dtype or result.dtype)
 
     def permute_storage(self, order: Sequence[int]) -> "CandidateBank":
         if sorted(order) != list(range(len(self.entries))):
             raise ValueError("order must be a permutation of candidate indices")
-        return CandidateBank(self.pointer_type, tuple(self.entries[index] for index in order))
+        return CandidateBank(
+            self.pointer_type, tuple(self.entries[index] for index in order)
+        )
 
 
 class CandidateView:
     """Build complete legal banks from a committed ``ExecutionState`` prefix."""
 
-    def __init__(self, state: ExecutionState, *, encoders: Mapping[PointerType, Any] | None = None):
+    def __init__(
+        self,
+        state: ExecutionState,
+        *,
+        encoders: Mapping[PointerType, Any] | None = None,
+    ):
         self.state = state
         self.encoders = dict(encoders or {})
 
-    def bank(self, pointer_type: PointerType | str, decoder_substate: Mapping[str, Any] | None = None) -> CandidateBank:
-        pointer_type = pointer_type if isinstance(pointer_type, PointerType) else PointerType(pointer_type)
+    def bank(
+        self,
+        pointer_type: PointerType | str,
+        decoder_substate: Mapping[str, Any] | None = None,
+    ) -> CandidateBank:
+        pointer_type = (
+            pointer_type
+            if isinstance(pointer_type, PointerType)
+            else PointerType(pointer_type)
+        )
         if self.state.certified_snapshot is not None and decoder_substate:
-            raise ValueError("certified banks cannot be filtered by legacy decoder substate")
+            raise ValueError(
+                "certified banks cannot be filtered by legacy decoder substate"
+            )
         entries = tuple(self._entries(pointer_type))
         substate = decoder_substate or {}
         entries = self._apply_masks(pointer_type, entries, substate)
@@ -86,6 +111,7 @@ class CandidateView:
 
     def _apply_masks(self, pointer_type, entries, substate):
         """Derive legality from prefix state and decoded semantic substate."""
+
         def key_value(value):
             return getattr(value, "value", value)
 
@@ -103,19 +129,37 @@ class CandidateView:
             metadata = entry.legal_metadata
             if key_value(entry.external_key) in excluded:
                 continue
-            if pointer_type is PointerType.BODY and role == "tool" and key_value(entry.external_key) in target_keys:
+            if (
+                pointer_type is PointerType.BODY
+                and role == "tool"
+                and key_value(entry.external_key) in target_keys
+            ):
                 continue
-            allowed_operations = metadata.get("allowed_operations", metadata.get("consumers"))
-            if pointer_type is PointerType.PROFILE and operation is not None and allowed_operations and operation not in set(allowed_operations):
+            allowed_operations = metadata.get(
+                "allowed_operations", metadata.get("consumers")
+            )
+            if (
+                pointer_type is PointerType.PROFILE
+                and operation is not None
+                and allowed_operations
+                and operation not in set(allowed_operations)
+            ):
                 continue
             metadata_owner = key_value(metadata.get("owner"))
             if owner is not None and metadata_owner not in {None, key_value(owner)}:
                 continue
             if selected_edge is not None and pointer_type is PointerType.FACE:
-                incident = metadata.get("incident_edge_keys", metadata.get("incident_edges", ()))
-                if incident and selected_edge_key not in {key_value(value) for value in incident}:
+                incident = metadata.get(
+                    "incident_edge_keys", metadata.get("incident_edges", ())
+                )
+                if incident and selected_edge_key not in {
+                    key_value(value) for value in incident
+                }:
                     continue
-                if metadata.get("edge_owner") not in {None, key_value(getattr(selected_edge, "owner", None))}:
+                if metadata.get("edge_owner") not in {
+                    None,
+                    key_value(getattr(selected_edge, "owner", None)),
+                }:
                     if not incident:
                         continue
             result.append(entry)
@@ -130,7 +174,9 @@ class CandidateView:
             for record in state.body_version_registry.visible():
                 semantic = {
                     "geometry": record.geometry,
-                    "face_embeddings": state.native_body_face_embeddings.get(record.key, ()),
+                    "face_embeddings": state.native_body_face_embeddings.get(
+                        record.key, ()
+                    ),
                 }
                 metadata = {
                     "historical": not record.active,
@@ -144,14 +190,19 @@ class CandidateView:
                 yield self._entry(record.key, semantic, metadata, pointer_type)
             return
         for record in state.construction_registry.by_type(pointer_type):
-            yield self._entry(record.key, record.semantic, dict(record.metadata), pointer_type)
+            yield self._entry(
+                record.key, record.semantic, dict(record.metadata), pointer_type
+            )
         if pointer_type in {PointerType.FACE, PointerType.EDGE}:
             snapshot = state.active_brep_state
             if snapshot is None or not hasattr(snapshot, "candidates"):
                 return
             kind = {PointerType.FACE: "FACE", PointerType.EDGE: "EDGE"}[pointer_type]
             try:
-                from cadquery2crs.representation import RefKind  # optional CRS runtime integration
+                from cadquery2crs.representation import (
+                    RefKind,
+                )  # optional CRS runtime integration
+
                 kind = RefKind[kind]
             except Exception:
                 pass
@@ -161,7 +212,11 @@ class CandidateView:
                 metadata = dict(getattr(candidate, "metadata", {}))
                 if getattr(candidate, "owner", None) is not None:
                     metadata.setdefault("owner", candidate.owner)
-                native = (state.native_face_embeddings if pointer_type is PointerType.FACE else state.native_edge_embeddings).get(key)
+                native = (
+                    state.native_face_embeddings
+                    if pointer_type is PointerType.FACE
+                    else state.native_edge_embeddings
+                ).get(key)
                 if native is not None:
                     metadata["native_embedding"] = native
                 yield self._entry(key, semantic, metadata, pointer_type)
@@ -181,41 +236,69 @@ class CandidateView:
                 if body is None or body.creation_action_index >= state.action_index:
                     raise ValueError("certified BODY row has no causal body geometry")
                 semantic = {"geometry": body.geometry}
-                metadata.update({"active": body.active, "predecessor_count": len(body.predecessor_keys),
-                                 "relative_age": body.age(state.action_index),
-                                 "spatial": dict(body.spatial), "creator_operation_type": body.creator_operation,
-                                 "face_embeddings": state.native_body_face_embeddings.get(key.owner, ())})
+                metadata.update(
+                    {
+                        "active": body.active,
+                        "predecessor_count": len(body.predecessor_keys),
+                        "relative_age": body.age(state.action_index),
+                        "spatial": dict(body.spatial),
+                        "creator_operation_type": body.creator_operation,
+                        "face_embeddings": state.native_body_face_embeddings.get(
+                            key.owner, ()
+                        ),
+                    }
+                )
             elif pointer_type is PointerType.SKETCH_REFERENCE:
                 registry = state.certified_snapshot.sketch_references.get(key.owner)
                 if registry is None:
-                    raise ValueError("certified Sketch reference lacks saved declaration")
+                    raise ValueError(
+                        "certified Sketch reference lacks saved declaration"
+                    )
                 semantic = registry.record
             elif pointer_type is PointerType.RESOLVED_GEOMETRY:
                 if key.owner not in state.certified_snapshot.references:
-                    raise ValueError("certified resolved geometry lacks saved registry row")
+                    raise ValueError(
+                        "certified resolved geometry lacks saved registry row"
+                    )
             elif pointer_type in {PointerType.FACE, PointerType.EDGE}:
-                native = (state.native_face_embeddings if pointer_type is PointerType.FACE
-                          else state.native_edge_embeddings).get(key)
+                native = (
+                    state.native_face_embeddings
+                    if pointer_type is PointerType.FACE
+                    else state.native_edge_embeddings
+                ).get(key)
                 if native is None and pointer_type in self.encoders:
-                    raise ValueError("certified topology row lacks Native payload embedding")
+                    raise ValueError(
+                        "certified topology row lacks Native payload embedding"
+                    )
                 if native is not None:
                     metadata["native_embedding"] = native
             yield self._entry(key, semantic, metadata, pointer_type)
 
     def _entry(self, key, semantic, metadata, pointer_type):
         encoder = self.encoders.get(pointer_type)
-        embedding = encoder(semantic, metadata=metadata) if encoder is not None else None
+        embedding = (
+            encoder(semantic, metadata=metadata) if encoder is not None else None
+        )
         return CandidateEntry(key, semantic, embedding, metadata)
 
-    def all_banks(self, decoder_substate: Mapping[str, Any] | None = None) -> dict[PointerType, CandidateBank]:
-        return {pointer_type: self.bank(pointer_type, decoder_substate)
-                for pointer_type in PointerType}
+    def all_banks(
+        self, decoder_substate: Mapping[str, Any] | None = None
+    ) -> dict[PointerType, CandidateBank]:
+        return {
+            pointer_type: self.bank(pointer_type, decoder_substate)
+            for pointer_type in PointerType
+        }
 
 
 class ContextView:
     """Deterministic bounded context view over the same ExecutionState."""
 
-    def __init__(self, state: ExecutionState, candidate_view: CandidateView, registry_encoder=None):
+    def __init__(
+        self,
+        state: ExecutionState,
+        candidate_view: CandidateView,
+        registry_encoder=None,
+    ):
         self.state = state
         self.candidate_view = candidate_view
         self.registry_encoder = registry_encoder

@@ -2,6 +2,7 @@
 
 This module is deliberately torch-free for the existing isolated CAD worker.
 """
+
 from dataclasses import dataclass
 from cadquery2crs.representation import parser_v03 as legacy
 from cadquery2crs.representation.ir import ParameterKind, Point3D
@@ -34,9 +35,15 @@ class SketchCursorV2(legacy._PrefixCursorV03):
     def take(self):
         previous = self.tokens[self.position - 1] if self.position else None
         token = super().take()
-        if token in ("<sl>", "<sp>", "<sref>", "<result_bodies>", "<es>") and self.loop_open:
+        if (
+            token in ("<sl>", "<sp>", "<sref>", "<result_bodies>", "<es>")
+            and self.loop_open
+        ):
             if self.shared_loop and self.vertices and self.previous_vertex != 0:
-                self.fail("shared endpoint loop must close with V0 before ending", "semantic_validation")
+                self.fail(
+                    "shared endpoint loop must close with V0 before ending",
+                    "semantic_validation",
+                )
             self.loop_open = False
         if token == "<sl>":
             self.loop_open = True
@@ -66,10 +73,15 @@ class SketchCursorV2(legacy._PrefixCursorV03):
         return value
 
     def number(self, marker=None):
-        kinds = {"<lv>": ParameterKind.LENGTH, "<av>": ParameterKind.ANGLE,
-                 "<sv>": ParameterKind.SCALAR}
+        kinds = {
+            "<lv>": ParameterKind.LENGTH,
+            "<av>": ParameterKind.ANGLE,
+            "<sv>": ParameterKind.SCALAR,
+        }
         kind = kinds.get(marker, self.numeric_context)
-        role = {ParameterKind.LENGTH: "length", ParameterKind.ANGLE: "angle"}.get(kind, self.feedback_role or "scalar")
+        role = {ParameterKind.LENGTH: "length", ParameterKind.ANGLE: "angle"}.get(
+            kind, self.feedback_role or "scalar"
+        )
         if self.curve == "<nurbs>" and marker == "<sv>" and len(self.counts) >= 3:
             role = "knot" if len(self.nurbs_scalars) < self.counts[2] else "weight"
         if marker is not None:
@@ -92,11 +104,15 @@ class SketchCursorV2(legacy._PrefixCursorV03):
     def local_point(self, marker=None):
         if marker:
             self.expect(marker)
-        boundary = (self.curve in ("<line>", "<arc>") and self.local_index < 2)
+        boundary = self.curve in ("<line>", "<arc>") and self.local_index < 2
         if self.curve in ("<nurbs>", "<polyline>"):
             count = self.counts[1] if self.curve == "<nurbs>" else self.counts[0]
             boundary = self.local_index in (0, count - 1)
-        may_reference = self.previous_vertex is not None if self.local_index == 0 else bool(self.vertices)
+        may_reference = (
+            self.previous_vertex is not None
+            if self.local_index == 0
+            else bool(self.vertices)
+        )
         if boundary and may_reference:
             # Both alternatives already belong to the canonical 121-label head.
             token = self.choice(("<lv>", "<iv>"))
@@ -105,7 +121,9 @@ class SketchCursorV2(legacy._PrefixCursorV03):
         if token == "<iv>":
             index = self.previous_vertex if self.local_index == 0 else 0
             if index is None or not 0 <= index < len(self.vertices):
-                self.fail("vertex reference is outside this loop", "semantic_validation")
+                self.fail(
+                    "vertex reference is outside this loop", "semantic_validation"
+                )
             point = self.vertices[index]
             self.nurbs_refs |= self.curve == "<nurbs>"
         else:
@@ -128,12 +146,20 @@ class SketchCursorV2(legacy._PrefixCursorV03):
         if self.curve == "<nurbs>":
             degree, count, knot_count = self.counts
             knots = self.nurbs_scalars[:knot_count]
-            unsupported = (periodic or knot_count != count + degree + 1 or not knots or knots[0] >= knots[-1]
-                    or knots[:degree + 1] != [knots[0]] * (degree + 1)
-                    or knots[-degree - 1:] != [knots[-1]] * (degree + 1))
+            unsupported = (
+                periodic
+                or knot_count != count + degree + 1
+                or not knots
+                or knots[0] >= knots[-1]
+                or knots[: degree + 1] != [knots[0]] * (degree + 1)
+                or knots[-degree - 1 :] != [knots[-1]] * (degree + 1)
+            )
             if unsupported:
                 if self.nurbs_refs:
-                    self.fail("NURBS vertex references require confirmed nonperiodic clamping", "semantic_validation")
+                    self.fail(
+                        "NURBS vertex references require confirmed nonperiodic clamping",
+                        "semantic_validation",
+                    )
                 self.vertices = self.vertices_before_curve
                 self.previous_vertex = None
                 self.shared_loop = False
@@ -143,24 +169,43 @@ class SketchCursorV2(legacy._PrefixCursorV03):
 class CausalSketchGrammarV2(legacy.CausalGrammarV03):
     def _status(self, tokens):
         cursor = getattr(self, "cursor_class", SketchCursorV2)(tokens)
-        reader = getattr(self, "reader_class", legacy._ActionReaderV03)(cursor, self.bindings, self.action_offset,
-                self.profile_count, self.reference_count, self.feature_counts, incremental=True)
+        reader = getattr(self, "reader_class", legacy._ActionReaderV03)(
+            cursor,
+            self.bindings,
+            self.action_offset,
+            self.profile_count,
+            self.reference_count,
+            self.feature_counts,
+            incremental=True,
+        )
         actions = []
         try:
             self.bindings.check()
             while cursor.peek() != "<em>":
                 if cursor.peek() is None and reader.result_bodies is not None:
-                    raise legacy._DecisionRequired(legacy.NextDecisionV03("grammar", ("<em>",)))
+                    raise legacy._DecisionRequired(
+                        legacy.NextDecisionV03("grammar", ("<em>",))
+                    )
                 actions.append(reader.action())
             cursor.expect("<em>")
             if cursor.peek() is not None or reader.result_bodies is None:
                 cursor.fail("invalid final result bodies or trailing atoms")
             if reader.used_positions != {p.position for p in self.bindings.pointers}:
-                cursor.fail("binding supplied at an unused position", "reference_binding")
-            return legacy.PrefixStatusV03(tuple(actions), None, True, reader.result_bodies)
+                cursor.fail(
+                    "binding supplied at an unused position", "reference_binding"
+                )
+            return legacy.PrefixStatusV03(
+                tuple(actions), None, True, reader.result_bodies
+            )
         except legacy._PointerRequired as exc:
-            return legacy.PrefixStatusV03(tuple(actions), exc.decision, False, reader.result_bodies)
+            return legacy.PrefixStatusV03(
+                tuple(actions), exc.decision, False, reader.result_bodies
+            )
         except legacy._DecisionRequired as exc:
-            return legacy.PrefixStatusV03(tuple(actions), None, False, reader.result_bodies, exc.decision)
+            return legacy.PrefixStatusV03(
+                tuple(actions), None, False, reader.result_bodies, exc.decision
+            )
         except BindingErrorV02 as exc:
-            raise PointerParseError("reference_binding", cursor.position, str(exc)) from exc
+            raise PointerParseError(
+                "reference_binding", cursor.position, str(exc)
+            ) from exc

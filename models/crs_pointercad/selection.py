@@ -3,6 +3,7 @@
 Role inference is deliberately an allowlist. New compiler versions can attach an
 explicit SelectionRole to each logical slot, independently of position remapping.
 """
+
 from __future__ import annotations
 
 from collections import defaultdict
@@ -34,29 +35,54 @@ class SelectionRole:
         return self.semantics == "set" and self.unique
 
 
-def selection_role(operation: str, field_path: str, kind: str, action_id=0) -> SelectionRole:
+def selection_role(
+    operation: str, field_path: str, kind: str, action_id=0
+) -> SelectionRole:
     """Shared by certified source maps and live grammar roles (no GT needed)."""
     operation = str(operation).lower().replace("feature", "")
-    operation = {"<sf>": "fillet", "<sc>": "chamfer", "<sbool>": "boolean"}.get(operation, operation)
+    operation = {"<sf>": "fillet", "<sc>": "chamfer", "<sbool>": "boolean"}.get(
+        operation, operation
+    )
     kind = str(getattr(kind, "value", kind)).removeprefix("PTR_")
-    pair = re.fullmatch(r"(?:input_entities\.)?edge_sides\[(\d+)\]\.(edge|distance_one_face)", field_path)
+    pair = re.fullmatch(
+        r"(?:input_entities\.)?edge_sides\[(\d+)\]\.(edge|distance_one_face)",
+        field_path,
+    )
     if operation == "chamfer" and pair:
         # The pair is an ordered logical unit. Schema does not establish a
         # unique FACE constraint; neither component is independently shuffled.
         # The executor rejects duplicate seed EDGE references. The incident
         # FACE may legally repeat across distinct EDGE/FACE units.
         unique = kind == "EDGE" and pair[2] == "edge"
-        return SelectionRole(action_id, "input_entities.edge_sides", pair[2], kind,
-                             "paired", unique, int(pair[1]), pair[2])
+        return SelectionRole(
+            action_id,
+            "input_entities.edge_sides",
+            pair[2],
+            kind,
+            "paired",
+            unique,
+            int(pair[1]),
+            pair[2],
+        )
     match = re.fullmatch(r"(.+)\[(\d+)\]", field_path)
     root = match[1] if match else field_path
     unit = int(match[2]) if match else None
-    if kind == "EDGE" and operation in {"fillet", "chamfer"} and root in {"edges", "input_entities.edges"}:
+    if (
+        kind == "EDGE"
+        and operation in {"fillet", "chamfer"}
+        and root in {"edges", "input_entities.edges"}
+    ):
         return SelectionRole(action_id, root, "edges", kind, "set", True, unit)
-    if kind == "BODY" and operation == "boolean" and root in {"target_bodies", "tool_bodies"}:
+    if (
+        kind == "BODY"
+        and operation == "boolean"
+        and root in {"target_bodies", "tool_bodies"}
+    ):
         # Keep the schema's order; uniqueness is local to each role.
         return SelectionRole(action_id, root, root, kind, "ordered", True, unit)
-    return SelectionRole(action_id, root, root, kind, "ordered" if match else "single", False, unit)
+    return SelectionRole(
+        action_id, root, root, kind, "ordered" if match else "single", False, unit
+    )
 
 
 def role_from_spec(spec: Mapping[str, Any]) -> SelectionRole:
@@ -76,8 +102,13 @@ class SelectionState:
     Rebuild masks by key so storage permutation cannot change entity identity.
     No GT set is stored here: training observes GT prefix, decoding predictions.
     """
-    selected_keys: dict[tuple, set[Any]] = field(default_factory=lambda: defaultdict(set))
-    selected_rows: dict[tuple, list[int]] = field(default_factory=lambda: defaultdict(list))
+
+    selected_keys: dict[tuple, set[Any]] = field(
+        default_factory=lambda: defaultdict(set)
+    )
+    selected_rows: dict[tuple, list[int]] = field(
+        default_factory=lambda: defaultdict(list)
+    )
 
     topology: dict | None = None
     pair_edges: dict = field(default_factory=dict)
@@ -90,7 +121,8 @@ class SelectionState:
             breps = [breps]
         topology = {}
         for brep in breps:
-            if brep is None: continue
+            if brep is None:
+                continue
             for key, adjacent in zip(brep.edge_keys, brep.face_adjacency):
                 faces = frozenset(brep.face_keys[int(i)] for i in adjacent)
                 if key in topology and topology[key] != faces:
@@ -102,9 +134,21 @@ class SelectionState:
         return cls(topology=topology)
 
     def valid_mask(self, bank, role: SelectionRole, *, device=None, enabled=True):
-        selected = self.selected_keys.get(role.scope, set()) if enabled and role.unique else set()
-        valid = torch.tensor([entry.external_key not in selected for entry in bank], dtype=torch.bool, device=device)
-        if self.topology is not None and (role.semantics == "paired" or role.unordered) and role.kind == "EDGE":
+        selected = (
+            self.selected_keys.get(role.scope, set())
+            if enabled and role.unique
+            else set()
+        )
+        valid = torch.tensor(
+            [entry.external_key not in selected for entry in bank],
+            dtype=torch.bool,
+            device=device,
+        )
+        if (
+            self.topology is not None
+            and (role.semantics == "paired" or role.unordered)
+            and role.kind == "EDGE"
+        ):
             # CRS Fillet/Chamfer reconstruct all seeds on the first EDGE's
             # body. Scope to that decoded prefix owner; historical owners are
             # still available for the first selection. Never inspect future GT.
@@ -112,20 +156,44 @@ class SelectionState:
             if len(owners) > 1:
                 raise ValueError("Fillet/Chamfer EDGE list crosses body versions")
             if owners:
-                valid &= torch.tensor([entry.external_key.owner in owners for entry in bank], dtype=torch.bool, device=device)
-        if self.topology is not None and role.semantics == "paired" and role.kind == "FACE" and role.role == "distance_one_face":
+                valid &= torch.tensor(
+                    [entry.external_key.owner in owners for entry in bank],
+                    dtype=torch.bool,
+                    device=device,
+                )
+        if (
+            self.topology is not None
+            and role.semantics == "paired"
+            and role.kind == "FACE"
+            and role.role == "distance_one_face"
+        ):
             edge = self.pair_edges.get((role.action_id, role.list_id, role.unit_id))
             if edge is None:
-                raise ValueError("paired FACE must follow its EDGE in the same logical unit")
+                raise ValueError(
+                    "paired FACE must follow its EDGE in the same logical unit"
+                )
             incident = self.topology.get(edge)
             if incident:
-                valid &= torch.tensor([entry.external_key in incident for entry in bank], dtype=torch.bool, device=device)
+                valid &= torch.tensor(
+                    [entry.external_key in incident for entry in bank],
+                    dtype=torch.bool,
+                    device=device,
+                )
             else:
                 # Unknown loose-EDGE incidence: same-owner FACE fallback. Never
                 # widen a known incident set or use the teacher FACE as a hint.
-                valid &= torch.tensor([getattr(entry.external_key, 'owner', None) == edge.owner for entry in bank], dtype=torch.bool, device=device)
+                valid &= torch.tensor(
+                    [
+                        getattr(entry.external_key, "owner", None) == edge.owner
+                        for entry in bank
+                    ],
+                    dtype=torch.bool,
+                    device=device,
+                )
             if not bool(valid.any()):
-                raise ValueError("paired EDGE has no eligible FACE in the certified bank")
+                raise ValueError(
+                    "paired EDGE has no eligible FACE in the certified bank"
+                )
         return valid
 
     def mask_scores(self, scores, bank, role, *, enabled=True):
@@ -163,7 +231,14 @@ def teacher_order(specs, *, randomize=False, generator=None):
             # An expanded semantic unit may own multiple flat markers. Keep
             # its existing order until the compiler supplies unit boundaries.
             continue
-        targets = [{k: result[i][k] for k in ("target_index", "target_key", "teacher_candidate_key") if k in result[i]} for i in indices]
+        targets = [
+            {
+                k: result[i][k]
+                for k in ("target_index", "target_key", "teacher_candidate_key")
+                if k in result[i]
+            }
+            for i in indices
+        ]
         order = torch.randperm(len(indices), generator=generator).tolist()
         for i, j in zip(indices, order):
             for k in ("target_index", "target_key", "teacher_candidate_key"):
@@ -172,7 +247,9 @@ def teacher_order(specs, *, randomize=False, generator=None):
     return result
 
 
-def teacher_masks(specs, banks, *, no_repeat=False, remaining_set=False, breps=None, topology=False):
+def teacher_masks(
+    specs, banks, *, no_repeat=False, remaining_set=False, breps=None, topology=False
+):
     """Online supervision: labels may see full GT; causal masks see prefix only."""
     if len(specs) != len(banks):
         raise ValueError("pointer specs and banks must align")
@@ -185,7 +262,9 @@ def teacher_masks(specs, banks, *, no_repeat=False, remaining_set=False, breps=N
         targets.append(key)
         if role.unordered and remaining_set:
             if key in groups[role.scope]:
-                raise ValueError("GT unique selection list contains duplicate CandidateKey")
+                raise ValueError(
+                    "GT unique selection list contains duplicate CandidateKey"
+                )
             groups[role.scope].add(key)
     state = SelectionState.with_topology(breps, topology)
     valid_masks, positives, multi = [], [], []
@@ -196,10 +275,16 @@ def teacher_masks(specs, banks, *, no_repeat=False, remaining_set=False, breps=N
         valid = state.valid_mask(bank, role, enabled=no_repeat or is_multi)
         if spec.get("topology_valid_mask") is not None:
             valid &= spec["topology_valid_mask"].to(valid.device)
-        keys = groups[role.scope] - state.selected_keys.get(role.scope, set()) if is_multi else {key}
+        keys = (
+            groups[role.scope] - state.selected_keys.get(role.scope, set())
+            if is_multi
+            else {key}
+        )
         positive = bank.positive_mask(keys)
         if int(positive.sum()) != len(keys) or bool((positive & ~valid).any()):
-            raise ValueError("remaining GT targets must be present and legal in the current bank")
+            raise ValueError(
+                "remaining GT targets must be present and legal in the current bank"
+            )
         valid_masks.append(valid)
         positives.append(positive)
         multi.append(is_multi)
@@ -220,10 +305,16 @@ def remaining_set_loss(logits, positives, valid_masks, multi_slots, *, objective
     if not len(logits) == len(positives) == len(valid_masks) == len(multi_slots):
         raise ValueError("loss slots must align")
     losses = []
-    for scores, positive, valid, multi in zip(logits, positives, valid_masks, multi_slots):
+    for scores, positive, valid, multi in zip(
+        logits, positives, valid_masks, multi_slots
+    ):
         valid = valid.to(scores.device)
         positive = positive.to(scores.device)
-        if positive.shape != scores.shape or valid.shape != scores.shape or bool((positive & ~valid).any()):
+        if (
+            positive.shape != scores.shape
+            or valid.shape != scores.shape
+            or bool((positive & ~valid).any())
+        ):
             raise ValueError("invalid pointer supervision masks")
         y, x = positive[valid], scores[valid].float()
         if not bool(y.any()) or not bool(torch.isfinite(x).all()):
@@ -241,7 +332,11 @@ def remaining_set_loss(logits, positives, valid_masks, multi_slots, *, objective
             if int(y.sum()) != 1:
                 raise ValueError("ordered/single slot requires one positive")
             losses.append(F.cross_entropy(x[None], y.nonzero().flatten()))
-    return (torch.stack(losses).mean(), len(losses)) if losses else (torch.zeros((), requires_grad=True), 0)
+    return (
+        (torch.stack(losses).mean(), len(losses))
+        if losses
+        else (torch.zeros((), requires_grad=True), 0)
+    )
 
 
 def configure_pointer(model, mode="P0", *, random_order=False, objective="bce"):

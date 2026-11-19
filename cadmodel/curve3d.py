@@ -280,11 +280,15 @@ class Arc3D(Curve3D):
 
         if angle_with_start < angle_with_end:
             if angle_with_start > tolerance:
-                raise ValueError("Angle between ref_vec and start_vec is too large and inconsistent")
+                raise ValueError(
+                    "Angle between ref_vec and start_vec is too large and inconsistent"
+                )
             is_counter_clockwise = True
         else:
             if angle_with_end > tolerance:
-                raise ValueError("Angle between ref_vec and end_vec is too large and inconsistent")
+                raise ValueError(
+                    "Angle between ref_vec and end_vec is too large and inconsistent"
+                )
             is_counter_clockwise = False
 
         return Arc3D(
@@ -518,11 +522,15 @@ class EllipseArc3D(Curve3D):
 
         if angle_with_start < angle_with_end:
             if angle_with_start > tolerance:
-                raise ValueError("Angle between ref_vec and start_vec is too large and inconsistent")
+                raise ValueError(
+                    "Angle between ref_vec and start_vec is too large and inconsistent"
+                )
             is_counter_clockwise = True
         else:
             if angle_with_end > tolerance:
-                raise ValueError("Angle between ref_vec and end_vec is too large and inconsistent")
+                raise ValueError(
+                    "Angle between ref_vec and end_vec is too large and inconsistent"
+                )
             is_counter_clockwise = False
 
         return EllipseArc3D(

@@ -1,22 +1,50 @@
 """Assemble final decisions from persisted evidence; does not execute experiments."""
-import json,subprocess,os,datetime,statistics
-from pathlib import Path
-R=Path('/mnt/afs/L202500475/experiment/pre500k-contract-freeze-20261103');W=Path(__file__).resolve().parents[1];A=Path('/mnt/aoss/cad-mllm-stageone/handoffs/pre500k-contract-freeze-20261103')
-commit=subprocess.check_output(['git','rev-parse','HEAD'],cwd=W,env=dict(os.environ,GIT_CONFIG_GLOBAL=str(R/'gitconfig')),text=True).strip()
-st=json.load(open(R/'metrics/stability-summary.json'));co=json.load(open(R/'experiment/compiler-01/complete.json'));cp=json.load(open(R/'metrics/checkpoint-final.json'));release=json.load(open(R/'metrics/data-release.json'))
-assert sum(x['updates'] for x in st.values())==48 and all(x['complete'] for x in st.values())
-comparisons=[]
-for arm in ['S0','S1','S2']:
- v=st[arm]['metrics']['step60/heldout'];train=st[arm]['metrics']['step60/train']['coordinates'];ordinary=train['record_means']['cadevolve-100k-4c56e440abf1498e6603f276'];comparisons.append(f"| {arm} | 12 | {ordinary:.6f} | {v['coordinates']['record_macro_mae']:.6f} | {v['coordinates']['site_micro_mae']:.6f} |")
-comparison='\n'.join(comparisons);roles=st['S2']['metrics']['step72/heldout'];roletable='\n'.join(f"| {k} | {v['sites']} | {v['prediction_mean']:.6g} | {v['prediction_variance']:.6g} | {v['mean_loss']:.6g} | {v['site_micro_mae']:.6g} |" for k,v in roles.items() if 'sites' in v)
-operation={}
-for row in co['reports']:
- for op,n in row['operation_histogram'].items():
-  if op not in operation:operation[op]=(row['identity'][1],n)
-optable='\n'.join(f'| {op} | {sample} | {n} | PASS |' for op,(sample,n) in sorted(operation.items()))
-numdoc=f'''# Numeric stability — bounded result, not a long-run guarantee
 
-Common actual checkpoint: `{cp['common_start']}` (Joint48 exists, model and optimizer read). All arms use the same exact12-entry schedule, heldout2 real records, AdamW moments/step, seed20261103 for old48 without RNG, new operation target contract and clipping. Earlier Numeric50, Joint60 and P0/P1/P2 were not rerun. New updates: S0=12, S1=12, S2=24 (18+6 same-optimizer resume), total48≤60. S2 follows original48→66→72; it never merges independent models.
+import json, subprocess, os, datetime, statistics
+from pathlib import Path
+
+R = Path("/mnt/afs/L202500475/experiment/pre500k-contract-freeze-20261103")
+W = Path(__file__).resolve().parents[1]
+A = Path("/mnt/aoss/cad-mllm-stageone/handoffs/pre500k-contract-freeze-20261103")
+commit = subprocess.check_output(
+    ["git", "rev-parse", "HEAD"],
+    cwd=W,
+    env=dict(os.environ, GIT_CONFIG_GLOBAL=str(R / "gitconfig")),
+    text=True,
+).strip()
+st = json.load(open(R / "metrics/stability-summary.json"))
+co = json.load(open(R / "experiment/compiler-01/complete.json"))
+cp = json.load(open(R / "metrics/checkpoint-final.json"))
+release = json.load(open(R / "metrics/data-release.json"))
+assert sum(x["updates"] for x in st.values()) == 48 and all(
+    x["complete"] for x in st.values()
+)
+comparisons = []
+for arm in ["S0", "S1", "S2"]:
+    v = st[arm]["metrics"]["step60/heldout"]
+    train = st[arm]["metrics"]["step60/train"]["coordinates"]
+    ordinary = train["record_means"]["cadevolve-100k-4c56e440abf1498e6603f276"]
+    comparisons.append(
+        f"| {arm} | 12 | {ordinary:.6f} | {v['coordinates']['record_macro_mae']:.6f} | {v['coordinates']['site_micro_mae']:.6f} |"
+    )
+comparison = "\n".join(comparisons)
+roles = st["S2"]["metrics"]["step72/heldout"]
+roletable = "\n".join(
+    f"| {k} | {v['sites']} | {v['prediction_mean']:.6g} | {v['prediction_variance']:.6g} | {v['mean_loss']:.6g} | {v['site_micro_mae']:.6g} |"
+    for k, v in roles.items()
+    if "sites" in v
+)
+operation = {}
+for row in co["reports"]:
+    for op, n in row["operation_histogram"].items():
+        if op not in operation:
+            operation[op] = (row["identity"][1], n)
+optable = "\n".join(
+    f"| {op} | {sample} | {n} | PASS |" for op, (sample, n) in sorted(operation.items())
+)
+numdoc = f"""# Numeric stability — bounded result, not a long-run guarantee
+
+Common actual checkpoint: `{cp["common_start"]}` (Joint48 exists, model and optimizer read). All arms use the same exact12-entry schedule, heldout2 real records, AdamW moments/step, seed20261103 for old48 without RNG, new operation target contract and clipping. Earlier Numeric50, Joint60 and P0/P1/P2 were not rerun. New updates: S0=12, S1=12, S2=24 (18+6 same-optimizer resume), total48≤60. S2 follows original48→66→72; it never merges independent models.
 
 S0: every trainable lr1e-4. S1: only Scalar Head/NumericEncoder lr1e-5, other lr1e-4. S2: only LoRA lr1e-5, all other trainables lr1e-4. No simultaneous loss-weight/feedback/architecture changes. Full matched12-step comparison:
 
@@ -47,12 +75,12 @@ CP Count causal range validity100%, exact0/2; Knot Count range validity100%, exa
 
 Train positive lengths11 sites (one ordinary radius and10 Chamfer distances) remain strictly positive/finite. No heldout-radius fixture exists in these two heldout actions, so no heldout Radius accuracy claim. Per-role means/variance/loss, numeric gradient norms and update magnitudes at every checkpoint are in `metrics/stability-summary.json` and raw numeric JSON files.
 
-Scalar head48→72 parameter delta norms: `{cp['scalar_head_delta_norm_from_step48']}`. Per-step numeric/encoder/backbone norms are raw pre-clip diagnostics; all losses/gradients finite, clipped globally to1. These norms are not independently treated as causal proof. Selected checkpoint includes model+optimizer+RNG. Actual66 restore compared all555 optimizer states/moments and performed a finite zero-update backward; subsequent6 updates resumed successfully and reproduced the step66 evaluation exactly.
+Scalar head48→72 parameter delta norms: `{cp["scalar_head_delta_norm_from_step48"]}`. Per-step numeric/encoder/backbone norms are raw pre-clip diagnostics; all losses/gradients finite, clipped globally to1. These norms are not independently treated as causal proof. Selected checkpoint includes model+optimizer+RNG. Actual66 restore compared all555 optimizer states/moments and performed a finite zero-update backward; subsequent6 updates resumed successfully and reproduced the step66 evaluation exactly.
 
 Outcome: select LoRA1e-5, Scalar/NumericEncoder/other1e-4; no new architecture. Compiler/production readiness does not depend on these accuracy values. Full training launch remains separate: compiled published data and resource admission for39,641-token actions are pending. If phase oscillation remains unacceptable in the full training preflight, the smallest isolated follow-up is2–3 optimizer updates with the same S2 rates but accumulation across a complete mixed task cycle; compare the same fixed sites. Do not change LR/loss/feedback simultaneously or reopen a large architecture search.
-'''
-(R/'NUMERIC_STABILITY.md').write_text(numdoc)
-report=f'''# Pre500K contract freeze — final decisions
+"""
+(R / "NUMERIC_STABILITY.md").write_text(numdoc)
+report = f"""# Pre500K contract freeze — final decisions
 
 | Decision | Status | Evidence / remaining condition |
 |---|---|---|
@@ -96,14 +124,32 @@ Shared-hidden drift, not direct scalar-head movement alone, dominates the observ
 
 ## Durable trajectory and data
 
-Selected AFS checkpoint `{cp['afs']}`; AOSS `{cp['aoss']}`. Stored step72, original48+24 this session, model/optimizer/RNG together. AOSS torch.load and actual scalar tensor readback passed. Raw model training code: S0/S1 `07a7b13`; S2 initial18 `4f86aa5` (the launch argument was symbolic HEAD, resolved in `experiments/S2/launch.json`); continuation6 `{cp['checkpoint_code_commit']}`. Final compiler/packaging changes do not rewrite checkpoint weights. No full model weights in delivery archive.
+Selected AFS checkpoint `{cp["afs"]}`; AOSS `{cp["aoss"]}`. Stored step72, original48+24 this session, model/optimizer/RNG together. AOSS torch.load and actual scalar tensor readback passed. Raw model training code: S0/S1 `07a7b13`; S2 initial18 `4f86aa5` (the launch argument was symbolic HEAD, resolved in `experiments/S2/launch.json`); continuation6 `{cp["checkpoint_code_commit"]}`. Final compiler/packaging changes do not rewrite checkpoint weights. No full model weights in delivery archive.
 
 Data read-only receipt: `metrics/data-release.json`; v3 staged41285 Train records/500018 actions,Val768,Test1536;167 shards/24.410GB. Proposed release unavailable;v2 complete.json remains active. No publication was performed here.
 
 Next sequence: independent Data Session publishes v3; then execute the prepared production command in COMPILER_HANDOFF.md. Training launch follows compiled data availability and a resource-appropriate long-action admission check, with S2 rates and fixed-site drift monitoring. No free-STEP prerequisite and no new architectural study.
-'''
+"""
 # Give the comparison table its explicit header in REPORT as well.
-report=report.replace('\n'+comparison+'\n','\n| Arm | New updates | Ordinary mean(m) | Heldout macro MAE(m) | Heldout micro MAE(m) |\n|---|---:|---:|---:|---:|\n'+comparison+'\n')
-(R/'REPORT.md').write_text(report)
-(R/'commits.txt').write_text('BASE 6ba19c34295c45f2ccdd29260eafe3ab3155ea75\n'+subprocess.check_output(['git','log','--format=%H %s','6ba19c34295c45f2ccdd29260eafe3ab3155ea75..HEAD'],cwd=W,env=dict(os.environ,GIT_CONFIG_GLOBAL=str(R/'gitconfig')),text=True))
-print(commit,'report written')
+report = report.replace(
+    "\n" + comparison + "\n",
+    "\n| Arm | New updates | Ordinary mean(m) | Heldout macro MAE(m) | Heldout micro MAE(m) |\n|---|---:|---:|---:|---:|\n"
+    + comparison
+    + "\n",
+)
+(R / "REPORT.md").write_text(report)
+(R / "commits.txt").write_text(
+    "BASE 6ba19c34295c45f2ccdd29260eafe3ab3155ea75\n"
+    + subprocess.check_output(
+        [
+            "git",
+            "log",
+            "--format=%H %s",
+            "6ba19c34295c45f2ccdd29260eafe3ab3155ea75..HEAD",
+        ],
+        cwd=W,
+        env=dict(os.environ, GIT_CONFIG_GLOBAL=str(R / "gitconfig")),
+        text=True,
+    )
+)
+print(commit, "report written")

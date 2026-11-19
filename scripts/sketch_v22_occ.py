@@ -1,4 +1,6 @@
 """v2.2 scoped OCC constructor: only exactly equal knots share multiplicity."""
+
+
 def _make_nurbs_edge(curve, point_transform):
     import cadquery as cq
     from OCP.BRepBuilderAPI import BRepBuilderAPI_MakeEdge
@@ -10,7 +12,9 @@ def _make_nurbs_edge(curve, point_transform):
     control_points = [point_transform(point) for point in curve["control_points"]]
     poles = TColgp_Array1OfPnt(1, len(control_points))
     weights = TColStd_Array1OfReal(1, len(control_points))
-    for index, (point, weight) in enumerate(zip(control_points, curve["weights"]), start=1):
+    for index, (point, weight) in enumerate(
+        zip(control_points, curve["weights"]), start=1
+    ):
         poles.SetValue(index, gp_Pnt(point.x, point.y, point.z))
         weights.SetValue(index, float(weight))
 
@@ -26,7 +30,9 @@ def _make_nurbs_edge(curve, point_transform):
 
     knots = TColStd_Array1OfReal(1, len(distinct_knots))
     mults = TColStd_Array1OfInteger(1, len(distinct_knots))
-    for index, (knot, multiplicity) in enumerate(zip(distinct_knots, multiplicities), start=1):
+    for index, (knot, multiplicity) in enumerate(
+        zip(distinct_knots, multiplicities), start=1
+    ):
         knots.SetValue(index, knot)
         mults.SetValue(index, multiplicity)
 
@@ -43,4 +49,5 @@ def _make_nurbs_edge(curve, point_transform):
 
 def install_exact_knot_constructor():
     from cadquery2crs.crs.geometry import curves
+
     curves._make_nurbs_edge = _make_nurbs_edge

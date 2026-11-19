@@ -18,7 +18,6 @@ from .profile import Profile, Curve, Line, Circle, Arc
 
 
 class Sketch(object):
-
     def __init__(
         self,
         profile_data: dict[str, Profile],

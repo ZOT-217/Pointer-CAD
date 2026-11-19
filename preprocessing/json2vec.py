@@ -70,7 +70,9 @@ def multiprocessing(arguments):
 def main():
     parser = argparse.ArgumentParser(description="Process command-line arguments")
 
-    parser.add_argument("-c", "--chunk", type=int, default=0, help="Chunk index (default: 0)")
+    parser.add_argument(
+        "-c", "--chunk", type=int, default=0, help="Chunk index (default: 0)"
+    )
     parser.add_argument(
         "--input_dir",
         type=str,
@@ -141,7 +143,9 @@ def main():
                     proc.join(timeout=0)
                     if proc.is_alive():
                         if time.time() - start_time > args.timeout:
-                            tqdm.write(f"Task timeout, terminating process PID {proc.pid}")
+                            tqdm.write(
+                                f"Task timeout, terminating process PID {proc.pid}"
+                            )
                             proc.terminate()
                             proc.join()
                             pbar.update(1)

@@ -1,4 +1,5 @@
 """Mocked neural decisions through the real Python 3.11 CAD execution loop."""
+
 from __future__ import annotations
 
 import gzip
@@ -16,25 +17,46 @@ from models.crs_pointercad import CRSExpandedPointerCAD
 from models.crs_pointercad.brep_bridge import FrozenCandidateKey, load_prepared_state
 from models.crs_pointercad.contracts import PointerType
 from models.crs_pointercad.inference_v06 import (
-    CadWorkerClient, GenerationFailure, ModelPredictorV06, continue_from_state, image_to_cad,
+    CadWorkerClient,
+    GenerationFailure,
+    ModelPredictorV06,
+    continue_from_state,
+    image_to_cad,
 )
-from models.crs_pointercad.native_v06 import CertifiedPointerV06Corpus, load_v06_selection
+from models.crs_pointercad.native_v06 import (
+    CertifiedPointerV06Corpus,
+    load_v06_selection,
+)
 from scripts.train_pointer_v05_scaleup import uvnet_bn_batch_stats
 
 
 ROOT = Path(__file__).resolve().parents[1]
-B3 = Path(os.environ.get(
-    "POINTER_V06_B3_SOURCE",
-    "/mnt/afs/L202500475/outputs/data/legacy/worktree-artifacts/cadquery2crs-b3-v06-crs-byte-identity-20261021"))
-CAD_PYTHON = Path(os.environ.get("POINTER_V06_CAD_PYTHON", "/root/miniconda/envs/cadquery2crs/bin/python"))
-CRS = Path(os.environ.get("POINTER_V06_ARCHIVED_CRS",
-    "/mnt/aoss/cad-e2e-sample-smoke-20261017/dataset/train/"
-    "ADSKAILab-Zero-To-CAD-100k__acacc66f794b478f__arrow-row__train__03000__"
-    "e86febc6-b98b-9354-b445-084b62c011b5/variants/000-v000/representations/crs.json"))
+B3 = Path(
+    os.environ.get(
+        "POINTER_V06_B3_SOURCE",
+        "/mnt/afs/L202500475/outputs/data/legacy/worktree-artifacts/cadquery2crs-b3-v06-crs-byte-identity-20261021",
+    )
+)
+CAD_PYTHON = Path(
+    os.environ.get(
+        "POINTER_V06_CAD_PYTHON", "/root/miniconda/envs/cadquery2crs/bin/python"
+    )
+)
+CRS = Path(
+    os.environ.get(
+        "POINTER_V06_ARCHIVED_CRS",
+        "/mnt/aoss/cad-e2e-sample-smoke-20261017/dataset/train/"
+        "ADSKAILab-Zero-To-CAD-100k__acacc66f794b478f__arrow-row__train__03000__"
+        "e86febc6-b98b-9354-b445-084b62c011b5/variants/000-v000/representations/crs.json",
+    )
+)
 FIXTURE = ROOT / "tests/fixtures/pointer_v06_b3_17_action.json.gz"
-SMOKE_SELECTION = Path(os.environ.get(
-    "POINTER_V06_SMOKE_SELECTION",
-    "/mnt/afs/L202500475/experiment/pointer-v06-b4-train2k-20261021/data-smoke/selection.json"))
+SMOKE_SELECTION = Path(
+    os.environ.get(
+        "POINTER_V06_SMOKE_SELECTION",
+        "/mnt/afs/L202500475/experiment/pointer-v06-b4-train2k-20261021/data-smoke/selection.json",
+    )
+)
 FRAME3 = [0.25, -0.5, 0.75, 1, 0, 0, 0, 1, 0, 0, 0, 1]
 
 
@@ -85,7 +107,9 @@ class ScriptedPredictor:
         return atom
 
     def pointer(self, kind, role):
-        action_index = next(index for index, stream in self.streams.items() if stream is self.current)
+        action_index = next(
+            index for index, stream in self.streams.items() if stream is self.current
+        )
         target = self.pointer_targets[action_index][self.pointer_offset]
         self.pointer_offset += 1
         assert target["kind"] == kind
@@ -102,49 +126,96 @@ def _fixture(root_ordinal="1"):
     supervision = json.loads(gzip.decompress(FIXTURE.read_bytes()))
     tokens = supervision["command"]["tokens"]
     boundaries = supervision["command"]["action_boundaries"]
-    first = tuple(tokens[boundaries[0]["start"]:boundaries[0]["end"]])
-    second = tuple(tokens[boundaries[1]["start"]:boundaries[1]["end"]])
+    first = tuple(tokens[boundaries[0]["start"] : boundaries[0]["end"]])
+    second = tuple(tokens[boundaries[1]["start"] : boundaries[1]["end"]])
     assert first[-1] == second[-1] == "<es>"
-    second = (*second[:-1], "<result_bodies>", "<iv>", root_ordinal,
-              "<results_end>", "<es>", "<em>")
-    pointers = {index: [row for row in supervision["pointer_targets"] if row["action_index"] == index]
-                for index in (0, 1)}
+    second = (
+        *second[:-1],
+        "<result_bodies>",
+        "<iv>",
+        root_ordinal,
+        "<results_end>",
+        "<es>",
+        "<em>",
+    )
+    pointers = {
+        index: [
+            row
+            for row in supervision["pointer_targets"]
+            if row["action_index"] == index
+        ]
+        for index in (0, 1)
+    }
     return {0: first, 1: second}, pointers
 
 
-@pytest.mark.skipif(not CRS.is_file() or not CAD_PYTHON.is_file(), reason="small archived CAD fixture unavailable")
-def test_image_to_cad_and_continuation_share_scripted_decoder_and_execute_real_cad(tmp_path):
+@pytest.mark.skipif(
+    not CRS.is_file() or not CAD_PYTHON.is_file(),
+    reason="small archived CAD fixture unavailable",
+)
+def test_image_to_cad_and_continuation_share_scripted_decoder_and_execute_real_cad(
+    tmp_path,
+):
     streams, pointers = _fixture()
     images = ["mock-image"] * 8
-    full = image_to_cad(images, tmp_path / "from-images", predictor=ScriptedPredictor(streams, pointers),
-                        cad_python=CAD_PYTHON, b3_source=B3, max_actions=3, grammar_runtime="cached")
+    full = image_to_cad(
+        images,
+        tmp_path / "from-images",
+        predictor=ScriptedPredictor(streams, pointers),
+        cad_python=CAD_PYTHON,
+        b3_source=B3,
+        max_actions=3,
+        grammar_runtime="cached",
+    )
     assert full.success, full.failure
     assert full.last_committed_state["action_index"] == 2
     assert full.result_bodies == ("body_000001",)
     assert Path(full.step_path).is_file() and Path(full.step_path).stat().st_size > 0
     generated = json.loads(Path(full.crs_path).read_text())
-    assert [item["type"] for item in generated["sequence"]] == ["Sketch", "RevolveFeature"]
+    assert [item["type"] for item in generated["sequence"]] == [
+        "Sketch",
+        "RevolveFeature",
+    ]
     assert generated["result_bodies"] == [{"body": "body_000001"}]
     assert len(full.actions[1]["pointers"]) == 2
     assert full.actions[1]["pointers"][0]["role"] == "profiles[0]"
 
-    continuation = continue_from_state(images, CRS, tmp_path / "continue", prefix_actions=1,
-                                       predictor=ScriptedPredictor({1: streams[1]}, {1: pointers[1]}),
-                                       cad_python=CAD_PYTHON, b3_source=B3, max_actions=2, grammar_runtime="cached")
+    continuation = continue_from_state(
+        images,
+        CRS,
+        tmp_path / "continue",
+        prefix_actions=1,
+        predictor=ScriptedPredictor({1: streams[1]}, {1: pointers[1]}),
+        cad_python=CAD_PYTHON,
+        b3_source=B3,
+        max_actions=2,
+        grammar_runtime="cached",
+    )
     assert continuation.success, continuation.failure
     assert continuation.last_committed_state["action_index"] == 2
     assert continuation.result_bodies == full.result_bodies
     resumed = json.loads(Path(continuation.crs_path).read_text())
-    assert [item["type"] for item in resumed["sequence"]] == ["Sketch", "RevolveFeature"]
+    assert [item["type"] for item in resumed["sequence"]] == [
+        "Sketch",
+        "RevolveFeature",
+    ]
     assert Path(continuation.step_path).is_file()
 
 
-@pytest.mark.skipif(not CRS.is_file() or not CAD_PYTHON.is_file(), reason="small archived CAD fixture unavailable")
+@pytest.mark.skipif(
+    not CRS.is_file() or not CAD_PYTHON.is_file(),
+    reason="small archived CAD fixture unavailable",
+)
 def test_invalid_predicted_final_root_returns_last_committed_sketch(tmp_path):
     streams, pointers = _fixture(root_ordinal="999")
-    result = image_to_cad(["mock-image"] * 8, tmp_path,
-                          predictor=ScriptedPredictor(streams, pointers),
-                          cad_python=CAD_PYTHON, b3_source=B3, max_actions=3)
+    result = image_to_cad(
+        ["mock-image"] * 8,
+        tmp_path,
+        predictor=ScriptedPredictor(streams, pointers),
+        cad_python=CAD_PYTHON,
+        b3_source=B3,
+        max_actions=3,
+    )
     assert not result.success
     assert result.failure["code"] == "invalid_result_root"
     assert result.last_committed_state["action_index"] == 1
@@ -165,8 +236,11 @@ def test_record_routing_matches_current_structured_head_sites():
 
 class _TinyTokenizer:
     def __init__(self):
-        self.tokens = {"<edge_ptr>": (10, 11, 12), "<face_ptr>": (13, 14, 15),
-                       "<frame>": (16, 17)}
+        self.tokens = {
+            "<edge_ptr>": (10, 11, 12),
+            "<face_ptr>": (13, 14, 15),
+            "<frame>": (16, 17),
+        }
         self.next_id = 40
 
     def __call__(self, atom, *, add_special_tokens=False):
@@ -240,8 +314,11 @@ class _TinyModel(nn.Module):
 def _tiny_predictor():
     labels = json.loads(gzip.decompress(FIXTURE.read_bytes()))["grammar_vocabulary"]
     model = _TinyModel(labels)
-    processor = SimpleNamespace(tokenizer=_TinyTokenizer(), image_processor=object(),
-                                apply_chat_template=lambda *args, **kwargs: "unused")
+    processor = SimpleNamespace(
+        tokenizer=_TinyTokenizer(),
+        image_processor=object(),
+        apply_chat_template=lambda *args, **kwargs: "unused",
+    )
     predictor = ModelPredictorV06(model, processor, labels, max_qwen_tokens=128)
     predictor.prefix_ids = [1, 2]
     predictor.prefix_embeddings = torch.zeros((1, 2, 4))
@@ -253,25 +330,42 @@ def _tiny_predictor():
 
 
 @pytest.mark.parametrize("decoder_numerics", ("checkpoint", "fp32-eager"))
-def test_action_local_cache_matches_qwen_mrope_heads_and_pointer_feedback(decoder_numerics):
+def test_action_local_cache_matches_qwen_mrope_heads_and_pointer_feedback(
+    decoder_numerics,
+):
     from transformers import Qwen2_5_VLConfig
     from transformers.models.qwen2_5_vl.modeling_qwen2_5_vl import Qwen2_5_VLModel
     from models.crs_pointercad.inference_v06 import InferenceTelemetry
-    from scripts.check_pointer_v06_cache import CacheInputAudit, configure_decoder_numerics
+    from scripts.check_pointer_v06_cache import (
+        CacheInputAudit,
+        configure_decoder_numerics,
+    )
 
     torch.manual_seed(23)
     reference, model = _tiny_predictor()
-    config = Qwen2_5_VLConfig(vocab_size=128, hidden_size=32, intermediate_size=64,
-                            num_hidden_layers=2, num_attention_heads=4, num_key_value_heads=2,
-                            rope_scaling={"type": "default", "mrope_section": [2, 1, 1]},
-                            attention_dropout=0.0)
+    config = Qwen2_5_VLConfig(
+        vocab_size=128,
+        hidden_size=32,
+        intermediate_size=64,
+        num_hidden_layers=2,
+        num_attention_heads=4,
+        num_key_value_heads=2,
+        rope_scaling={"type": "default", "mrope_section": [2, 1, 1]},
+        attention_dropout=0.0,
+    )
     model.base_model = Qwen2_5_VLModel(config).eval()
-    configure_decoder_numerics(SimpleNamespace(base_model=SimpleNamespace(model=model.base_model)), decoder_numerics)
+    configure_decoder_numerics(
+        SimpleNamespace(base_model=SimpleNamespace(model=model.base_model)),
+        decoder_numerics,
+    )
     model.grammar_head = nn.Linear(32, len(reference.grammar))
     model.numeric_heads.scalar = nn.Linear(32, 1)
     model.numeric_heads.records["FRAME3"] = nn.Linear(32, 12)
     model.feedback_for = lambda *_args: torch.arange(32).float() / 32
-    model.query_heads.score = lambda hidden, _bank, _kind: torch.stack((hidden[0] - 100, hidden[0] + 100))
+    model.query_heads.score = lambda hidden, _bank, _kind: torch.stack(
+        (hidden[0] - 100, hidden[0] + 100)
+    )
+
     def positions(ids, _mask, _grid):
         # Nontrivial three-axis visual prefix, followed by ordinary text MRoPE.
         result = torch.arange(ids.shape[1]).view(1, 1, -1).expand(3, 1, -1).clone()
@@ -282,10 +376,14 @@ def test_action_local_cache_matches_qwen_mrope_heads_and_pointer_feedback(decode
     def forward(embeddings, mask, pos, **kwargs):
         if "cache_position" in kwargs:
             offsets = kwargs["cache_position"]
-            assert offsets.tolist() == list(range(mask.shape[1] - embeddings.shape[1], mask.shape[1]))
+            assert offsets.tolist() == list(
+                range(mask.shape[1] - embeddings.shape[1], mask.shape[1])
+            )
             full_positions = positions(torch.zeros_like(mask), mask, None)
             assert torch.equal(pos, full_positions[..., offsets])
-        return model.base_model(inputs_embeds=embeddings, attention_mask=mask, position_ids=pos, **kwargs)
+        return model.base_model(
+            inputs_embeds=embeddings, attention_mask=mask, position_ids=pos, **kwargs
+        )
 
     model._vlm_position_ids = positions
     model._backbone_forward = forward
@@ -293,9 +391,12 @@ def test_action_local_cache_matches_qwen_mrope_heads_and_pointer_feedback(decode
     cached.model = model
     cached.use_cache = True
     for predictor in (reference, cached):
-        predictor.prefix_embeddings = model.base_model.get_input_embeddings()(torch.tensor([[1, 2]]))
+        predictor.prefix_embeddings = model.base_model.get_input_embeddings()(
+            torch.tensor([[1, 2]])
+        )
         predictor.telemetry = InferenceTelemetry(torch.device("cpu"))
     audit = CacheInputAudit()
+
     def compare():
         actual = audit.hidden(cached, atol=2e-6, rtol=2e-5)
         expected = audit.hidden(reference, atol=2e-6, rtol=2e-5)
@@ -306,15 +407,30 @@ def test_action_local_cache_matches_qwen_mrope_heads_and_pointer_feedback(decode
             assert extension["previous_inputs_unchanged"]
             assert extension["previous_terminal_hidden"]["allclose"]
         torch.testing.assert_close(actual, expected, atol=2e-6, rtol=2e-5)
-        torch.testing.assert_close(model.grammar_head(actual), model.grammar_head(expected), atol=2e-6, rtol=2e-5)
-        torch.testing.assert_close(model.numeric_heads.scalar(actual), model.numeric_heads.scalar(expected),
-                                   atol=2e-6, rtol=2e-5)
-        torch.testing.assert_close(model.numeric_heads.records["FRAME3"](actual),
-                                   model.numeric_heads.records["FRAME3"](expected), atol=2e-6, rtol=2e-5)
+        torch.testing.assert_close(
+            model.grammar_head(actual),
+            model.grammar_head(expected),
+            atol=2e-6,
+            rtol=2e-5,
+        )
+        torch.testing.assert_close(
+            model.numeric_heads.scalar(actual),
+            model.numeric_heads.scalar(expected),
+            atol=2e-6,
+            rtol=2e-5,
+        )
+        torch.testing.assert_close(
+            model.numeric_heads.records["FRAME3"](actual),
+            model.numeric_heads.records["FRAME3"](expected),
+            atol=2e-6,
+            rtol=2e-5,
+        )
 
     compare()  # Native/visual prefix prefill.
     for predictor in (reference, cached):
-        predictor._append_atom("<edge_ptr>")  # Three subtokens, all without its feedback.
+        predictor._append_atom(
+            "<edge_ptr>"
+        )  # Three subtokens, all without its feedback.
     compare()
     before = cached._hidden().clone()
     for predictor in (reference, cached):
@@ -340,7 +456,9 @@ def test_action_local_cache_matches_qwen_mrope_heads_and_pointer_feedback(decode
     # A second predicted pointer feedback accumulates only on later tokens.
     for predictor in (reference, cached):
         predictor._append_atom("<edge_ptr>")
-        audit.hidden(predictor, atol=2e-6, rtol=2e-5)  # Capture the marker forward before pointer reuse.
+        audit.hidden(
+            predictor, atol=2e-6, rtol=2e-5
+        )  # Capture the marker forward before pointer reuse.
         predictor.pointer("EDGE", "input_entities.edges[1]")
         predictor._append_atom("0.5")
     compare()
@@ -356,7 +474,11 @@ def test_sketch_diagnostics_capture_legal_exit_rank_without_extra_forward():
         model.grammar_head.bias[predictor.grammar["<es>"]] = 3
     assert predictor.grammar_atom(choices) == "<sx>"
     diagnostic = predictor.decisions[-1]["sketch_diagnostic"]
-    assert [row["atom"] for row in diagnostic["legal_logits"]] == ["<sx>", "<es>", "<sl>"]
+    assert [row["atom"] for row in diagnostic["legal_logits"]] == [
+        "<sx>",
+        "<es>",
+        "<sl>",
+    ]
     assert diagnostic["continue_minus_best_exit_logit"] == 2
     assert diagnostic["lines_so_far"] == 1
 
@@ -365,8 +487,12 @@ def test_typed_pointer_uses_generated_marker_and_feedback_after_its_last_subtoke
     predictor, model = _tiny_predictor()
     assert predictor.grammar_atom(("<face_ptr>", "<edge_ptr>")) == "<edge_ptr>"
     assert predictor.pointer("EDGE", "input_entities.edges[0]") == {
-        "index": 1, "key": {"kind": "EDGE", "owner": "body_000001", "local_index": 4}}
-    assert predictor.feedback_events[0][0] == 5  # two prefix tokens plus three marker subtokens
+        "index": 1,
+        "key": {"kind": "EDGE", "owner": "body_000001", "local_index": 4},
+    }
+    assert (
+        predictor.feedback_events[0][0] == 5
+    )  # two prefix tokens plus three marker subtokens
     torch.testing.assert_close(model.seen_embeddings, torch.zeros((1, 5, 4)))
     predictor.deterministic_atom("<es>")
     predictor._hidden()
@@ -378,7 +504,9 @@ def test_typed_pointer_uses_generated_marker_and_feedback_after_its_last_subtoke
 def test_record_values_feed_later_numeric_context_then_scalar_head():
     predictor, _ = _tiny_predictor()
     assert predictor.grammar_atom(("<frame>",)) == "<frame>"
-    assert [predictor.numeric_atom("LENGTH") for _ in range(12)] == [repr(float(value)) for value in FRAME3]
+    assert [predictor.numeric_atom("LENGTH") for _ in range(12)] == [
+        repr(float(value)) for value in FRAME3
+    ]
     assert predictor.record_values == []
     assert predictor.numeric_atom("SCALAR") == "42.0"
 
@@ -416,16 +544,22 @@ def test_numeric_override_writes_replacement_subtokens_into_context():
     assert record["written_value"] == replacement
     assert record["model_subtoken_count"] == 2
     assert record["written_subtoken_count"] == 1
-    assert predictor.action_ids[-record["written_subtoken_count"]:] == record["written_context_subtoken_ids"]
+    assert (
+        predictor.action_ids[-record["written_subtoken_count"] :]
+        == record["written_context_subtoken_ids"]
+    )
     assert predictor.action_atoms[-1] == replacement
     predictor._hidden()
     torch.testing.assert_close(model.seen_embeddings[0, -1], torch.full((4,), 17.0))
 
 
-@pytest.mark.parametrize(("mode", "expected"), [
-    ("sig6", "0.0182346"),
-    ("fixed3", "0.018"),
-])
+@pytest.mark.parametrize(
+    ("mode", "expected"),
+    [
+        ("sig6", "0.0182346"),
+        ("fixed3", "0.018"),
+    ],
+)
 def test_short_scalar_feedback_is_written_to_context_and_worker_atom(mode, expected):
     predictor, model = _tiny_predictor()
     predictor.numeric_feedback_format = mode
@@ -435,7 +569,9 @@ def test_short_scalar_feedback_is_written_to_context_and_worker_atom(mode, expec
     predictor.collator._encode_atom = lambda atom: list(range(40, 40 + len(atom)))
     raw_value = repr(float(model.numeric_heads.scalar.bias.item()))
     token_ids = torch.tensor(list(range(40, 40 + len(expected))), dtype=torch.long)
-    expected_embeddings = torch.arange(token_ids.numel() * 4, dtype=torch.float32).reshape(-1, 4)
+    expected_embeddings = torch.arange(
+        token_ids.numel() * 4, dtype=torch.float32
+    ).reshape(-1, 4)
     with torch.no_grad():
         model.base_model.embedding.weight[token_ids] = expected_embeddings
 
@@ -452,7 +588,9 @@ def test_short_scalar_feedback_is_written_to_context_and_worker_atom(mode, expec
     assert predictor.action_ids == feedback["written_context_subtoken_ids"]
     assert predictor.action_ids == list(range(40, 40 + len(written)))
     predictor._hidden()
-    torch.testing.assert_close(model.seen_embeddings[0, -len(token_ids):], expected_embeddings)
+    torch.testing.assert_close(
+        model.seen_embeddings[0, -len(token_ids) :], expected_embeddings
+    )
 
 
 def test_fixed_precision_zero_rounding_is_traced_and_non_line_values_stay_raw():
@@ -492,7 +630,9 @@ def test_default_numeric_text_and_qwen_spans_match_training_contract():
 
     if not MODEL.is_dir():
         pytest.skip("local Qwen Processor unavailable")
-    processor = AutoProcessor.from_pretrained(MODEL, local_files_only=True, use_fast=False)
+    processor = AutoProcessor.from_pretrained(
+        MODEL, local_files_only=True, use_fast=False
+    )
     values = (0.0, 1.0, 0.03, -0.04, 0.002, 0.011999999999999999)
     predictor, _ = _tiny_predictor()
     predictor.collator.tokenizer = processor.tokenizer
@@ -541,16 +681,22 @@ def _predicted_frame(values):
     return raw, decoded
 
 
-@pytest.mark.skipif(not CAD_PYTHON.is_file() or not B3.is_dir(), reason="actual CRS validator unavailable")
+@pytest.mark.skipif(
+    not CAD_PYTHON.is_file() or not B3.is_dir(),
+    reason="actual CRS validator unavailable",
+)
 def test_predicted_frame3_projection_passes_actual_crs_validator():
     # The float32 45-degree axes fail CRS's 1e-8 unit-vector tolerance.
-    cosine = 2 ** -0.5
+    cosine = 2**-0.5
     rotated = [0.123, -0.456, 0.789, cosine, cosine, 0, -cosine, cosine, 0, 0, 0, 1]
     raw, projected = _predicted_frame(rotated)
     _, aligned = _predicted_frame(FRAME3)
     _, right_handed = _predicted_frame([*FRAME3[:9], 0, 0, -1])
     result = subprocess.run(
-        [str(CAD_PYTHON), "-c", """
+        [
+            str(CAD_PYTHON),
+            "-c",
+            """
 import json, sys
 from pathlib import Path
 sys.path.insert(0, str(Path(sys.argv[1]) / "src"))
@@ -568,20 +714,29 @@ else:
     raise AssertionError("raw float32 fixture must expose the original rounding failure")
 for values in projected:
     validate_frame(frame(values), "$.projected")
-""", str(B3)], input=json.dumps([raw, projected, aligned, right_handed]), text=True,
-        capture_output=True, env={**os.environ, "PYTHONDONTWRITEBYTECODE": "1"})
+""",
+            str(B3),
+        ],
+        input=json.dumps([raw, projected, aligned, right_handed]),
+        text=True,
+        capture_output=True,
+        env={**os.environ, "PYTHONDONTWRITEBYTECODE": "1"},
+    )
     assert result.returncode == 0, result.stderr
     assert aligned == FRAME3
 
 
-@pytest.mark.parametrize("axes,code", (
-    ([0, 0, 0, 0, 1, 0, 0, 0, 1], "degenerate_frame"),
-    ([1, 0, 0, 2, 0, 0, 0, 0, 1], "degenerate_frame"),
-    ([1, 0, 0, 0, 1, 0, 0, 0, 0], "degenerate_frame"),
-    ([1, 0, 0, 0, 1, 0, 1, 1, 0], "degenerate_frame"),
-    ([float("nan"), 0, 0, 0, 1, 0, 0, 0, 1], "nonfinite_record"),
-    ([1, 0, 0, 0, 1, 0, 0, 0, float("inf")], "nonfinite_record"),
-))
+@pytest.mark.parametrize(
+    "axes,code",
+    (
+        ([0, 0, 0, 0, 1, 0, 0, 0, 1], "degenerate_frame"),
+        ([1, 0, 0, 2, 0, 0, 0, 0, 1], "degenerate_frame"),
+        ([1, 0, 0, 0, 1, 0, 0, 0, 0], "degenerate_frame"),
+        ([1, 0, 0, 0, 1, 0, 1, 1, 0], "degenerate_frame"),
+        ([float("nan"), 0, 0, 0, 1, 0, 0, 0, 1], "nonfinite_record"),
+        ([1, 0, 0, 0, 1, 0, 0, 0, float("inf")], "nonfinite_record"),
+    ),
+)
 def test_predicted_frame3_rejects_degenerate_or_nonfinite_axes(axes, code):
     with pytest.raises(GenerationFailure) as failure:
         _predicted_frame([*FRAME3[:3], *axes])
@@ -592,27 +747,45 @@ def _assert_native_inference_bn_policy(monkeypatch, state, brep):
     torch.manual_seed(20261022)
     labels = json.loads(gzip.decompress(FIXTURE.read_bytes()))["grammar_vocabulary"]
     model = CRSExpandedPointerCAD(
-        hidden_dim=16, grammar_vocab_size=121, numeric_profile="v05", vocab_size=256,
-        use_native_brep=True, registry_context_mode="TYPE_POOLED", edge_owner_context=True)
-    processor = SimpleNamespace(tokenizer=_TinyTokenizer(), image_processor=object(),
-                                apply_chat_template=lambda *args, **kwargs: "unused")
+        hidden_dim=16,
+        grammar_vocab_size=121,
+        numeric_profile="v05",
+        vocab_size=256,
+        use_native_brep=True,
+        registry_context_mode="TYPE_POOLED",
+        edge_owner_context=True,
+    )
+    processor = SimpleNamespace(
+        tokenizer=_TinyTokenizer(),
+        image_processor=object(),
+        apply_chat_template=lambda *args, **kwargs: "unused",
+    )
     predictor = ModelPredictorV06(model, processor, labels)
     predictor.prefix_ids = [1, 2]
     predictor.image_grid = None
     predictor.visual_positions = ()
     predictor.context_position = 0
     predictor.visual_features = None
-    monkeypatch.setattr("models.crs_pointercad.inference_v06.load_prepared_state", lambda path: (state, brep))
-    before = {name: buffer.detach().clone() for name, buffer in model.brep.named_buffers()}
+    monkeypatch.setattr(
+        "models.crs_pointercad.inference_v06.load_prepared_state",
+        lambda path: (state, brep),
+    )
+    before = {
+        name: buffer.detach().clone() for name, buffer in model.brep.named_buffers()
+    }
     with torch.no_grad(), uvnet_bn_batch_stats(model, True):
         expected = model._native_maps((state,), [brep])[0]
     native_maps = model._native_maps
     batch_norm = (nn.BatchNorm1d, nn.BatchNorm2d, nn.BatchNorm3d)
-    uvnet_bn = {id(module) for module in model.brep.modules() if isinstance(module, batch_norm)}
+    uvnet_bn = {
+        id(module) for module in model.brep.modules() if isinstance(module, batch_norm)
+    }
 
     def checked_native_maps(*args, **kwargs):
         assert not torch.is_grad_enabled()
-        assert all(module.training == (id(module) in uvnet_bn) for module in model.modules())
+        assert all(
+            module.training == (id(module) in uvnet_bn) for module in model.modules()
+        )
         return native_maps(*args, **kwargs)
 
     monkeypatch.setattr(model, "_native_maps", checked_native_maps)
@@ -623,10 +796,15 @@ def _assert_native_inference_bn_policy(monkeypatch, state, brep):
             for key, value in actual_bank.items():
                 torch.testing.assert_close(value, expected_bank[key], rtol=0, atol=0)
         assert all(not module.training for module in model.modules())
-        assert all(torch.equal(buffer, before[name]) for name, buffer in model.brep.named_buffers())
+        assert all(
+            torch.equal(buffer, before[name])
+            for name, buffer in model.brep.named_buffers()
+        )
 
 
-@pytest.mark.skipif(not SMOKE_SELECTION.is_file(), reason="small saved Native state unavailable")
+@pytest.mark.skipif(
+    not SMOKE_SELECTION.is_file(), reason="small saved Native state unavailable"
+)
 def test_start_action_native_features_match_fixed_e1_bn_policy(monkeypatch):
     selection = load_v06_selection(SMOKE_SELECTION)
     corpus = CertifiedPointerV06Corpus(selection, split="train")
@@ -640,7 +818,9 @@ def test_start_action_native_features_match_fixed_e1_bn_policy(monkeypatch):
         corpus.close()
 
 
-@pytest.mark.skipif(not CAD_PYTHON.is_file(), reason="Python 3.11 CAD environment unavailable")
+@pytest.mark.skipif(
+    not CAD_PYTHON.is_file(), reason="Python 3.11 CAD environment unavailable"
+)
 def test_empty_cad_snapshot_is_loadable_by_the_model_process(monkeypatch):
     with CadWorkerClient(cad_python=CAD_PYTHON, b3_source=B3) as worker:
         initial = worker.request("init")

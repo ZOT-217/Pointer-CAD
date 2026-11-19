@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Copy a Balanced500K checkpoint with only the Native decoder source hash updated."""
+
 import argparse
 import hashlib
 import json
@@ -33,15 +34,26 @@ def main():
     if args.output.exists() and any(args.output.iterdir()):
         raise SystemExit(f"refusing non-empty output directory: {args.output}")
     selection_digest = sha(args.selection)
-    saved = torch.load(args.checkpoint, map_location="cpu", weights_only=False, mmap=True)
+    saved = torch.load(
+        args.checkpoint, map_location="cpu", weights_only=False, mmap=True
+    )
     metadata = saved.get("metadata", {})
     sources = metadata.get("source_sha256", {})
     if metadata.get("index_sha256") != selection_digest:
-        raise SystemExit("checkpoint selection hash does not match the relocated Balanced500K selection")
-    if saved.get("global_step") != args.expected_step or saved.get("cursor") != args.expected_cursor:
-        raise SystemExit("checkpoint step/cursor differs from the explicitly approved recovery point")
+        raise SystemExit(
+            "checkpoint selection hash does not match the relocated Balanced500K selection"
+        )
+    if (
+        saved.get("global_step") != args.expected_step
+        or saved.get("cursor") != args.expected_cursor
+    ):
+        raise SystemExit(
+            "checkpoint step/cursor differs from the explicitly approved recovery point"
+        )
     if sources.get(TARGET) != args.old_bridge_sha256:
-        raise SystemExit("checkpoint Native bridge hash differs from the expected pre-fix source")
+        raise SystemExit(
+            "checkpoint Native bridge hash differs from the expected pre-fix source"
+        )
     current = {}
     for relative, expected in sources.items():
         current[relative] = sha(args.source_root / relative)
@@ -61,12 +73,20 @@ def main():
     temporary = destination.with_suffix(destination.suffix + ".tmp")
     torch.save(migrated, temporary)
     temporary.replace(destination)
-    receipt = {"source_checkpoint": str(args.checkpoint), "migrated_checkpoint": str(destination),
-               "selection_sha256": selection_digest, "global_step": saved["global_step"],
-               "cursor": saved["cursor"], "updated_source": TARGET,
-               "old_source_sha256": args.old_bridge_sha256,
-               "new_source_sha256": current[TARGET], "other_sources_unchanged": True}
-    (args.output / "checkpoint-migration.json").write_text(json.dumps(receipt, indent=2) + "\n")
+    receipt = {
+        "source_checkpoint": str(args.checkpoint),
+        "migrated_checkpoint": str(destination),
+        "selection_sha256": selection_digest,
+        "global_step": saved["global_step"],
+        "cursor": saved["cursor"],
+        "updated_source": TARGET,
+        "old_source_sha256": args.old_bridge_sha256,
+        "new_source_sha256": current[TARGET],
+        "other_sources_unchanged": True,
+    }
+    (args.output / "checkpoint-migration.json").write_text(
+        json.dumps(receipt, indent=2) + "\n"
+    )
     print(json.dumps(receipt, sort_keys=True))
 
 

@@ -3,6 +3,7 @@
 Run this from an environment that has both cadquery2crs and Pointer-CAD's
 PyTorch dependencies installed. The script never reads old sidecar banks.
 """
+
 from __future__ import annotations
 
 import argparse
@@ -35,9 +36,13 @@ def audit(root: Path, *, limit: int = 0) -> dict:
             totals["candidate_banks"] += result["candidate_banks"]
             totals["unresolved_targets"] += result["unresolved_targets"]
             if result["failures"]:
-                failures.append({"sample_id": path.parent.name, "failures": result["failures"]})
+                failures.append(
+                    {"sample_id": path.parent.name, "failures": result["failures"]}
+                )
         except Exception as exc:
-            failures.append({"sample_id": path.parent.name, "error": f"{type(exc).__name__}: {exc}"})
+            failures.append(
+                {"sample_id": path.parent.name, "error": f"{type(exc).__name__}: {exc}"}
+            )
     return {
         "population": "FIRST_1K_DISCOVERY_ONLY",
         "samples_attempted": len(files),
@@ -51,8 +56,18 @@ def audit(root: Path, *, limit: int = 0) -> dict:
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("--root", type=Path, default=Path("../cadquery2crs/outputs/current-1k-certification"))
-    parser.add_argument("--output", type=Path, default=Path("docs/audits/2026-09-27-pointercad-stage2a1/first1k_stage2_materialization.json"))
+    parser.add_argument(
+        "--root",
+        type=Path,
+        default=Path("../cadquery2crs/outputs/current-1k-certification"),
+    )
+    parser.add_argument(
+        "--output",
+        type=Path,
+        default=Path(
+            "docs/audits/2026-09-27-pointercad-stage2a1/first1k_stage2_materialization.json"
+        ),
+    )
     parser.add_argument("--limit", type=int, default=0)
     args = parser.parse_args()
     result = audit(args.root, limit=args.limit)

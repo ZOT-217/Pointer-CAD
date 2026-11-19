@@ -101,7 +101,14 @@ async def apply_model_id(req: ModelIDRequest):
 
 @app.post("/report")
 async def report_result(req: ReportRequest):
-    global progress_bar, claimed_model_ids, invalid_model_ids, mious, cds, f1, watertightness
+    global \
+        progress_bar, \
+        claimed_model_ids, \
+        invalid_model_ids, \
+        mious, \
+        cds, \
+        f1, \
+        watertightness
 
     if req.model_id not in claimed_model_ids:
         raise HTTPException(

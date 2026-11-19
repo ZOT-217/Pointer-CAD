@@ -1,4 +1,5 @@
 """Record-local CPU input cache; never retains trainable Native activations."""
+
 from collections import OrderedDict
 from dataclasses import dataclass
 import json
@@ -34,9 +35,10 @@ class NativeInputCache:
     active action. Oversized blocks are loaded normally, never dropped. This
     plain Python object has no parameters/buffers and is absent from checkpoints.
     """
+
     def __init__(self, max_bytes=256 << 20):
         if max_bytes < 0:
-            raise ValueError('negative_native_cache_budget')
+            raise ValueError("negative_native_cache_budget")
         self.max_bytes = max_bytes
         self.root = None
         self.entries = OrderedDict()
@@ -63,30 +65,56 @@ class NativeInputCache:
             self.root = root
 
         def load_owner(block):
-            text = (root / f'{block}.json').read_text()
+            text = (root / f"{block}.json").read_text()
             meta = json.loads(text)
-            with np.load(root / f'{block}.npz', allow_pickle=False) as data:
-                arrays = tuple(torch.from_numpy(np.asarray(data[name], dtype=np.float32))
-                               for name in ('face_features', 'edge_features', 'loose_edge_features'))
-            pairs = meta['face_adjacency']
+            with np.load(root / f"{block}.npz", allow_pickle=False) as data:
+                arrays = tuple(
+                    torch.from_numpy(np.asarray(data[name], dtype=np.float32))
+                    for name in (
+                        "face_features",
+                        "edge_features",
+                        "loose_edge_features",
+                    )
+                )
+            pairs = meta["face_adjacency"]
             src = tuple(p[0] for p in pairs) + tuple(p[1] for p in pairs)
             dst = tuple(p[1] for p in pairs) + tuple(p[0] for p in pairs)
-            size = len(text.encode()) + sum(a.numel() * a.element_size() for a in arrays) + 8 * (len(src) + len(dst))
+            size = (
+                len(text.encode())
+                + sum(a.numel() * a.element_size() for a in arrays)
+                + 8 * (len(src) + len(dst))
+            )
             return OwnerInputs(meta, *arrays, src, dst), size
 
-        owners = tuple(self._get(('owner', owner['block']),
-                                 lambda block=owner['block']: load_owner(block))
-                       for owner in snapshot['owners'])
+        owners = tuple(
+            self._get(
+                ("owner", owner["block"]),
+                lambda block=owner["block"]: load_owner(block),
+            )
+            for owner in snapshot["owners"]
+        )
         names, curves = (), None
-        if snapshot['profiles'] or snapshot['references']:
-            step = snapshot['step_index']
+        if snapshot["profiles"] or snapshot["references"]:
+            step = snapshot["step_index"]
 
             def load_declared():
-                with np.load(root / f'declared-{step:06d}.npz', allow_pickle=False) as data:
+                with np.load(
+                    root / f"declared-{step:06d}.npz", allow_pickle=False
+                ) as data:
                     names = tuple(data.files)
-                    curves = torch.from_numpy(np.asarray(np.stack([data[n] for n in names]), dtype=np.float32)) if names else None
-                size = sum(len(n.encode()) for n in names) + (curves.numel() * curves.element_size() if curves is not None else 0)
+                    curves = (
+                        torch.from_numpy(
+                            np.asarray(
+                                np.stack([data[n] for n in names]), dtype=np.float32
+                            )
+                        )
+                        if names
+                        else None
+                    )
+                size = sum(len(n.encode()) for n in names) + (
+                    curves.numel() * curves.element_size() if curves is not None else 0
+                )
                 return (names, curves), size
 
-            names, curves = self._get(('declared', step), load_declared)
+            names, curves = self._get(("declared", step), load_declared)
         return NativeInputs(owners, names, curves)

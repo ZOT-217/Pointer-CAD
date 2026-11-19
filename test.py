@@ -368,7 +368,9 @@ def test_model(model, processor, device, log_dir, config, host: str):
                         batch_messages, tokenize=False, add_generation_prompt=True
                     )
                     inputs = processor(
-                        text=text, breps=dgl.batch(batch_breps), max_length=config["dataset"]["max_seq_len"]
+                        text=text,
+                        breps=dgl.batch(batch_breps),
+                        max_length=config["dataset"]["max_seq_len"],
                     ).to(device)
 
                     generated_value, generated_pointer, generated_scale = model.predict(
@@ -529,7 +531,9 @@ def test_model(model, processor, device, log_dir, config, host: str):
                                 os.makedirs(save_dir, exist_ok=True)
                                 try:
                                     mesh = create_mesh(pred_models[model_id])
-                                    mesh.export(os.path.join(save_dir, f"{model_id}.stl"))
+                                    mesh.export(
+                                        os.path.join(save_dir, f"{model_id}.stl")
+                                    )
                                 except Exception as e:
                                     logger.warning(
                                         f"Error occurred while saving predicted STL for model_id {model_id}: {e}"

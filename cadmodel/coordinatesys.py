@@ -6,7 +6,6 @@ from scipy.spatial.transform import Rotation as R
 
 
 class CoordinateSystem(object):
-
     def __init__(self, rotation: R, origin, scale=1) -> None:
         self.rotation = rotation
         self.origin = origin
@@ -207,7 +206,9 @@ class CoordinateSystem(object):
 
         known_coords = [c is not None for c in (x, y, z)]
         if known_coords.count(True) != 2:
-            raise ValueError("Exactly two coordinates must be provided, and one must be None")
+            raise ValueError(
+                "Exactly two coordinates must be provided, and one must be None"
+            )
 
         if x is None:
             if A == 0:

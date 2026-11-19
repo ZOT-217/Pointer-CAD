@@ -4,4 +4,6 @@ Read PROJECT_MAP.md, CODE_READING_GUIDE.md, docs/STRICT_PCAD.md and KNOWN_ISSUES
 
 The current trainer already inherits validated DDP, Batch2, idle-rank handling, BN/nonfinite recovery and checkpoint/RNG restoration. Reuse it. ../CAD-MLLM-Pipeline owns CRS/Native and release orchestration. oneshot/ and parallel_eval/ are the independent CQ comparison, not PCAD.
 
+Python style: use Ruff 0.14.6 (`ruff format`, 88 columns); run `ruff format --check` on edited files. In this workspace the executable is `../runtime/tools/ruff/bin/ruff`. Keep one statement per line and expand compound statements into indented blocks. Keep formatting changes separate from behavior changes.
+
 No training, dataset rebuild, public publishing, point-cloud redesign or token-reconstruction remedy unless specifically requested. Frozen experiments and production outputs remain intact. Use focused tests; keep canonical documentation concise rather than adding historical worknotes.

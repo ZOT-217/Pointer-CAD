@@ -1,4 +1,5 @@
 """CPU checks for numeric rescue alignment and autoregressive writeback."""
+
 from __future__ import annotations
 
 from pathlib import Path
@@ -98,8 +99,13 @@ def test_numeric_override_serializes_replacement_and_next_forward_reads_written_
 
     def replace(position, kind, predicted):
         seen_callback.append((position, kind, predicted))
-        return {"replacement": "-0.04", "replace_even_if_equal": True,
-                "slot_position": 56, "slot_role": "start_point.x", "gt_value": "-0.04"}
+        return {
+            "replacement": "-0.04",
+            "replace_even_if_equal": True,
+            "slot_position": 56,
+            "slot_role": "start_point.x",
+            "gt_value": "-0.04",
+        }
 
     assert predictor.numeric_atom("LENGTH", numeric_override=replace) == "-0.04"
     intervention = predictor.last_numeric_intervention
@@ -115,30 +121,52 @@ def test_numeric_override_serializes_replacement_and_next_forward_reads_written_
     assert model.seen_embeddings[0, -1].tolist() == [17.0, 17.0, 17.0, 17.0]
 
 
-@pytest.mark.skipif(not Path("/mnt/afs/L202500475/experiment/legacy-outputs/pointer-v06-numeric-rescue-20329-20261024/trace-B-all-aligned-scalars.json").exists(),
-                    reason="saved numeric-rescue B trace is unavailable")
+@pytest.mark.skipif(
+    not Path(
+        "/mnt/afs/L202500475/experiment/legacy-outputs/pointer-v06-numeric-rescue-20329-20261024/trace-B-all-aligned-scalars.json"
+    ).exists(),
+    reason="saved numeric-rescue B trace is unavailable",
+)
 def test_resume_validates_and_reuses_completed_b_trace():
-    path = Path("/mnt/afs/L202500475/experiment/legacy-outputs/pointer-v06-numeric-rescue-20329-20261024/trace-B-all-aligned-scalars.json")
+    path = Path(
+        "/mnt/afs/L202500475/experiment/legacy-outputs/pointer-v06-numeric-rescue-20329-20261024/trace-B-all-aligned-scalars.json"
+    )
     trace = load_saved_intervention_trace(
-        path, "all_aligned_scalars", {"after_curve": 3, "prefix_atoms": 53})
+        path, "all_aligned_scalars", {"after_curve": 3, "prefix_atoms": 53}
+    )
     assert trace["termination"] == "closed_and_committed"
     assert trace["numeric_alignment"]["numeric_replacement_count"] == 4
 
 
 def test_resume_rejects_trace_with_different_intervention_mode(tmp_path):
     path = tmp_path / "trace.json"
-    path.write_text('{"seed":{"after_curve":3,"prefix_atoms":53},'
-                    '"qwen_cache":"off","decoder_numerics":"bf16-flash_attention_2",'
-                    '"grammar_runtime":"reference","numeric_intervention_mode":"first_scalar_only",'
-                    '"numeric_alignment":{"mode":"first_scalar_only"},"trace_file":"trace.json",'
-                    '"score_only":false,"generated_atoms":["<es>"],"termination":"closed_and_committed"}')
-    with pytest.raises(ValueError, match="cannot reuse saved all_aligned_scalars trace"):
-        load_saved_intervention_trace(path, "all_aligned_scalars", {"after_curve": 3, "prefix_atoms": 53})
+    path.write_text(
+        '{"seed":{"after_curve":3,"prefix_atoms":53},'
+        '"qwen_cache":"off","decoder_numerics":"bf16-flash_attention_2",'
+        '"grammar_runtime":"reference","numeric_intervention_mode":"first_scalar_only",'
+        '"numeric_alignment":{"mode":"first_scalar_only"},"trace_file":"trace.json",'
+        '"score_only":false,"generated_atoms":["<es>"],"termination":"closed_and_committed"}'
+    )
+    with pytest.raises(
+        ValueError, match="cannot reuse saved all_aligned_scalars trace"
+    ):
+        load_saved_intervention_trace(
+            path, "all_aligned_scalars", {"after_curve": 3, "prefix_atoms": 53}
+        )
 
 
-@pytest.mark.skipif(not all(path.exists() for path in (DEFAULT_BASELINE, DEFAULT_GT_PROBE,
-                                                         DEFAULT_MANIFEST, *DEFAULT_TRACES)),
-                    reason="saved sample-20329 baseline artifacts are unavailable")
+@pytest.mark.skipif(
+    not all(
+        path.exists()
+        for path in (
+            DEFAULT_BASELINE,
+            DEFAULT_GT_PROBE,
+            DEFAULT_MANIFEST,
+            *DEFAULT_TRACES,
+        )
+    ),
+    reason="saved sample-20329 baseline artifacts are unavailable",
+)
 def test_saved_baseline_metrics_reuse_only_structure_aligned_numeric_slots():
     class TokenizerAudit:
         @staticmethod

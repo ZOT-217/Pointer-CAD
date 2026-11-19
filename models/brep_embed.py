@@ -263,8 +263,9 @@ class _EdgeConv(nn.Module):
 
         efeat_in = efeat.unsqueeze(0)  # [1, num_edges, edge_dim]
         nfeat_in = nfeat.unsqueeze(0)  # [1, num_nodes, node_dim]
-        h_mha, _ = self.mha(efeat_in, nfeat_in, nfeat_in,
-                            need_weights=self.need_attention_weights)
+        h_mha, _ = self.mha(
+            efeat_in, nfeat_in, nfeat_in, need_weights=self.need_attention_weights
+        )
 
         h = F.leaky_relu(self.batchnorm(h) + self.layernorm(h_mha.squeeze(0) + efeat))
         return h
@@ -500,20 +501,29 @@ class UVNetEmbedder(nn.Module):
         # A valid face-only BRep can have no face-adjacency edges. Duplicate a
         # singleton face for BatchNorm's current-batch statistics, as the CRS
         # loose-curve path already does; keep only the original graph outputs.
-        if (batched_graph.num_nodes() == 1 and not batched_graph.num_edges()
-                and self.surf_encoder.fc[1].training):
+        if (
+            batched_graph.num_nodes() == 1
+            and not batched_graph.num_edges()
+            and self.surf_encoder.fc[1].training
+        ):
             import dgl
+
             count = len(batched_graph.batch_num_nodes())
-            outputs = self.forward(dgl.batch([batched_graph, batched_graph]),
-                                   return_pointer_context=return_pointer_context)
+            outputs = self.forward(
+                dgl.batch([batched_graph, batched_graph]),
+                return_pointer_context=return_pointer_context,
+            )
             return tuple(group[:count] for group in outputs)
 
         input_crv_feat = batched_graph.edata["x"]
         input_srf_feat = batched_graph.ndata["x"]
 
         has_edges = batched_graph.num_edges() > 0
-        crv_pointer = (self.curv_encoder(input_crv_feat) if has_edges else
-                       input_crv_feat.new_empty((0, self.curv_encoder.fc[0].out_features)))
+        crv_pointer = (
+            self.curv_encoder(input_crv_feat)
+            if has_edges
+            else input_crv_feat.new_empty((0, self.curv_encoder.fc[0].out_features))
+        )
         srf_pointer = self.surf_encoder(input_srf_feat)
         if has_edges:
             crv_pointer = self.edge_fuse(batched_graph, crv_pointer)
@@ -523,15 +533,30 @@ class UVNetEmbedder(nn.Module):
         if return_pointer_context:
             # Raw GNN tensors are already 128-D and retain Native row order.
             # Use the exact same reverse-edge deduplication as raw pointers.
-            mask_rows = torch.split(self.unique(batched_graph), batched_graph.batch_num_edges().tolist())
+            mask_rows = torch.split(
+                self.unique(batched_graph), batched_graph.batch_num_edges().tolist()
+            )
             edge_sizes = batched_graph.batch_num_edges().tolist()
             face_sizes = batched_graph.batch_num_nodes().tolist()
-            def edges(value):
-                return tuple(row[mask] for row, mask in zip(torch.split(value, edge_sizes), mask_rows))
-            return edges(crv_pointer), torch.split(srf_pointer, face_sizes), edges(crv_emb), torch.split(srf_emb, face_sizes)
 
-        out_crv = (self.output_fuse(batched_graph, self.crv_decoder(crv_emb)) if has_edges else
-                   srf_emb.new_empty((0, self.output_dim)))
+            def edges(value):
+                return tuple(
+                    row[mask]
+                    for row, mask in zip(torch.split(value, edge_sizes), mask_rows)
+                )
+
+            return (
+                edges(crv_pointer),
+                torch.split(srf_pointer, face_sizes),
+                edges(crv_emb),
+                torch.split(srf_emb, face_sizes),
+            )
+
+        out_crv = (
+            self.output_fuse(batched_graph, self.crv_decoder(crv_emb))
+            if has_edges
+            else srf_emb.new_empty((0, self.output_dim))
+        )
         out_crv_mask = self.unique(batched_graph)
         num_edges_per_graph = batched_graph.batch_num_edges().to(crv_emb.device)
         out_list_crv_feat = torch.split(out_crv, num_edges_per_graph.tolist(), dim=0)

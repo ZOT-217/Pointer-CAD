@@ -1,10 +1,30 @@
 """Build the compact handoff from persisted evidence, without running experiments."""
-import json,os,subprocess,datetime
+
+import json, os, subprocess, datetime
 from pathlib import Path
-R=Path('/mnt/afs/L202500475/experiment/sketch-v22-pointer-topology-repair-20261103');A=Path('/mnt/aoss/cad-mllm-stageone/handoffs/sketch-v22-pointer-topology-repair-20261103');W=Path(__file__).resolve().parents[1]
-env=dict(os.environ,GIT_CONFIG_GLOBAL=str(R/'gitconfig'));commit=subprocess.check_output(['git','rev-parse','HEAD'],cwd=W,env=env,text=True).strip();logs=subprocess.check_output(['git','log','--format=%H %s','96c14283294e76f55dbcf8ee4abe8ed0fd94b0d8..HEAD'],cwd=W,env=env,text=True);(R/'commits.txt').write_text('BASE 96c14283294e76f55dbcf8ee4abe8ed0fd94b0d8\n'+logs)
-cp=R/'experiment/joint-04/step60.pt';n=json.load(open(R/'metrics/numeric-summary.json'));pairs=json.load(open(R/'metrics/paired-summary.json'))['60'];d=json.load(open(R/'metrics/data-status.json'));step=json.load(open(R/'metrics/predicted-numeric-STEP-readback60.json'))
-report=f'''# Sketch v2.2 / Pointer topology — Final report
+
+R = Path("/mnt/afs/L202500475/experiment/sketch-v22-pointer-topology-repair-20261103")
+A = Path(
+    "/mnt/aoss/cad-mllm-stageone/handoffs/sketch-v22-pointer-topology-repair-20261103"
+)
+W = Path(__file__).resolve().parents[1]
+env = dict(os.environ, GIT_CONFIG_GLOBAL=str(R / "gitconfig"))
+commit = subprocess.check_output(
+    ["git", "rev-parse", "HEAD"], cwd=W, env=env, text=True
+).strip()
+logs = subprocess.check_output(
+    ["git", "log", "--format=%H %s", "96c14283294e76f55dbcf8ee4abe8ed0fd94b0d8..HEAD"],
+    cwd=W,
+    env=env,
+    text=True,
+)
+(R / "commits.txt").write_text("BASE 96c14283294e76f55dbcf8ee4abe8ed0fd94b0d8\n" + logs)
+cp = R / "experiment/joint-04/step60.pt"
+n = json.load(open(R / "metrics/numeric-summary.json"))
+pairs = json.load(open(R / "metrics/paired-summary.json"))["60"]
+d = json.load(open(R / "metrics/data-status.json"))
+step = json.load(open(R / "metrics/predicted-numeric-STEP-readback60.json"))
+report = f"""# Sketch v2.2 / Pointer topology — Final report
 
 **NO-GO for Mixed500K-v3 L4/L5 production.** 表示与已知拓扑合同已修复并在真实数据上通过局部检查；联合训练和 checkpoint 已完成，但数值学习退化、Count/终止失败、loose EDGE 的未知邻接仍阻止正式生产。
 
@@ -122,7 +142,7 @@ Joint60 heldout仅2条action：Degree50%、CP Count0%、Knot Count50%；coordina
 | sample-29468/a2 paired | 1/1 | 负Chamfer距离，CAD失败 | 负Chamfer距离，CAD失败 |
 | sample-23003/a3（实际Chamfer，旧job label为fillet） | 1/1，STEP | CAD失败，且root ordinal预测99 | 不停止选EDGE直到合法bank耗尽 |
 
-B的完整STEP：`experiments/generation-joint60/ordinary-complete-program-B/generated.step`，实际读回isValid=true，1 solid，{step['bytes']} bytes。全部数值来自Joint60，grammar/Pointer是GT control；这证明数值+接口能提交完整实体，但不证明保真度或完全自由生成。**C完整有效STEP=0/5**。最终C0个action commit；48阶段C曾提交1个Sketch后PROFILE选择不终止。
+B的完整STEP：`experiments/generation-joint60/ordinary-complete-program-B/generated.step`，实际读回isValid=true，1 solid，{step["bytes"]} bytes。全部数值来自Joint60，grammar/Pointer是GT control；这证明数值+接口能提交完整实体，但不证明保真度或完全自由生成。**C完整有效STEP=0/5**。最终C0个action commit；48阶段C曾提交1个Sketch后PROFILE选择不终止。
 
 Large history104 actions：旧120s超时发生于0生成tokens/0新actions，源码state_from_prefix逐条execute_feature重放104步。复用Native快照完成GPU训练/诊断，未重复这个已知昂贵live初始化。完整large-bank C/STEP仍未验证。见`metrics/large-bank-history-init.json`。
 
@@ -144,9 +164,9 @@ Data Session receipt仍为ready_for_review_not_published；实际计划AOSS `/mn
 所有训练stdout/stderr、configs、cohort、raw per-site metrics、generation traces、STEP、失败记录均在AFS。运行入口：`scripts/probe_v22_learning.py`、`validate_v22_pairs.py`、`generate_joint_v22.py`、`diagnose_large_bank_v22.py`。复现参数可从对应startup日志/config/actions及HANDOFF精确读取；不要默认重跑已完成实验。
 
 项目安全saver在start/结构/topology/joint48/joint60/最终阶段运行，实际路径和errors见`session-saves/*/receipt.json`或对应save日志。最终snapshot独立打包，AOSS上传与实际读回receipt见DELIVERY.json。主包不含完整Qwen、数据集、Native packs或重复checkpoint；联合task/LoRA+optimizer checkpoint单独附件（基础Qwen路径在environment.json）。
-'''
-(R/'REPORT.md').write_text(report)
-hand=f'''# Handoff — NO-GO, resume existing trajectory
+"""
+(R / "REPORT.md").write_text(report)
+hand = f'''# Handoff — NO-GO, resume existing trajectory
 
 Final code `{commit}` / branch `repair/sketch-v22-pointer-topology-20261103`.
 Worktree `{W}`. Base96c1428, recovery branch preserved.
@@ -182,6 +202,9 @@ Latest validated control STEP: `experiments/generation-joint60/ordinary-complete
 
 Source training provenance: joint48 at0d7c8aa, resume12 atbe487e2. All required task/LoRA modules changed; audit in metrics/joint-checkpoint-audit-60.json. Independent old experiments and raw failures remain intact.
 '''
-(R/'HANDOFF.md').write_text(hand)
-with (R/'PROGRESS.md').open('a') as f:f.write(f'\n- {datetime.datetime.now(datetime.timezone.utc).isoformat()}: final evidence assembled. Numeric50+Joint60 complete; paired60 commit4/4, exact8/18; B1/5 complete STEP, C0/5; large full-bank scores saved; v3 publication absent. NO-GO. Packaging/persistence next.\n')
-print(commit,'REPORT/HANDOFF written')
+(R / "HANDOFF.md").write_text(hand)
+with (R / "PROGRESS.md").open("a") as f:
+    f.write(
+        f"\n- {datetime.datetime.now(datetime.timezone.utc).isoformat()}: final evidence assembled. Numeric50+Joint60 complete; paired60 commit4/4, exact8/18; B1/5 complete STEP, C0/5; large full-bank scores saved; v3 publication absent. NO-GO. Packaging/persistence next.\n"
+    )
+print(commit, "REPORT/HANDOFF written")

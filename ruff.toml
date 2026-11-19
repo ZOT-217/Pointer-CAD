@@ -1,0 +1,5 @@
+required-version = "==0.14.6"
+line-length = 88
+target-version = "py311"
+include = ["*.py", "*.pyi"]
+force-exclude = true

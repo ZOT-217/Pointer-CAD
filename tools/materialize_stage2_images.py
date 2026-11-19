@@ -4,6 +4,7 @@
 This reads existing frozen membership and upstream Arrow; it never edits either.
 The output is a derived image cache with a separate, model-independent manifest.
 """
+
 from __future__ import annotations
 
 import argparse
@@ -24,15 +25,26 @@ def source_row(sample_id: str) -> tuple[str, int]:
     raise ValueError(f"unknown Zero-to-CAD source identity {sample_id!r}")
 
 
-def materialize(*, corpus: Path, dataset: Path, train_sources: Path,
-                test_sources: Path, output: Path, limit: int,
-                selected: set[str] | None = None) -> dict:
+def materialize(
+    *,
+    corpus: Path,
+    dataset: Path,
+    train_sources: Path,
+    test_sources: Path,
+    output: Path,
+    limit: int,
+    selected: set[str] | None = None,
+) -> dict:
     from datasets import load_from_disk
 
     if limit < 1 or limit > 16:
         raise ValueError("bounded image probe requires 1 <= limit <= 16")
     frozen = json.loads((corpus / "manifest.json").read_text(encoding="utf-8"))
-    rows = [entry for entry in frozen["entries"] if selected is None or entry["sample_id"] in selected]
+    rows = [
+        entry
+        for entry in frozen["entries"]
+        if selected is None or entry["sample_id"] in selected
+    ]
     rows = rows[:limit]
     if not rows:
         raise ValueError("no frozen records selected")
@@ -40,17 +52,34 @@ def materialize(*, corpus: Path, dataset: Path, train_sources: Path,
     output.mkdir(parents=True, exist_ok=True)
     entries = []
     for entry in rows:
-        identity = [entry[key] for key in ("dataset", "sample_id", "source_variant_id", "approved_variant_id")]
+        identity = [
+            entry[key]
+            for key in (
+                "dataset",
+                "sample_id",
+                "source_variant_id",
+                "approved_variant_id",
+            )
+        ]
         if identity[2:] != ["000", "v000"]:
-            raise ValueError(f"{identity}: upstream images require the original certified variant")
+            raise ValueError(
+                f"{identity}: upstream images require the original certified variant"
+            )
         split, index = source_row(identity[1])
-        source = (train_sources / identity[1] / "source.py" if split == "train"
-                  else test_sources / f"sample-{index:05d}.py")
+        source = (
+            train_sources / identity[1] / "source.py"
+            if split == "train"
+            else test_sources / f"sample-{index:05d}.py"
+        )
         row = upstream[split][index]
         if not source.is_file() or source.read_bytes() != row["cadquery_file"]:
-            raise ValueError(f"{identity}: frozen source does not match upstream Arrow row")
+            raise ValueError(
+                f"{identity}: frozen source does not match upstream Arrow row"
+            )
         if row["num_renders"] != 8:
-            raise ValueError(f"{identity}: upstream row has {row['num_renders']} renders")
+            raise ValueError(
+                f"{identity}: upstream row has {row['num_renders']} renders"
+            )
         destination = output / split / identity[1]
         destination.mkdir(parents=True, exist_ok=True)
         views = []
@@ -64,15 +93,30 @@ def materialize(*, corpus: Path, dataset: Path, train_sources: Path,
                 width, height = image.size
             path = destination / f"view_{view_index}.png"
             path.write_bytes(data)
-            views.append({"view_index": view_index, "locator": path.relative_to(output).as_posix(),
-                          "width": width, "height": height, "source": "upstream_original",
-                          "sha256": hashlib.sha256(data).hexdigest()})
-        entries.append({"corpus_identity": identity, "upstream_split": split,
-                        "upstream_row": index, "upstream_uuid": row["uuid"],
-                        "cadquery_sha256": hashlib.sha256(row["cadquery_file"]).hexdigest(),
-                        "views": views})
+            views.append(
+                {
+                    "view_index": view_index,
+                    "locator": path.relative_to(output).as_posix(),
+                    "width": width,
+                    "height": height,
+                    "source": "upstream_original",
+                    "sha256": hashlib.sha256(data).hexdigest(),
+                }
+            )
+        entries.append(
+            {
+                "corpus_identity": identity,
+                "upstream_split": split,
+                "upstream_row": index,
+                "upstream_uuid": row["uuid"],
+                "cadquery_sha256": hashlib.sha256(row["cadquery_file"]).hexdigest(),
+                "views": views,
+            }
+        )
     manifest = {"format": "stage2-eight-view-images-v1", "entries": entries}
-    (output / "manifest.json").write_text(json.dumps(manifest, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+    (output / "manifest.json").write_text(
+        json.dumps(manifest, indent=2, sort_keys=True) + "\n", encoding="utf-8"
+    )
     return manifest
 
 
@@ -86,11 +130,23 @@ def main() -> None:
     parser.add_argument("--limit", type=int, default=4)
     parser.add_argument("--sample-id", action="append")
     args = parser.parse_args()
-    result = materialize(corpus=args.corpus, dataset=args.dataset,
-                         train_sources=args.train_sources, test_sources=args.test_sources,
-                         output=args.output, limit=args.limit,
-                         selected=set(args.sample_id) if args.sample_id else None)
-    print(json.dumps({"records": len(result["entries"]), "manifest": str(args.output / "manifest.json")}))
+    result = materialize(
+        corpus=args.corpus,
+        dataset=args.dataset,
+        train_sources=args.train_sources,
+        test_sources=args.test_sources,
+        output=args.output,
+        limit=args.limit,
+        selected=set(args.sample_id) if args.sample_id else None,
+    )
+    print(
+        json.dumps(
+            {
+                "records": len(result["entries"]),
+                "manifest": str(args.output / "manifest.json"),
+            }
+        )
+    )
 
 
 if __name__ == "__main__":

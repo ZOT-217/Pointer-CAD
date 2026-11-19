@@ -493,12 +493,12 @@ class CADModel(object):
                 length, width, extra_height = operation.sketches.dimension
                 height = operation.extent_one + operation.extent_two + extra_height
 
-                cad_seq_repr["parts"][f"part_{i+1}"] = {}
-                cad_seq_repr["parts"][f"part_{i+1}"][
-                    f"sketches"
-                ] = operation.sketches._json()
-                cad_seq_repr["parts"][f"part_{i+1}"][f"extrusion"] = operation._json()
-                cad_seq_repr["parts"][f"part_{i+1}"]["description"] = {
+                cad_seq_repr["parts"][f"part_{i + 1}"] = {}
+                cad_seq_repr["parts"][f"part_{i + 1}"][f"sketches"] = (
+                    operation.sketches._json()
+                )
+                cad_seq_repr["parts"][f"part_{i + 1}"][f"extrusion"] = operation._json()
+                cad_seq_repr["parts"][f"part_{i + 1}"]["description"] = {
                     "caption": f"<id>{operation.index}</id>",
                     "visualization": "",
                     "length": round(length, ROUND_JSON),
@@ -506,16 +506,16 @@ class CADModel(object):
                     "height": round(height, ROUND_JSON),
                 }
             elif isinstance(operation, Fillet):
-                cad_seq_repr["parts"][f"part_{i+1}"] = {}
-                cad_seq_repr["parts"][f"part_{i+1}"][f"fillet"] = operation._json()
-                cad_seq_repr["parts"][f"part_{i+1}"]["description"] = {
+                cad_seq_repr["parts"][f"part_{i + 1}"] = {}
+                cad_seq_repr["parts"][f"part_{i + 1}"][f"fillet"] = operation._json()
+                cad_seq_repr["parts"][f"part_{i + 1}"]["description"] = {
                     "caption": f"<id>{operation.index}</id>",
                     "visualization": "",
                 }
             elif isinstance(operation, Chamfer):
-                cad_seq_repr["parts"][f"part_{i+1}"] = {}
-                cad_seq_repr["parts"][f"part_{i+1}"][f"chamfer"] = operation._json()
-                cad_seq_repr["parts"][f"part_{i+1}"]["description"] = {
+                cad_seq_repr["parts"][f"part_{i + 1}"] = {}
+                cad_seq_repr["parts"][f"part_{i + 1}"][f"chamfer"] = operation._json()
+                cad_seq_repr["parts"][f"part_{i + 1}"]["description"] = {
                     "caption": f"<id>{operation.index}</id>",
                     "visualization": "",
                 }

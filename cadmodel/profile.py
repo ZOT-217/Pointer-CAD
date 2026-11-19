@@ -323,11 +323,15 @@ class Arc(Curve):
 
         if angle_with_start < angle_with_end:
             if angle_with_start > tolerance:
-                raise ValueError("Angle between ref_vec and start_vec is too large and inconsistent")
+                raise ValueError(
+                    "Angle between ref_vec and start_vec is too large and inconsistent"
+                )
             is_counter_clockwise = True
         else:
             if angle_with_end > tolerance:
-                raise ValueError("Angle between ref_vec and end_vec is too large and inconsistent")
+                raise ValueError(
+                    "Angle between ref_vec and end_vec is too large and inconsistent"
+                )
             is_counter_clockwise = False
 
         return Arc(
@@ -638,7 +642,6 @@ class Loop(object):
 
 
 class Profile(object):
-
     def __init__(self, loops: list[Loop]):
         self.loops = loops
 
@@ -725,6 +728,6 @@ class Profile(object):
     def _json(self):
         face_json = {}
         for i, loop in enumerate(self.loops):
-            face_json[f"loop_{i+1}"] = loop._json()
+            face_json[f"loop_{i + 1}"] = loop._json()
 
         return face_json

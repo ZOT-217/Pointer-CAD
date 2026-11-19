@@ -1,4 +1,5 @@
 """BatchNorm arithmetic for the unbounded Native surface-curvature channel."""
+
 import torch
 from torch import nn
 from torch.nn import functional as F
@@ -13,6 +14,7 @@ class SurfaceInputBatchNorm(nn.BatchNorm2d):
     affine parameters and returned activations retain their existing dtypes.
     State names/shapes match nn.BatchNorm2d so old checkpoints load directly.
     """
+
     def __init__(self, num_features, **kwargs):
         super().__init__(num_features, **kwargs)
         if self.track_running_stats:
@@ -26,7 +28,9 @@ class SurfaceInputBatchNorm(nn.BatchNorm2d):
             self.num_batches_tracked.add_(1)
             if self.momentum is None:
                 factor = 1.0 / float(self.num_batches_tracked)
-        batch_statistics = self.training or (self.running_mean is None and self.running_var is None)
+        batch_statistics = self.training or (
+            self.running_mean is None and self.running_var is None
+        )
         retain_buffers = not self.training or self.track_running_stats
         result = F.batch_norm(
             value.double(),
@@ -34,6 +38,8 @@ class SurfaceInputBatchNorm(nn.BatchNorm2d):
             self.running_var if retain_buffers else None,
             self.weight.double() if self.weight is not None else None,
             self.bias.double() if self.bias is not None else None,
-            batch_statistics, factor, self.eps,
+            batch_statistics,
+            factor,
+            self.eps,
         )
         return result.to(value.dtype)
