@@ -48,7 +48,7 @@ def load_pointcloud(record, *, kind="surface", required=True):
     Missing assets return None, with no mesh reconstruction or path guessing.
     face_ids/UV are intentionally not inputs: target topology is not conditioning.
     """
-    from scripts.mixed500k_asset_reader import AssetReader
+    from cad_mllm_assets import AssetReader
 
     if kind not in ("surface", "interior"):
         raise ValueError("point-cloud kind must be surface or interior")

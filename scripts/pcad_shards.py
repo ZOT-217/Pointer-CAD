@@ -1,13 +1,16 @@
-"""Deterministic record sharding, one-shard CPU production, and index merge."""
+"""Build PCAD supervision from prepared upstream CRS sample manifests."""
 
-import argparse, json, math, os, time
+import argparse
+import json
+import os
+import time
 from pathlib import Path
 from collections import Counter, defaultdict
 from concurrent.futures import ProcessPoolExecutor, as_completed
-from pcad_extended.producer import compile_record, dump
+from pcad_extended.producer import compile_record
+from pcad_extended.production_native import dump
 from pcad_extended import VERSION
-
-ROOT = Path("/mnt/afs/L202500475/outputs/data/builds/pcad-extended-v1.1/regenerated-01")
+from cadquery2crs.dataset import FORMAT as SAMPLE_FORMAT
 
 
 def cpu_workers(requested):
@@ -42,6 +45,8 @@ def prepare(indexes, output, shards):
                 if not line.strip():
                     continue
                 r = json.loads(line)
+                if r.get("format") != SAMPLE_FORMAT or r.get("status") != "prepared":
+                    raise ValueError("prepared_crs_sample_required")
                 splitrows.append(
                     {k: r[k] for k in ("record_key", "source", "action_count")}
                 )
@@ -83,7 +88,6 @@ def prepare(indexes, output, shards):
                     manifest=f"shard-{i:03d}.jsonl",
                     records=len(buckets[i]),
                     actions=loads[i],
-                    output=str(ROOT / "shards" / f"{i:03d}"),
                 )
                 for i in range(shards)
             ],
@@ -105,6 +109,9 @@ def worker(job):
     destination = Path(root) / row["output_record"]
     try:
         result = compile_record(row, destination)
+    except OSError:
+        # Infrastructure failures must leave the unit incomplete, not filtered.
+        raise
     except Exception as exc:
         result = {
             k: row[k]
@@ -279,7 +286,7 @@ def merge(manifests, shard_root, output):
                 if r.get("stages", {}).get("stage") == stage
             )
         )
-        for stage in ("input", "pruning", "native", "supervision")
+        for stage in ("input", "admission", "native", "supervision")
     }
     report["multi_result"] = {
         stage: sum(

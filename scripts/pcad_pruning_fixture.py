@@ -7,7 +7,7 @@ Canonical files and the original record's selected result remain untouched.
 import argparse, json
 from copy import deepcopy
 from pathlib import Path
-from pcad_extended.pruning import remap
+from cadquery2crs.crs.pruning import remap
 from scripts.mixed500k_asset_reader import read_json
 
 

@@ -9,7 +9,7 @@ import re
 import torch
 from PIL import Image
 from .pointcloud import load_pointcloud
-from scripts.mixed500k_asset_reader import read_bytes
+from cad_mllm_assets import read_bytes
 from models.crs_pointercad.sequence import POINTERCAD_SYSTEM_INSTRUCTION
 
 

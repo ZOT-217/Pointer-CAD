@@ -2,10 +2,11 @@
 
 import unittest
 from copy import deepcopy
-from pcad_extended.pruning import prune, prefix_native
+from cadquery2crs.crs.pruning import prune
+from pcad_extended.pruning import prefix_native
+from pcad_extended.admission import require_active_results
 from pcad_extended.geometry import tagged as T
-from pcad_extended.grammar import encode
-from pcad_extended.runtime import State, execute, key_dict
+from pcad_extended.runtime import State, key_dict
 from tests.test_pcad_extended_execution import run, PLANE
 
 
@@ -168,11 +169,12 @@ class PruningTests(unittest.TestCase):
             state,
         )
         with self.assertRaisesRegex(ValueError, "final_live_body_mismatch"):
-            prune(document(state, ["body_000002"]))
+            derived, _ = prune(document(state, ["body_000002"]))
+            require_active_results(derived)
         derived, meta = prune(document(state, ["body_000001", "body_000002"]))
         self.assertEqual(meta["final_live_bodies"], ["body_000001", "body_000002"])
 
-    def test_partial_split_output_rejected(self):
+    def test_partial_split_outputs_preserved_upstream_rejected_by_pcad(self):
         state = extrude(sketch(State()))
         plane = T("cplane", origin=[0, 0, 0.2], normal=[0, 0, 1], x_axis=[1, 0, 0])
         state, _, _ = run(
@@ -180,8 +182,11 @@ class PruningTests(unittest.TestCase):
             state,
         )
         self.assertEqual(len(state.active_bodies), 2)
-        with self.assertRaisesRegex(ValueError, "unsafe_partial_outputs:SplitFeature"):
-            prune(document(state, [state.active_bodies[0]]))
+        derived, metadata = prune(document(state, [state.active_bodies[0]]))
+        self.assertEqual(len(derived["features"]["split_000001"]["body_outputs"]), 2)
+        self.assertEqual(len(metadata["final_live_bodies"]), 2)
+        with self.assertRaisesRegex(ValueError, "final_live_body_mismatch"):
+            require_active_results(derived)
 
 
 if __name__ == "__main__":

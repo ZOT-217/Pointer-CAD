@@ -12,7 +12,8 @@ from collections import Counter
 from concurrent.futures import ProcessPoolExecutor, as_completed
 from pathlib import Path
 
-from pcad_extended.producer import compile_supervision, dump
+from pcad_extended.supervision import compile_supervision
+from pcad_extended.production_native import dump
 from scripts.pcad_shards import cpu_workers
 
 

@@ -6,7 +6,9 @@ import numpy as np
 import cadquery as cq
 from scripts.mixed500k_asset_reader import read_json, open_native
 from pcad_extended.normalization import normalize
-from pcad_extended.pruning import prune, remap_bindings
+from cadquery2crs.crs.pruning import prune
+from pcad_extended.pruning import remap_bindings
+from pcad_extended.admission import require_active_results
 from pcad_extended.encoder import Encoder
 from pcad_extended.grammar import encode
 from pcad_extended.runtime import State, execute
@@ -21,6 +23,7 @@ def main():
     a = p.parse_args()
     row = json.loads(a.manifest.read_text().splitlines()[a.record])
     doc, pruning = prune(read_json(row["assets"]["crs"]))
+    require_active_results(doc)
     normalized, metadata = normalize(doc)
     b = read_json(row["assets"]["native_v2"]["execution_bindings.json"])
     encoder = Encoder(normalized, metadata, remap_bindings(b, pruning))
@@ -43,7 +46,6 @@ def main():
                 arrays, _ = transform_arrays(arrays, info, source, metadata["global"])
                 shape = state.context.bodies[derived_owner]
                 features = arrays["face_features"]
-                points = features[..., :3][features[..., 7] > 0]
                 distances = []
                 sampled = []
                 for face in features:

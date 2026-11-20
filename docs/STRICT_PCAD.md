@@ -8,5 +8,5 @@
 - `cref` 记录引用几何及 roles，整个 Sketch 成功提交后才可供后续动作引用。Sketch 直接坐标和既定归一化不变。
 - 五类 Pointer 共享 128D scoring head，选中的真实 candidate embedding 通过 feedback projection 进入后续自回归上下文。沿用当前选择语义，不加额外 no-repeat/incidence 限制。
 - 模型是单个 1120-way Label/Value head 加一个 Pointer head；不是分别建立 label 和 numeric value 网络。Value CE 与 sigmoid Pointer objective 见 `model.py`。
-- 生产时由依赖图裁剪无关分支；`<em>` 结束并返回当前 active bodies。不预测独立的最终 result-body selection。CRS 的 source result_bodies 仍用于生产剪枝，不是新增模型目标。
+- 上游 Pipeline `crs/pruning.py` 由依赖图裁剪无关分支；下游 `admission.py` 检查 active bodies 与声明结果一致；`<em>` 结束并返回当前 active bodies。不预测独立的最终 result-body selection。CRS 的 source result_bodies 仍用于生产剪枝，不是新增模型目标。
 - 监督的 source-state Native/候选认证不等于量化 token 连续执行成功。现有重建缺陷见 KNOWN_ISSUES.md；不要将拟议修复写成已接受规范。

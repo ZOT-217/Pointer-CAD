@@ -5,7 +5,7 @@
 | 职责 | 代码 |
 |---|---|
 | 96 + 1024 语法、参数 | `pcad_extended/grammar.py`、`numeric.py`、`normalization.py` |
-| 监督、依赖剪枝 | `pcad_extended/producer.py`、`pruning.py` |
+| PCAD build 编排、准入、Native、监督 | `pcad_extended/producer.py`、`admission.py`、`production_native.py`、`supervision.py` |
 | 候选几何、Native | `pcad_extended/native.py`、`native_inputs.py`、`model.py:GeometryEncoder`、`models/brep_embed.py` |
 | Qwen3.5-2B | `models/crs_pointercad/backbone_qwen35.py` |
 | 图像、点云融合 | `pcad_extended/inputs.py`、`pointcloud.py`、`model.py` |
@@ -14,7 +14,9 @@
 | 推理、执行、STEP | `pcad_extended/generation.py`、`decoding.py`、`inference.py`、`runtime.py`、`export.py`；`scripts/pcad_infer_parallel.py` |
 | 独立 CadQuery 对照 | `oneshot/`（训练来自 dab3f080；评测来自 aafe008）、`parallel_eval/` |
 
-CRS/Native 包来自 `../CAD-MLLM-Pipeline/src`。当前 launcher 默认使用 `../runtime/model/qwen35` 与 `utonia-small`，支持已有环境覆盖参数。历史 B+ 和 baseline 代码未作为当前 PCAD 训练入口。
+依赖剪枝已前移到 Pipeline `crs/pruning.py`。新 producer 只接受其 `dataset/records.py` 生成的 prepared 样本；模型 `pruning.py` 只留历史 overlay 重映射工具。上游有效性与 PCAD 可训练性分别判定，结束符规则未变。
+
+CRS/低层 Native 包来自 `../CAD-MLLM-Pipeline/src`。当前 launcher 默认使用 `../runtime/model/qwen35` 与 `utonia-small`，支持已有环境覆盖参数。历史 B+ 和 baseline 代码未作为当前 PCAD 训练入口。
 
 冻结训练 checkout 在 `../archive/pcad-training-71742189`，保持 `71742189`；实验目录的 `code` 链接指向它。Zero2CAD 比较代码在 `../archive/zero2cad_rp`。新开发只使用本仓库。
 

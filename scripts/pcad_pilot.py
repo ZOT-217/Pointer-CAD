@@ -4,7 +4,9 @@ import argparse, json, time, traceback
 from pathlib import Path
 from scripts.mixed500k_asset_reader import read_json
 from pcad_extended.normalization import normalize
-from pcad_extended.pruning import prune, remap_bindings
+from cadquery2crs.crs.pruning import prune
+from pcad_extended.pruning import remap_bindings
+from pcad_extended.admission import require_active_results
 from pcad_extended.encoder import Encoder
 from pcad_extended.grammar import encode
 from pcad_extended.runtime import State, execute
@@ -23,6 +25,7 @@ def run(row):
         source = read_json(row["assets"]["crs"])
         binding = read_json(row["assets"]["native_v2"]["execution_bindings.json"])
         source, pruning = prune(source)
+        require_active_results(source)
         binding = remap_bindings(binding, pruning)
         normalized, metadata = normalize(source)
         encoder = Encoder(normalized, metadata, binding)

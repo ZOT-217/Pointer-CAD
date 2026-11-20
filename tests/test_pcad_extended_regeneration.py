@@ -8,7 +8,9 @@ from collections import Counter
 import numpy as np
 from cadquery2crs.crs.validation import document_v07_from_dict
 from pcad_extended.producer import compile_record
-from pcad_extended.pruning import prune
+from cadquery2crs.crs.pruning import prune
+from cadquery2crs.dataset.records import prepare_record
+from pcad_extended.admission import require_active_results
 from pcad_extended.runtime import State, execute, key_dict
 from pcad_extended.grammar import encode, tokens_from_ids
 from pcad_extended.geometry import tagged as T
@@ -63,7 +65,38 @@ class RegenerationTests(unittest.TestCase):
             operation_histogram=dict(Counter(e["type"] for e in source["sequence"])),
             assets={"crs": {"path": str(path)}, "rgb": {}},
         )
-        return compile_record(row, root / "outputs/data/builds")
+        prepared = prepare_record(row, root / "upstream")
+        upstream_bytes = (root / "upstream/crs.json").read_bytes()
+        report = compile_record(prepared, root / "outputs/data/builds")
+        self.assertEqual((root / "upstream/crs.json").read_bytes(), upstream_bytes)
+        return report
+
+    def test_raw_row_is_rejected_without_creating_output(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            output = Path(tmp) / "build"
+            with self.assertRaisesRegex(ValueError, "prepared_crs_sample_required"):
+                compile_record({"assets": {}}, output)
+            self.assertFalse(output.exists())
+
+    def test_recorded_cq_fillet_produces_edge_pointer_targets(self):
+        import cadquery2crs as cq
+
+        source = (
+            cq.Workplane("XY")
+            .rect(4, 6)
+            .extrude(8)
+            .edges("|Z")
+            .fillet(0.2)
+            .to_crs()
+            .to_dict()
+        )
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            report = self.compile(source, root)
+            data, _ = self.assert_snapshots(root / "outputs/data/builds")
+            self.assertEqual(report["operation_histogram"]["FilletFeature"], 1)
+            targets = data["actions"][-1]["pointer_targets"]
+            self.assertTrue(any(target["key"]["kind"] == "EDGE" for target in targets))
 
     def assert_snapshots(self, root):
         data = json.loads((root / "supervision.json").read_text())
@@ -109,7 +142,7 @@ class RegenerationTests(unittest.TestCase):
                 self.assertEqual(set(snap["active_bodies"]), set(state.active_bodies))
                 self.assertEqual(len(snap["owners"]), len(state.context.bodies))
                 self.assertEqual(len(snap["profiles"]), 2 if multiple else 1)
-                self.assertEqual(len(snap["parameter_candidates"]), 3)
+                self.assertEqual(snap["parameter_candidates"], [])
                 if multiple:
                     before = json.loads(
                         (
@@ -262,7 +295,8 @@ class RegenerationTests(unittest.TestCase):
         )
         source = document(state, ["body_000002"])
         with self.assertRaisesRegex(ValueError, "final_live_body_mismatch"):
-            prune(source)
+            derived, _ = prune(source)
+            require_active_results(derived)
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             with self.assertRaisesRegex(ValueError, "final_live_body_mismatch"):
@@ -273,14 +307,13 @@ class RegenerationTests(unittest.TestCase):
             document_v07_from_dict(derived)
             stage = json.loads((root / "outputs/data/builds/stages.json").read_text())
             self.assertTrue(stage["pruned_json"])
-            self.assertTrue(stage["native"])
+            self.assertFalse(stage["native"])
             self.assertFalse(stage["supervision"])
             self.assertFalse((root / "outputs/data/builds/supervision.json").exists())
-            snap = json.loads(
-                (root / "outputs/data/builds/native/state-000003.json").read_text()
-            )
-            self.assertEqual(len(snap["owners"]), 2)
-            self.assertEqual(snap["active_bodies"], ["body_000002"])
+            self.assertFalse((root / "outputs/data/builds/native").exists())
+            upstream = json.loads((root / "upstream/record.json").read_text())
+            self.assertEqual(upstream["status"], "prepared")
+            self.assertTrue(upstream["validation"]["success"])
 
     def test_failed_exact_reconstruction_is_explicit(self):
         state = extrude(sketch(State()))
@@ -292,11 +325,7 @@ class RegenerationTests(unittest.TestCase):
                 ValueError, "reconstruction:checkpoint_mismatch"
             ):
                 self.compile(source, root)
-            stages = json.loads((root / "outputs/data/builds/stages.json").read_text())
-            self.assertTrue(stages["pruned_json"])
-            self.assertFalse(stages["native"])
-            self.assertFalse((root / "outputs/data/builds/supervision.json").exists())
-
-
-if __name__ == "__main__":
-    unittest.main()
+            report = json.loads((root / "upstream/reconstruction.json").read_text())
+            self.assertFalse(report["success"])
+            self.assertFalse((root / "upstream/record.json").exists())
+            self.assertFalse((root / "outputs/data/builds").exists())
