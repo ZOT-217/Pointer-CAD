@@ -86,6 +86,12 @@ def encode_cs(plane, transform, scale):
     theta = math.atan2(np.dot(x, v), np.dot(x, u)) % (2 * math.pi)
     _, a, b, _ = CS_AXES[tag]
     o = xyz(transform["origin"])
+    # This contract stores only two origin components; decode_cs derives the
+    # third from the reference plane. Reject information loss before emitting
+    # supervision, rather than silently projecting an offset Sketch onto it.
+    offset = float(np.dot(normal, o - xyz(plane["origin"])))
+    if abs(offset) > 1e-10:
+        raise ValueError(f"unsupported_variant:Sketch.normal_offset:{offset:.17g}")
     return dict(
         direction=tag,
         origin=[float(o[a]), float(o[b])],

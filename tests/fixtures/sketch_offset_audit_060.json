@@ -1,0 +1,56 @@
+{
+  "record_key": "cadevolve:cadevolve-100k-270c70b142b3b864e632fcb8",
+  "feature": "sketch_000004",
+  "step": 6,
+  "plane": {
+    "normal": {
+      "x": 0,
+      "y": 0,
+      "z": 1
+    },
+    "origin": {
+      "x": 0.0,
+      "y": -7.574434862668795e-18,
+      "z": 1.0
+    },
+    "type": "PlaneSurface",
+    "x_axis": {
+      "x": 1,
+      "y": 0,
+      "z": 0
+    },
+    "y_axis": {
+      "x": 0,
+      "y": 1,
+      "z": 0
+    }
+  },
+  "transform": {
+    "origin": {
+      "x": -0.16253300826764186,
+      "y": -0.07773317786713306,
+      "z": 0.9929333474666242
+    },
+    "x_axis": {
+      "x": 1,
+      "y": 0,
+      "z": 0
+    },
+    "y_axis": {
+      "x": 0,
+      "y": 1,
+      "z": 0
+    },
+    "z_axis": {
+      "x": 0,
+      "y": 0,
+      "z": 1
+    }
+  },
+  "scale": 0.3250660165352837,
+  "global_scale": 7.066652533375733,
+  "reference_source": {
+    "body": "body_000003",
+    "type": "Body"
+  }
+}
