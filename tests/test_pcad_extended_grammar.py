@@ -1,8 +1,6 @@
 import math
 import unittest
 from pcad_extended.grammar import (
-    LABELS,
-    REGISTRY,
     encode,
     parse,
     tokens_from_ids,
@@ -66,9 +64,7 @@ class GrammarTests(unittest.TestCase):
             T(
                 "ss",
                 plane=PL,
-                direction="<zp>",
-                origin=[0, 0],
-                rotation=0,
+                placement={},
                 scale=1,
                 profiles=[
                     T(

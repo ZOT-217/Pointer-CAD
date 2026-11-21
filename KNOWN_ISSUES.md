@@ -1,7 +1,7 @@
 # Known issues
 
 1. **2026-11-09 token reconstruction audit 未解决。** `../audit/pcad-token-reconstruction-20261109/REPORT.md` 与 `REMEDIATION.md` 保留；`../experiment/strict-label-replay-probe-20261109/REPORT.md`、`ATTRIBUTION.md` 是补充证据。诊断集 Core 101 与 additional 8 条中，source reconstruction 通过，saved-token 连续执行分别失败 48/101 和 5/8。这不是代表性总体统计，也不是模型 free-running 成功率。
-2. Sketch 法向 offset 丢失已用真实 audit-060 样本在当前代码复现：完整精度解码仍错移 +1 mm。`geometry.encode_cs` 现已增加拒绝非共面原点的检查（模型坐标法向距离 >1e-10），阻止静默生产错误监督；这只是防错，不是支持 offset 的完整修复。保留 FACE 引用需要新增 offset 数值字段，等待用户批准语法变更。其余问题包括 1024 endpoint grids 对旋转/约束/Chamfer 的扰动、重建状态中的 CandidateKey 局部序号漂移。文档中 offset lowering / numeric anchors / bank reassociation 都只是方案，未获本任务授权实施。
+2. **Sketch frame v2 已修复完整精度 offset 丢失。** 用户批准 cplane 直接定义实际frame；pface 保留引用并新增 signed offset，contract=`strict-sketch-frame-v2`。真实 audit-060 连续完整精度重建返回5个有效实体，双向差集体积为0；该样本新量化回放在0-based step4仍将历史顶面key绑定到侧面，不能声明完整量化重建已修好。详情 `../audit/current-code-review/sketch-frame-verification.json`。1024 endpoint grids 对旋转/约束/Chamfer 的扰动及 CandidateKey 漂移仍待解决；未实施 numeric anchors 或自动 bank reassociation。
 3. Point-cloud embedding 将由用户人工审阅。本次只提供真实代码路径和 shape，不诊断或更改 encoder/fusion。`build_model` 使用 Utonia feature_dim=972；不能把通用 from_example 的动态推断描述成当前建模路径。
 4. 现有全量验证 loss/token/pointer 指标不证明 free-running CAD 执行或几何 fidelity。2026-11-09 的 CPU checkpoint/inference tests 也不等于 GPU rollout 验证。
 5. 内部 AOSS 已发布不代表公共 Hugging Face release 完成。参见 Pipeline/DATA_RELEASE.md。

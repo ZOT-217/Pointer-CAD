@@ -222,9 +222,7 @@ REGISTRY["RevolveExtents"] = C(
 REGISTRY["Action"] = C(
     ss=R(
         plane=N("SketchPlaneChoice"),
-        direction=AXES,
-        origin=Q("sketch_cs_origin_a", "sketch_cs_origin_b"),
-        rotation=Q("sketch_cs_rotation"),
+        placement=("sketch_placement",),
         scale=Q("sketch_local_scale"),
         profiles=L(N("Profile")),
         references=L(N("CreateReferenceStep")),
@@ -331,11 +329,24 @@ def boolean_list(field, context):
     )
 
 
+def sketch_placement(context):
+    if context["plane"]["tag"] == "<cplane>":
+        return EMPTY
+    return R(
+        direction=AXES,
+        origin=Q("sketch_cs_origin_a", "sketch_cs_origin_b"),
+        offset=Q("sketch_cs_offset"),
+        rotation=Q("sketch_cs_rotation"),
+    )
+
+
 def production(node, context=None, path=(), group=None):
     if isinstance(node, str):
         yield Decision("label", (node,))
         return node
     kind = node[0]
+    if kind == "sketch_placement":
+        return (yield from production(sketch_placement(context), context, path, group))
     if kind == "boolean_list":
         return (
             yield from production(boolean_list(node[1], context), context, path, group)
@@ -512,6 +523,8 @@ def emit(node, value, tokens, selected, context=None):
         tokens.append(node)
         return
     kind = node[0]
+    if kind == "sketch_placement":
+        return emit(sketch_placement(context), value, tokens, selected, context)
     if kind == "boolean_list":
         return emit(boolean_list(node[1], context), value, tokens, selected, context)
     if kind == "named":

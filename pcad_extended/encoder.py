@@ -3,7 +3,7 @@
 import numpy as np
 from .geometry import tagged as T, curve_tree, xyz, unit, encode_cs
 from .datum_frame import model_datum
-from .grammar import OP_NAMES, encode, POINTER_TOKENS
+from .grammar import OP_NAMES, POINTER_TOKENS
 
 
 def key(kind, owner, index=0):
@@ -136,14 +136,23 @@ class Encoder:
                 raise ValueError(
                     "unsupported_variant:Sketch.nonplanar_reference:" + plane["type"]
                 )
-            v.update(
-                plane=ref(f["reference_plane"], "reference_plane", "PLANE"),
-                **encode_cs(
-                    plane,
-                    f["transform"],
-                    self.normalization["sketches"][fid]["scale_global"],
-                ),
-            )
+            plane_choice = ref(f["reference_plane"], "reference_plane", "PLANE")
+            scale = self.normalization["sketches"][fid]["scale_global"]
+            if plane_choice["tag"] == "<cplane>":
+                # Explicit planes describe the actual Sketch frame, not its
+                # former support plane. No second frame is transmitted.
+                transform = f["transform"]
+                plane_choice = T(
+                    "cplane",
+                    origin=xyz(transform["origin"]).tolist(),
+                    normal=unit(transform["z_axis"]).tolist(),
+                    x_axis=unit(transform["x_axis"]).tolist(),
+                )
+                placement = {}
+            else:
+                placement = encode_cs(plane, f["transform"], scale)
+                placement.pop("scale")
+            v.update(plane=plane_choice, placement=placement, scale=scale)
             profiles = []
             for profile in f["profiles"].values():
                 if (

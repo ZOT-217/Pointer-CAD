@@ -7,9 +7,7 @@ import torch
 from torch import nn
 from pcad_extended.grammar import (
     encode,
-    parse,
     tokens_from_ids,
-    bank_name,
     pointer_selections,
     TOKEN_ID,
     VOCABULARY,
@@ -32,9 +30,11 @@ def sketch(plane=PLANE, refs=None):
     return T(
         "ss",
         plane=plane,
-        direction="<zp>",
-        origin=[0, 0],
-        rotation=0,
+        placement=(
+            dict(direction="<zp>", origin=[0, 0], offset=0, rotation=0)
+            if plane["tag"] == "<pface>"
+            else {}
+        ),
         scale=1,
         profiles=[],
         references=refs or [],

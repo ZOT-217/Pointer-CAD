@@ -11,7 +11,7 @@ from cadquery2crs.crs.contexts import ReconstructionContext, ValidationContext
 from cadquery2crs.crs.features import REGISTRY as HANDLERS
 from cadquery2crs.crs.reconstruction import execute_feature, _body_is_valid
 from cadquery2crs.crs.geometry.frame import active_bbox
-from cadquery2crs.crs.geometry.selection import selection_key, plane3d_from_frame
+from cadquery2crs.crs.geometry.selection import selection_key
 from cadquery2crs.runtime import CandidateRegistry, ProfileState, SketchReferenceState
 from cadquery2crs.representation.ir import RefKind
 from .datum_frame import identity_transform, validate_feature
@@ -21,8 +21,6 @@ from .grammar import (
     tokens_from_ids,
     TOKEN_KIND,
     BANK_KINDS,
-    plane_field,
-    bank_name,
 )
 from .geometry import point, xyz, unit, frame, decode_cs, curve, plane_geometry, CS_AXES
 
@@ -220,9 +218,12 @@ class Lowerer:
             plane = self.geometry(v["plane"])
             if plane["type"] != "Plane3D":
                 raise ValueError("selected_face_is_not_planar")
-            transform = decode_cs(
-                plane, v["direction"], v["origin"], v["rotation"], v["scale"]
-            )
+            if v["scale"] <= 0:
+                raise ValueError("zero_sketch_scale")
+            if v["plane"]["tag"] == "<cplane>":
+                transform = frame(plane["origin"], plane["normal"], plane["x_axis"])
+            else:
+                transform = decode_cs(plane, scale=v["scale"], **v["placement"])
             profiles = {}
             next_p = len(self.state.context.profiles) + 1
             for pi, profile in enumerate(v["profiles"]):

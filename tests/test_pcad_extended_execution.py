@@ -31,9 +31,7 @@ class ExecutionTests(unittest.TestCase):
             T(
                 "ss",
                 plane=PLANE,
-                direction="<zp>",
-                origin=[0, 0],
-                rotation=0,
+                placement={},
                 scale=1,
                 profiles=[],
                 references=[ref],
@@ -54,9 +52,7 @@ class ExecutionTests(unittest.TestCase):
                 T(
                     "ss",
                     plane=PLANE,
-                    direction="<zp>",
-                    origin=[0, 0],
-                    rotation=0,
+                    placement={},
                     scale=1,
                     profiles=[],
                     references=[ref, projected],
@@ -68,10 +64,10 @@ class ExecutionTests(unittest.TestCase):
         state, _, _ = run(
             T(
                 "ss",
-                plane=PLANE,
-                direction="<zp>",
-                origin=[-1, -1],
-                rotation=0,
+                plane=T(
+                    "cplane", origin=[-1, -1, 0], normal=[0, 0, 1], x_axis=[1, 0, 0]
+                ),
+                placement={},
                 scale=2,
                 profiles=[
                     T(
@@ -149,9 +145,7 @@ class ExecutionTests(unittest.TestCase):
                     T(
                         "ss",
                         plane=PLANE,
-                        direction="<zp>",
-                        origin=[0, 0],
-                        rotation=0,
+                        placement={},
                         scale=1,
                         profiles=[],
                         references=[

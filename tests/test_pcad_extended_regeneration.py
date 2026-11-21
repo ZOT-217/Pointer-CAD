@@ -35,10 +35,10 @@ def sketch(state):
     return run(
         T(
             "ss",
-            plane=PLANE,
-            direction="<zp>",
-            origin=[-0.5, -0.5],
-            rotation=0,
+            plane=T(
+                "cplane", origin=[-0.5, -0.5, 0], normal=[0, 0, 1], x_axis=[1, 0, 0]
+            ),
+            placement={},
             scale=1,
             profiles=[
                 T(
@@ -159,14 +159,16 @@ class RegenerationTests(unittest.TestCase):
 
     def test_pruned_selection_ids_and_branches_are_executable(self):
         state = extrude(sketch(State()))
-        plane = T("cplane", origin=[0, 0, 0.2], normal=[0, 0, 1], x_axis=[1, 0, 0])
         state, _, _ = run(
             T(
                 "ss",
-                plane=plane,
-                direction="<zp>",
-                origin=[-0.5, -0.5],
-                rotation=0,
+                plane=T(
+                    "cplane",
+                    origin=[-0.5, -0.5, 0.2],
+                    normal=[0, 0, 1],
+                    x_axis=[1, 0, 0],
+                ),
+                placement={},
                 scale=1,
                 profiles=[
                     T(
@@ -239,10 +241,10 @@ class RegenerationTests(unittest.TestCase):
         state, _, _ = run(
             T(
                 "ss",
-                plane=PLANE,
-                direction="<zp>",
-                origin=[-0.5, -0.5],
-                rotation=0,
+                plane=T(
+                    "cplane", origin=[-0.5, -0.5, 0], normal=[0, 0, 1], x_axis=[1, 0, 0]
+                ),
+                placement={},
                 scale=1,
                 profiles=[profile, profile],
                 references=[reference, reference],

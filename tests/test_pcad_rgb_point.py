@@ -178,55 +178,46 @@ def test_tail_and_resume_never_duplicate_actions():
         list(action_blocks(actions, 16, 4, 7))
 
 
-def test_final_release_counts_end_and_normalizes_validation_label(tmp_path):
+def test_final_release_counts_end_and_rejects_old_sketch_contract(tmp_path):
+    from pcad_extended import CONTRACT
+
     derived = tmp_path / "outputs/data/builds"
-    canonical = tmp_path / "canonical"
-    derived.mkdir()
-    canonical.mkdir()
+    indexes = tmp_path / "membership/indexes/training-ready"
+    derived.mkdir(parents=True)
+    indexes.mkdir(parents=True)
     counts = {}
-    retained = {}
     for i, split in enumerate(("train", "val", "test")):
-        rgb = [{"path": f"view_{v:02d}.png", "view_index": v} for v in range(8)]
-        row = {
-            "source": "s",
-            "record_key": split,
-            "identity": ["s", split, "000", "v000"],
-            "variant_id": "000-v000",
-            "split": "validation" if split == "val" else split,
-            "action_count": i + 1,
-            "assets": {"rgb": rgb, "pointcloud_surface": {"path": split + ".npz"}},
-        }
-        (canonical / f"{split}_records.jsonl").write_text(json.dumps(row) + "\n")
-        entry = {
-            "source": "s",
-            "record_key": split,
-            "split": split,
-            "status": "retained",
-            "actions": i + 1,
-            "action_lengths": [4] * (i + 1) + [1],
-            "path": split + "/supervision.json",
-        }
-        (derived / f"{split}_records.jsonl").write_text(json.dumps(entry) + "\n")
-        counts[split] = {"records": 1, "actions": i + 1}
-        retained[split] = counts[split]
-    (derived / "complete.json").write_text(
+        entry = dict(
+            source="s",
+            record_key=split,
+            split=split,
+            status="retained",
+            contract=CONTRACT,
+            actions=i + 1,
+            action_lengths=[4] * (i + 1) + [1],
+            path=str(derived / "records" / split / "supervision.json"),
+            conditioning_coverage=dict(rgb=True, pointcloud_surface=True),
+        )
+        (indexes / f"{split}_records.jsonl").write_text(json.dumps(entry) + "\n")
+        counts[split] = dict(
+            ready=1, construction_actions=i + 1, supervised_actions=i + 2
+        )
+    (derived / "TRANSFER_REPORT.json").write_text(
         json.dumps(
-            {"format": "pcad-extended-v1.1", "shards": 8, "records": 3, "retained": 3}
+            dict(status="copy_and_representative_checks_complete", successful_records=3)
         )
     )
-    (derived / "report.json").write_text(
-        json.dumps(
-            {"format": "pcad-extended-v1.1", "input": counts, "retained": retained}
-        )
+    membership = indexes.parent.parent / "membership.json"
+    membership.write_text(json.dumps(dict(contract=CONTRACT, counts=counts)))
+    release = FinalRelease(derived, indexes)
+    assert release.counts["train"] == dict(
+        records=1, construction_actions=1, supervised_actions=2
     )
-    release = FinalRelease(derived, canonical)
-    assert release.counts["train"] == {
-        "records": 1,
-        "construction_actions": 1,
-        "supervised_actions": 2,
-    }
-    assert release.canonical["val"][("s", "val")]["split"] == "val"
-    assert "test" not in release.canonical
+    membership.write_text(
+        json.dumps(dict(contract="strict-typed-frame-20261107", counts=counts))
+    )
+    with pytest.raises(ValueError, match="strict_membership_required"):
+        FinalRelease(derived, indexes)
 
 
 def test_current_sequence_guard_accepts_old_20748_plus_point_tokens(tmp_path):

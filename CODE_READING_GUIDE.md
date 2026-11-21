@@ -31,3 +31,5 @@
 Image+PC→CadQuery 对照另在 `oneshot/image_point.py` / `pointcloud_encoder.py`，与 PCAD 输出目标不同；其 trainer 来自 dab3f080，评测扩展来自 aafe008。没有把旧 CQ trainer 合入 PCAD 的 DDP。
 
 此路线只描述实现。点云质量/embedding 问题与 token 重建修复均未在此次整理中诊断或实施。
+
+Sketch frame v2：`grammar.py:sketch_placement` 决定 cplane 无额外placement、pface带offset；`encoder.py:Encoder.action` → `geometry.py:encode_cs/decode_cs` → `runtime.py:Lowerer.action`。显式frame直接重建，FACE分支按偏移平面方程恢复原点。旧监督/checkpoint必须由旧冻结版本读取，不直接进入本版本。

@@ -32,7 +32,7 @@ slots(
     2.0,
 )
 slots(
-    "extent_offset transform_translation_x transform_translation_y transform_translation_z",
+    "sketch_cs_offset extent_offset transform_translation_x transform_translation_y transform_translation_z",
     -2.0,
     2.0,
 )

@@ -21,7 +21,7 @@ from scripts.pcad_infer_parallel import prepare, merge
 
 def record(i=0):
     return dict(
-        contract="strict-typed-frame-20261107",
+        contract="strict-sketch-frame-v2",
         source="fixture",
         record_key=str(i),
         identity=["fixture", "train", "000", "v000"],
@@ -54,9 +54,7 @@ class GeneratedFixture:
             tree = T(
                 "ss",
                 plane=T("cplane", origin=[0, 0, 0], normal=[0, 0, 1], x_axis=[1, 0, 0]),
-                direction="<zp>",
-                origin=[0, 0],
-                rotation=0,
+                placement={},
                 scale=1,
                 profiles=[
                     T(

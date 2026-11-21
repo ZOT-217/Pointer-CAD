@@ -15,9 +15,7 @@ def sketch(state):
         T(
             "ss",
             plane=PLANE,
-            direction="<zp>",
-            origin=[0, 0],
-            rotation=0,
+            placement={},
             scale=1,
             profiles=[
                 T(
@@ -69,9 +67,7 @@ class PruningTests(unittest.TestCase):
             T(
                 "ss",
                 plane=PLANE,
-                direction="<zp>",
-                origin=[0, 0],
-                rotation=0,
+                placement={},
                 scale=1,
                 profiles=[profile, profile],
                 references=[reference, reference],
