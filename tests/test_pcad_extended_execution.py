@@ -1,9 +1,10 @@
 """Small actual-kernel checks for paired pointers and direct NURBS references."""
 
 import unittest
-from pcad_extended.geometry import tagged as T
-from pcad_extended.grammar import encode
-from pcad_extended.runtime import State, execute, key_dict
+from pcad_extended.representation.geometry_codec import tagged as T
+from pcad_extended.representation.grammar import encode
+from pcad_extended.execution.state import State, key_dict
+from pcad_extended.execution.executor import execute
 
 PLANE = T("cplane", origin=[0, 0, 0], normal=[0, 0, 1], x_axis=[1, 0, 0])
 

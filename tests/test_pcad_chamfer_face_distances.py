@@ -7,7 +7,8 @@ import pytest
 
 from test_pcad_detail_layers import box
 from test_pcad_foundation_layers import MODES, run
-from pcad_extended.runtime import key_dict, parameter, plain
+from pcad_extended.execution.state import key_dict, plain
+from pcad_extended.execution.lowering import parameter
 
 
 @pytest.mark.parametrize("mode", MODES)

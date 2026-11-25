@@ -1,6 +1,6 @@
 import torch
-from pcad_extended.batchnorm import SurfaceInputBatchNorm
-from pcad_extended.model import restore_native_buffers
+from pcad_extended.networks.batchnorm import SurfaceInputBatchNorm
+from pcad_extended.networks.geometry_encoder import restore_native_buffers
 
 
 def test_ordinary_inputs_preserve_batchnorm_and_gradients():

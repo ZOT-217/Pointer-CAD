@@ -2,10 +2,10 @@
 
 import time
 from cadquery2crs.crs.reconstruction import reconstruct_v07_document
-from ..normalization import global_transform
-from ..runtime import State
-from .bindings import execution_bindings
-from .snapshots import dump, write_snapshot
+from pcad_extended.representation.normalization import global_transform
+from pcad_extended.execution.state import State
+from pcad_extended.build.bindings import execution_bindings
+from pcad_extended.build.snapshots import dump, write_snapshot
 
 
 def replay_source_prefixes(document, source, destination):

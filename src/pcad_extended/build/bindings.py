@@ -7,7 +7,7 @@ from cadquery2crs.crs.geometry.selection import (
     resolve_edge_batch_assignment,
 )
 from cadquery2crs.representation.ir import RefKind
-from ..runtime import key_dict
+from pcad_extended.execution.state import key_dict
 
 
 def selection_uses(value, path):

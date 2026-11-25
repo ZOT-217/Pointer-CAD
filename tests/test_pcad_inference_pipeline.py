@@ -6,7 +6,7 @@ from types import SimpleNamespace
 from unittest.mock import patch
 import pytest
 import torch
-from pcad_extended.generation import (
+from pcad_extended.inference.generation import (
     put,
     sanitize,
     run_records,
@@ -14,10 +14,10 @@ from pcad_extended.generation import (
     load_checkpoint,
 )
 from pcad_extended import CONTRACT
-from pcad_extended.inference import rollout
-from pcad_extended.grammar import encode
-from pcad_extended.geometry import tagged as T
-from scripts.pcad_infer_parallel import prepare, merge
+from pcad_extended.inference.rollout import rollout
+from pcad_extended.representation.grammar import encode
+from pcad_extended.representation.geometry_codec import tagged as T
+from pcad_extended.inference.parallel import prepare, merge
 
 
 def record(i=0):
@@ -139,7 +139,7 @@ def test_failure_preserves_partial_geometry_and_never_counts_as_completion(tmp_p
 
 
 def test_current_checkpoint_roundtrip_does_not_add_modality(tmp_path):
-    from pcad_extended.checkpoint import inference_payload
+    from pcad_extended.networks.checkpoint import inference_payload
     from tests.test_pcad_inference_cache import setup_model
 
     model, _, _ = setup_model()
@@ -158,7 +158,9 @@ def test_current_checkpoint_roundtrip_does_not_add_modality(tmp_path):
     cfg = dict(checkpoint=checkpoint_identity(path), max_context=20992)
     restored, _, _ = setup_model()
     with (
-        patch("pcad_extended.model.build_model", return_value=restored) as build,
+        patch(
+            "pcad_extended.networks.model.build_model", return_value=restored
+        ) as build,
         patch(
             "pcad_extended.networks.qwen35.load_processor",
             return_value=object(),
@@ -202,8 +204,10 @@ def test_sharding_resume_keeps_failures_and_sanitizes_inputs(tmp_path):
         return {"bad": rec["record_key"] == "1"}
 
     with (
-        patch("pcad_extended.inputs.multimodal_inputs", side_effect=inputs),
-        patch("pcad_extended.inference.rollout", side_effect=fake_rollout),
+        patch(
+            "pcad_extended.conditioning.inputs.multimodal_inputs", side_effect=inputs
+        ),
+        patch("pcad_extended.inference.rollout.rollout", side_effect=fake_rollout),
     ):
         for rank in range(2):
             run_records(

@@ -3,10 +3,10 @@
 import json
 import numpy as np
 from cadquery2crs.representation.ir import RefKind
-from ..brep_sampling import sample_owner
-from ..native import declared_arrays, FrozenState
-from ..runtime import plain, key_dict, candidate_snapshot
-from ..grammar import BANK_KINDS
+from pcad_extended.candidates.brep_sampling import sample_owner
+from pcad_extended.candidates.native import declared_arrays, FrozenState
+from pcad_extended.execution.state import plain, key_dict, candidate_snapshot
+from pcad_extended.representation.grammar import BANK_KINDS
 
 
 def dump(path, value):

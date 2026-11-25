@@ -6,18 +6,18 @@
 
 | 职责 | 代码 |
 |---|---|
-| 96 + 1024 语法、参数 | `grammar.py`、`numeric.py`、`normalization.py` |
+| 96 + 1024 语法、参数 | `representation/grammar.py`、`representation/numeric.py`、`representation/normalization.py` |
 | PCAD 单样本编译 | `build/compile.py`、`build/admission.py`、`build/prefixes.py`、`build/snapshots.py`、`build/bindings.py`、`build/supervision.py` |
 | 批量调度、续跑、合并 | `../CAD-MLLM-Pipeline/scripts/production/pcad.sh` |
-| 候选几何、Native | `native.py`、`native_inputs.py`、`model.py:GeometryEncoder`、`brep_sampling.py`、`networks/brep.py` |
+| 候选几何、Native | `candidates/native.py`、`candidates/native_inputs.py`、`networks/geometry_encoder.py:GeometryEncoder`、`candidates/brep_sampling.py`、`networks/brep.py` |
 | Qwen3.5-2B | `networks/qwen35.py` |
-| 图像、点云融合 | `inputs.py`、`pointcloud.py`、`model.py` |
-| 正式训练 | `training/train.py`；`scripts/train_pcad_rgb_point.py`；`scripts/run_pcad_rgb_point.sh`；`launch_pcad_rgb_point.sh` |
-| DDP / 采样 / 恢复 | `training/distributed.py`、`training/batching.py`、`training/sampling.py`、`training/nonfinite.py`、`checkpoint.py`、`batchnorm.py` |
-| 推理、执行、STEP | `generation.py`、`decoding.py`、`inference.py`、`runtime.py`、`export.py`；`scripts/pcad_infer_parallel.py` |
-| 独立 CadQuery 对照 | `oneshot/`（训练来自 dab3f080；评测来自 aafe008）、`parallel_eval/` |
+| 图像、点云融合 | `conditioning/inputs.py`、`conditioning/pointcloud.py`、`networks/model.py` |
+| 正式训练 | `training/train.py`；`scripts/run_pcad_rgb_point.sh`；`scripts/launch_pcad_rgb_point.sh` |
+| DDP / 采样 / 恢复 | `training/distributed.py`、`training/batching.py`、`training/sampling.py`、`training/nonfinite.py`、`networks/checkpoint.py`、`networks/batchnorm.py` |
+| 推理、执行、STEP | `inference/generation.py`、`inference/decoding.py`、`inference/rollout.py`、`execution/executor.py`、`inference/export.py`；`scripts/launch_pcad_inference.sh` |
+| 独立 CadQuery 对照 | `src/cadquery_baseline/`（训练来自 dab3f080；评测来自 aafe008）、`src/cad_evaluation/` |
 
-依赖剪枝已前移到 Pipeline `crs/pruning.py`。新 producer 只接受其 `dataset/records.py` 生成的 prepared 样本；模型 `pruning.py` 只留历史 overlay 重映射工具。上游有效性与 PCAD 可训练性分别判定，结束符规则未变。
+依赖剪枝已前移到 Pipeline `crs/pruning.py`。新 producer 只接受其 `dataset/records.py` 生成的 prepared 样本；历史 overlay 重映射只保留在 Git 历史及原冻结 producer。上游有效性与 PCAD 可训练性分别判定，结束符规则未变。
 
 CRS/低层 Native 包来自 `../CAD-MLLM-Pipeline/src`。当前 launcher 默认使用 `../runtime/model/qwen35` 与 `utonia-small`，支持已有环境覆盖参数。历史 B+ 和 baseline 代码未作为当前 PCAD 训练入口。
 

@@ -2,9 +2,14 @@
 
 import math
 import unittest
-from pcad_extended.numeric import RANGES, quantize, dequantize
-from pcad_extended.geometry import tagged as T
-from pcad_extended.grammar import encode, parse, tokens_from_ids, VOCABULARY
+from pcad_extended.representation.numeric import RANGES, quantize, dequantize
+from pcad_extended.representation.geometry_codec import tagged as T
+from pcad_extended.representation.grammar import (
+    encode,
+    parse,
+    tokens_from_ids,
+    VOCABULARY,
+)
 
 B1 = dict(kind="BODY", owner="body_000001", local_index=0)
 B2 = dict(kind="BODY", owner="body_000002", local_index=0)
@@ -66,16 +71,3 @@ class EndpointUnionTests(unittest.TestCase):
                 )
         with self.assertRaisesRegex(ValueError, "empty_required_list"):
             parse(["<sb>", "<join>", "<end>", "<end>", "<es>"], {})
-
-    def test_frozen_membership_overrides_source_split_alias(self):
-        from scripts.pcad_retry_supervision import member_row
-
-        original = dict(
-            record_key="same", split="validation", source="Zero2CAD", identity={}
-        )
-        member = dict(record_key="same", split="val", source="Zero2CAD")
-        merged = member_row(original, member)
-        self.assertEqual(merged["split"], "val")
-        self.assertEqual(original["split"], "validation")
-        with self.assertRaises(AssertionError):
-            member_row(original, dict(member, record_key="different"))

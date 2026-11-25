@@ -25,5 +25,5 @@ export HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1
 mkdir -p "$OUT/logs"
 STAMP="$(date -u +%Y%m%dT%H%M%SZ)-$$"
 exec > >(tee -a "$OUT/logs/launcher-$STAMP.log") 2>&1
-exec bash "$ROOT/scripts/run_pcad_rgb_point.sh" -m scripts.pcad_infer_parallel \
+exec bash "$ROOT/scripts/run_pcad_rgb_point.sh" -m pcad_extended.inference.parallel \
   --checkpoint "$CKPT" --output "$OUT" --index "$INDEX" "$@"

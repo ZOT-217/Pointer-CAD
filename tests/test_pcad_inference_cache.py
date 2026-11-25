@@ -5,9 +5,9 @@ from unittest.mock import patch
 import pytest
 import torch
 from torch import nn
-from pcad_extended.decoding import ActionDecoder
-from pcad_extended.model import PCADModel
-from pcad_extended.grammar import TOKEN_ID, VOCABULARY
+from pcad_extended.inference.decoding import ActionDecoder
+from pcad_extended.networks.model import PCADModel
+from pcad_extended.representation.grammar import TOKEN_ID, VOCABULARY
 from tests.test_qwen35_backbone import cpu_hybrid_kernels, tiny_model
 
 
@@ -75,7 +75,7 @@ def test_real_hybrid_cached_logits_pointers_and_feedback_equal_full_forward():
             return result
 
         model.value_head = Head()
-        from models.crs_pointercad.backbone_qwen35 import language_forward
+        from pcad_extended.networks.qwen35 import language_forward
 
         def forward(*args, **kwargs):
             calls.append(args[1].shape[1])

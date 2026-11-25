@@ -6,12 +6,14 @@ from unittest.mock import patch
 import pytest
 import torch
 from torch import nn
-from pcad_extended.model import PCADModel
-from pcad_extended.grammar import encode, VOCABULARY
-from pcad_extended.geometry import tagged as T
-from pcad_extended.pointcloud import PointCloud, PointCloudConditioner
-from pcad_extended.checkpoint import inference_payload, load_model_state
-from pcad_extended.training.data import ordered_rgb, matched_record, FinalRelease
+from pcad_extended.networks.model import PCADModel
+from pcad_extended.representation.grammar import encode, VOCABULARY
+from pcad_extended.representation.geometry_codec import tagged as T
+from pcad_extended.conditioning.pointcloud import PointCloud, PointCloudConditioner
+from pcad_extended.networks.checkpoint import inference_payload, load_model_state
+from pcad_extended.conditioning.assets import ordered_rgb
+from pcad_extended.conditioning.inputs import matched_record
+from pcad_extended.training.data import FinalRelease
 from pcad_extended.training.sampling import action_blocks
 
 

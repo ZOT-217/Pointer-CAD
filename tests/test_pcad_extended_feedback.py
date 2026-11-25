@@ -5,9 +5,9 @@ from types import SimpleNamespace
 from unittest.mock import patch
 import torch
 from torch import nn
-from pcad_extended.model import PCADModel, sigmoid_contrastive
-from pcad_extended.grammar import encode, TOKEN_ID
-from pcad_extended.geometry import tagged as T
+from pcad_extended.networks.model import PCADModel, sigmoid_contrastive
+from pcad_extended.representation.grammar import encode, TOKEN_ID
+from pcad_extended.representation.geometry_codec import tagged as T
 
 KEYS = [dict(kind="BODY", owner=f"body_{i:06d}", local_index=0) for i in (1, 2)]
 

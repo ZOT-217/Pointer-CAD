@@ -3,7 +3,7 @@
 import json
 
 from cadquery2crs.pipeline.unit_runner import SPLITS, membership_key
-from .. import CONTRACT
+from pcad_extended import CONTRACT
 
 
 def write_training_indexes(output, retained, conditioning):

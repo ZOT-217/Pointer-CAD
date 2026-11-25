@@ -3,10 +3,9 @@
 import unittest
 from copy import deepcopy
 from cadquery2crs.crs.pruning import prune
-from pcad_extended.pruning import prefix_native
 from pcad_extended.build.admission import require_active_results
-from pcad_extended.geometry import tagged as T
-from pcad_extended.runtime import State, key_dict
+from pcad_extended.representation.geometry_codec import tagged as T
+from pcad_extended.execution.state import State, key_dict
 from tests.test_pcad_extended_execution import run, PLANE
 
 
@@ -101,7 +100,7 @@ class PruningTests(unittest.TestCase):
         f = derived["features"]["sketch_000001"]
         self.assertEqual(list(f["profiles"]), ["profile_000001"])
         self.assertEqual(list(f["references"]), ["reference_000001"])
-        from pcad_extended.encoder import Encoder
+        from pcad_extended.representation.encoder import Encoder
 
         encoder = Encoder(
             derived, {"sketches": {"sketch_000001": {"scale_global": 1}}}, {}
@@ -112,7 +111,7 @@ class PruningTests(unittest.TestCase):
         self.assertEqual(list(replay.active_bodies), meta["derived_result_bodies"])
         self.assertTrue(replay.context.bodies["body_000001"].isValid())
 
-    def test_remove_complete_branch_rekey_and_prefix(self):
+    def test_remove_complete_branch_and_rekey(self):
         state = extrude(sketch(extrude(sketch(State()))))
         source = document(state, ["body_000002"])
         unchanged = deepcopy(source)
@@ -124,17 +123,6 @@ class PruningTests(unittest.TestCase):
         self.assertEqual(
             derived["features"]["extrude_000001"]["profiles"], ["profile_000001"]
         )
-        raw = {
-            "candidates": {
-                "BODY": [
-                    dict(key=dict(kind="BODY", owner=b, local_index=0), geometry={})
-                    for b in ("body_000001", "body_000002")
-                ]
-            }
-        }
-        snap, owners = prefix_native(raw, derived, meta, 1)
-        self.assertEqual(owners, set())
-        self.assertEqual(snap["candidates"]["BODY"], [])
         # Retained source operations independently execute to the derived live set.
         from cadquery2crs.crs.contexts import ReconstructionContext
         from cadquery2crs.crs.reconstruction import execute_feature

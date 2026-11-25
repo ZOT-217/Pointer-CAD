@@ -5,11 +5,11 @@ from types import SimpleNamespace
 from unittest.mock import patch
 import torch
 from test_pcad_rgb_point import tiny_model
-from pcad_extended.geometry import tagged as T
-from pcad_extended.grammar import encode
-from pcad_extended.pointcloud import PointCloud
+from pcad_extended.representation.geometry_codec import tagged as T
+from pcad_extended.representation.grammar import encode
+from pcad_extended.conditioning.pointcloud import PointCloud
 from pcad_extended.training.sampling import action_blocks
-from pcad_extended.checkpoint import inference_payload, load_model_state
+from pcad_extended.networks.checkpoint import inference_payload, load_model_state
 from pcad_extended.training.distributed import Distributed, audit_gradients
 
 
@@ -45,7 +45,7 @@ def main():
         return inputs, payload, {"candidate_banks": {"BODY": [key]}}, "."
 
     # Use the actual terminal ID; no grammar hardcoding.
-    from pcad_extended.grammar import TOKEN_ID
+    from pcad_extended.representation.grammar import TOKEN_ID
 
     original = item
 

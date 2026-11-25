@@ -12,10 +12,11 @@ import torch.distributed as dist
 import torch.multiprocessing as mp
 from torch.nn.parallel import DistributedDataParallel
 
-from pcad_extended.model import PCADModel, key_string
-from pcad_extended.grammar import encode, TOKEN_ID
-from pcad_extended.geometry import tagged as T
-from pcad_extended.pointcloud import PointCloud, PointCloudConditioner
+from pcad_extended.networks.model import PCADModel
+from pcad_extended.candidates.native_inputs import key_string
+from pcad_extended.representation.grammar import encode, TOKEN_ID
+from pcad_extended.representation.geometry_codec import tagged as T
+from pcad_extended.conditioning.pointcloud import PointCloud, PointCloudConditioner
 from pcad_extended.training.performance import ActionLossModule, action_size
 from pcad_extended.training.sampling import (
     record_action_order,

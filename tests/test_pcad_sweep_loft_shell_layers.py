@@ -5,8 +5,10 @@ import math
 import pytest
 from test_pcad_foundation_layers import MODES, operation, run, sketch
 from test_pcad_detail_layers import box
-from pcad_extended.geometry import point
-from pcad_extended.runtime import State, commit, key_dict, parameter, plain
+from pcad_extended.representation.geometry_codec import point
+from pcad_extended.execution.state import State, key_dict, plain
+from pcad_extended.execution.executor import commit
+from pcad_extended.execution.lowering import parameter
 
 
 @pytest.mark.parametrize("mode", MODES)

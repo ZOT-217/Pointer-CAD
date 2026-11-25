@@ -10,12 +10,12 @@ from pathlib import Path
 from cad_mllm_assets import read_json
 from cadquery2crs.dataset import FORMAT as SAMPLE_FORMAT
 from cadquery2crs.crs.validation import document_v07_from_dict
-from .. import CONTRACT
-from .admission import require_active_results
-from ..conditioning_assets import conditioning_coverage
-from .prefixes import replay_source_prefixes
-from .snapshots import dump
-from .supervision import compile_supervision
+from pcad_extended import CONTRACT
+from pcad_extended.build.admission import require_active_results
+from pcad_extended.conditioning.assets import conditioning_coverage
+from pcad_extended.build.prefixes import replay_source_prefixes
+from pcad_extended.build.snapshots import dump
+from pcad_extended.build.supervision import compile_supervision
 
 
 def compile_record(row, destination):

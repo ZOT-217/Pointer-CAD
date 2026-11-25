@@ -6,8 +6,8 @@ import numpy as np
 import pytest
 from test_pcad_foundation_layers import MODES, run
 from test_pcad_detail_layers import box
-from pcad_extended.geometry import frame, point
-from pcad_extended.runtime import parameter
+from pcad_extended.representation.geometry_codec import frame, point
+from pcad_extended.execution.lowering import parameter
 
 
 def checked_shapes(result, count):

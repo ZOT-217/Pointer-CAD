@@ -6,14 +6,15 @@ This does not continuously execute the quantized token history.
 import json
 from pathlib import Path
 from cadquery2crs.crs.contexts import ValidationContext
-from .. import VERSION, CONTRACT
-from .snapshots import dump
-from ..normalization import normalize
-from ..native import FrozenState
-from ..runtime import Lowerer, HANDLERS
-from ..datum_frame import validate_feature
-from ..encoder import Encoder
-from ..grammar import encode, parse, tokens_from_ids
+from pcad_extended import VERSION, CONTRACT
+from pcad_extended.build.snapshots import dump
+from pcad_extended.representation.normalization import normalize
+from pcad_extended.candidates.native import FrozenState
+from pcad_extended.execution.lowering import Lowerer
+from cadquery2crs.crs.features import REGISTRY as HANDLERS
+from pcad_extended.execution.datum_frame import validate_feature
+from pcad_extended.representation.encoder import Encoder
+from pcad_extended.representation.grammar import encode, parse, tokens_from_ids
 
 
 def _validate_action_on_source_state(

@@ -8,8 +8,10 @@ import pytest
 from OCP.BRepAdaptor import BRepAdaptor_Curve
 
 from cadquery2crs.crs.geometry.curves import model_edge
-from pcad_extended.geometry import point, xyz
-from pcad_extended.runtime import State, commit, parameter
+from pcad_extended.representation.geometry_codec import point, xyz
+from pcad_extended.execution.state import State
+from pcad_extended.execution.executor import commit
+from pcad_extended.execution.lowering import parameter
 from test_pcad_detail_layers import box
 from test_pcad_foundation_layers import MODES, extent, operation, run, sketch
 

@@ -11,9 +11,10 @@ from pcad_extended.build.compile import compile_record
 from cadquery2crs.crs.pruning import prune
 from cadquery2crs.dataset.records import prepare_record
 from pcad_extended.build.admission import require_active_results
-from pcad_extended.runtime import State, execute, key_dict
-from pcad_extended.grammar import encode, tokens_from_ids
-from pcad_extended.geometry import tagged as T
+from pcad_extended.execution.state import State, key_dict
+from pcad_extended.execution.executor import execute
+from pcad_extended.representation.grammar import encode, tokens_from_ids
+from pcad_extended.representation.geometry_codec import tagged as T
 from tests.test_pcad_extended_pruning import document
 from tests.test_pcad_extended_execution import run, PLANE
 

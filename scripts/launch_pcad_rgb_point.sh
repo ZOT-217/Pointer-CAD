@@ -12,13 +12,13 @@ STAMP="$(date -u +%Y%m%dT%H%M%SZ)-$$"
 exec > >(tee -a "$OUTPUT/console-$STAMP.log") 2>&1
 if [[ -n "$RESUME" ]]; then
   exec scripts/run_pcad_rgb_point.sh -m torch.distributed.run --standalone --nproc_per_node=4 \
-    -m scripts.train_pcad_rgb_point --config "$CONFIG" --output "$OUTPUT" --resume "$RESUME"
+    -m pcad_extended.training.train --config "$CONFIG" --output "$OUTPUT" --resume "$RESUME"
 fi
 # Checks metadata only. Partial releases fail before model allocation or smoke.
-scripts/run_pcad_rgb_point.sh -m scripts.preflight_pcad_rgb_point --config "$CONFIG" --metadata-only
+scripts/run_pcad_rgb_point.sh -m pcad_extended.training.preflight --config "$CONFIG" --metadata-only
 SMOKE="$OUTPUT/startup-$STAMP"
 scripts/run_pcad_rgb_point.sh -m torch.distributed.run --standalone --nproc_per_node=4 \
-  -m scripts.train_pcad_rgb_point --config "$CONFIG" --output "$SMOKE" --smoke
+  -m pcad_extended.training.train --config "$CONFIG" --output "$SMOKE" --smoke
 # Fresh initialization; the two startup updates are NOT resumed into production.
 exec scripts/run_pcad_rgb_point.sh -m torch.distributed.run --standalone --nproc_per_node=4 \
-  -m scripts.train_pcad_rgb_point --config "$CONFIG" --output "$OUTPUT"
+  -m pcad_extended.training.train --config "$CONFIG" --output "$OUTPUT"

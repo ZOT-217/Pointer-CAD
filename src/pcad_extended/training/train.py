@@ -14,9 +14,9 @@ from cad_mllm_workspace_paths import local_path, relocate_paths
 import numpy as np
 import torch
 from pcad_extended import VERSION, CONTRACT
-from pcad_extended.model import build_model
-from pcad_extended.grammar import VOCABULARY
-from pcad_extended.checkpoint import inference_payload, load_model_state
+from pcad_extended.networks.model import build_model
+from pcad_extended.representation.grammar import VOCABULARY
+from pcad_extended.networks.checkpoint import inference_payload, load_model_state
 from pcad_extended.training.data import FinalRelease, Actions
 from pcad_extended.training.sampling import (
     action_blocks,

@@ -5,11 +5,12 @@ from types import SimpleNamespace
 from unittest.mock import patch
 import torch
 from torch import nn
-from pcad_extended.model import PCADModel
-from pcad_extended.pointcloud import PointCloud, PointCloudConditioner
-from pcad_extended.inputs import matched_record, ordered_rgb
-from pcad_extended.grammar import encode
-from pcad_extended.geometry import tagged as T
+from pcad_extended.networks.model import PCADModel
+from pcad_extended.conditioning.pointcloud import PointCloud, PointCloudConditioner
+from pcad_extended.conditioning.assets import ordered_rgb
+from pcad_extended.conditioning.inputs import matched_record
+from pcad_extended.representation.grammar import encode
+from pcad_extended.representation.geometry_codec import tagged as T
 from tests.test_pcad_extended_feedback import Backbone, Geometry, KEYS
 
 

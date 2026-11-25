@@ -3,7 +3,7 @@ import hashlib
 
 import pytest
 
-from scripts.mixed500k_asset_reader import AssetReader
+from cad_mllm_assets import AssetReader
 
 
 def test_relocated_local_range_with_aoss_mirror(tmp_path, monkeypatch):
@@ -30,7 +30,7 @@ def test_missing_staged_asset_does_not_fall_back_to_aoss(tmp_path, monkeypatch):
 def test_checkpoint_signature_uses_relocated_file_without_rewriting_run_identity(
     tmp_path, monkeypatch
 ):
-    from pcad_extended.generation import checkpoint_identity
+    from pcad_extended.inference.generation import checkpoint_identity
 
     checkpoint = tmp_path / "step-1.pt"
     checkpoint.write_bytes(b"fixture")

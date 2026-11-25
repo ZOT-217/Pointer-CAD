@@ -1,6 +1,6 @@
 import math
 import unittest
-from pcad_extended.grammar import (
+from pcad_extended.representation.grammar import (
     encode,
     parse,
     tokens_from_ids,
@@ -8,8 +8,8 @@ from pcad_extended.grammar import (
     VOCABULARY,
     TOKEN_KIND,
 )
-from pcad_extended.numeric import quantize, dequantize
-from pcad_extended.geometry import tagged as T, curve
+from pcad_extended.representation.numeric import quantize, dequantize
+from pcad_extended.representation.geometry_codec import tagged as T, curve
 
 B = {"kind": "BODY", "owner": "body_000001", "local_index": 0}
 E = {"kind": "EDGE", "owner": "body_000001", "local_index": 0}

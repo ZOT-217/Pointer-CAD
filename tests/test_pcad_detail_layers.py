@@ -4,7 +4,9 @@ import math
 
 import pytest
 from test_pcad_foundation_layers import MODES, extent, operation, prefix, run, sketch
-from pcad_extended.runtime import commit, key_dict, parameter, plain
+from pcad_extended.execution.executor import commit
+from pcad_extended.execution.state import key_dict, plain
+from pcad_extended.execution.lowering import parameter
 
 
 def box(state=None, origin=(0, 0, 0)):

@@ -9,15 +9,17 @@ from cadquery2crs.crs.geometry.selection import (
     geometry_equivalent,
     LENGTH_GRID,
 )
-from pcad_extended.datum_frame import (
+from pcad_extended.execution.datum_frame import (
     identity_transform,
     model_datum,
     source_geometry,
     validate_feature,
 )
-from pcad_extended.runtime import State, Lowerer, HANDLERS, candidate_snapshot, key_dict
-from pcad_extended.native import FrozenState
-from pcad_extended.grammar import encode, parse, tokens_from_ids
+from pcad_extended.execution.state import State, candidate_snapshot, key_dict
+from pcad_extended.execution.lowering import Lowerer
+from cadquery2crs.crs.features import REGISTRY as HANDLERS
+from pcad_extended.candidates.native import FrozenState
+from pcad_extended.representation.grammar import encode, parse, tokens_from_ids
 from tests.test_pcad_extended_planes import sketch, FIELD
 
 FRAME = {"center": [0.125, -0.25, 0.004], "scale": 44.44444444444444}
@@ -60,7 +62,7 @@ class DatumFrameTests(unittest.TestCase):
         # The source-data adapter remains unchanged, but WorldDatum is no longer
         # a generated pointer. Construct a source validator fixture directly.
         state = State(global_transform=deepcopy(FRAME))
-        from pcad_extended.geometry import tagged as T
+        from pcad_extended.representation.geometry_codec import tagged as T
 
         payload, _ = encode(
             sketch(T("cplane", origin=[0, 0, 0], normal=[0, 0, 1], x_axis=[1, 0, 0]))

@@ -3,7 +3,7 @@
 from copy import deepcopy
 from contextlib import nullcontext
 from torch.utils.checkpoint import checkpoint
-from pcad_extended.model import restore_native_buffers
+from pcad_extended.networks.geometry_encoder import restore_native_buffers
 from datetime import timedelta
 
 import pytest

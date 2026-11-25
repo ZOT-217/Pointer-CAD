@@ -11,9 +11,11 @@ from unittest.mock import patch
 import numpy as np
 import pytest
 from pcad_extended import grammar as g
-from pcad_extended.encoder import Encoder
-from pcad_extended.geometry import frame, point
-from pcad_extended.runtime import State, Lowerer, commit, parameter, key_dict
+from pcad_extended.representation.encoder import Encoder
+from pcad_extended.representation.geometry_codec import frame, point
+from pcad_extended.execution.state import State, key_dict
+from pcad_extended.execution.lowering import Lowerer, parameter
+from pcad_extended.execution.executor import commit
 
 MODES = ("direct", "exact", "quantized")
 
@@ -221,7 +223,7 @@ def test_face_sketch_offset_on_current_entity(mode, offset):
     f, s = sketch((0.1, 0.2, 0.4 + offset))
     f["profiles"] = {}
     f["reference_plane"]["source"] = dict(type="Body", body="body_000001")
-    from pcad_extended.runtime import plain
+    from pcad_extended.execution.state import plain
 
     s["selection_000001"]["geometry"] = plain(face.geometry)
     s["selection_000001"]["locator"] = plain(face.metadata["locator"])

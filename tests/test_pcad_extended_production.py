@@ -3,11 +3,11 @@
 from copy import deepcopy
 import unittest
 import numpy as np
-from pcad_extended.geometry import point, xyz
-from pcad_extended.normalization import spatial
-from pcad_extended.native import FrozenState
-from pcad_extended.runtime import candidate_snapshot
-from pcad_extended.encoder import Encoder
+from pcad_extended.representation.geometry_codec import point, xyz
+from pcad_extended.representation.normalization import spatial
+from pcad_extended.candidates.native import FrozenState
+from pcad_extended.execution.state import candidate_snapshot
+from pcad_extended.representation.encoder import Encoder
 
 
 class ProductionTests(unittest.TestCase):

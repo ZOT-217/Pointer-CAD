@@ -2,7 +2,7 @@
 
 import math
 import pytest
-from pcad_extended.numeric import (
+from pcad_extended.representation.numeric import (
     ANGLE_TABLES,
     RANGES,
     SIGNED_ANGLE_SLOTS,
@@ -83,7 +83,7 @@ def test_non_angle_bins_unchanged():
 
 
 def test_old_checkpoint_rejected_before_loading_model():
-    from pcad_extended.checkpoint import load_model_state
+    from pcad_extended.networks.checkpoint import load_model_state
 
     with pytest.raises(
         ValueError, match="checkpoint_vocabulary_or_architecture_mismatch"
@@ -108,8 +108,8 @@ def test_old_membership_rejected(tmp_path):
 @pytest.mark.parametrize("kind", ["symmetric", "two"])
 def test_quantized_full_turn_remains_closed(kind):
     from test_pcad_foundation_layers import run, prefix, operation
-    from pcad_extended.runtime import parameter
-    from pcad_extended.geometry import point
+    from pcad_extended.execution.lowering import parameter
+    from pcad_extended.representation.geometry_codec import point
 
     f = operation("RevolveFeature")
     f.update(

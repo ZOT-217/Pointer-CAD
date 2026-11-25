@@ -8,7 +8,8 @@ import pytest
 from cadquery2crs.crs.errors import CRSValidationError
 from test_pcad_foundation_layers import MODES, extent, operation, prefix, run
 from test_pcad_detail_layers import box
-from pcad_extended.runtime import parameter, plain, key_dict
+from pcad_extended.execution.lowering import parameter
+from pcad_extended.execution.state import plain, key_dict
 
 
 @pytest.mark.parametrize("mode", MODES)

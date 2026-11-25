@@ -6,7 +6,8 @@ import math
 from pathlib import Path
 from cad_mllm_workspace_paths import local_path
 from pcad_extended import VERSION, CONTRACT
-from pcad_extended.inputs import ordered_rgb, matched_record, multimodal_inputs
+from pcad_extended.conditioning.assets import ordered_rgb
+from pcad_extended.conditioning.inputs import matched_record, multimodal_inputs
 
 
 def read_index(path):

@@ -9,8 +9,9 @@ from unittest.mock import patch
 import numpy as np
 import torch
 
-from pcad_extended.model import GeometryEncoder, PCADModel
-from pcad_extended.native_inputs import NativeInputCache
+from pcad_extended.networks.geometry_encoder import GeometryEncoder
+from pcad_extended.networks.model import PCADModel
+from pcad_extended.candidates.native_inputs import NativeInputCache
 
 
 def record(root, seed=0):
@@ -58,7 +59,7 @@ def test_record_switch_lru_and_oversized_inputs_keep_inflight_values(tmp_path):
     cache = NativeInputCache()
     first = cache.prepare(a, sa)
     with patch(
-        "pcad_extended.native_inputs.np.load",
+        "pcad_extended.candidates.native_inputs.np.load",
         side_effect=AssertionError("cached input reopened"),
     ):
         again = cache.prepare(a, sa)
@@ -132,7 +133,7 @@ def test_checkpoint_backward_does_no_io_and_matches_bn_gradients_and_resume(tmp_
         loss(expected).backward()
         with (
             patch(
-                "pcad_extended.native_inputs.np.load",
+                "pcad_extended.candidates.native_inputs.np.load",
                 side_effect=AssertionError("backward NPZ read"),
             ),
             patch.object(

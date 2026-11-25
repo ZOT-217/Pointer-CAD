@@ -5,7 +5,7 @@ from types import SimpleNamespace
 from unittest.mock import patch
 import torch
 from torch import nn
-from pcad_extended.grammar import (
+from pcad_extended.representation.grammar import (
     encode,
     tokens_from_ids,
     pointer_selections,
@@ -13,12 +13,14 @@ from pcad_extended.grammar import (
     VOCABULARY,
     BANK_KINDS,
 )
-from pcad_extended.geometry import tagged as T
-from pcad_extended.runtime import State, key_dict, candidate_snapshot
-from pcad_extended.native import FrozenState
-from pcad_extended.model import PCADModel, GeometryEncoder, key_string
-from pcad_extended.datum_frame import model_datum, identity_transform
-from pcad_extended.encoder import Encoder
+from pcad_extended.representation.geometry_codec import tagged as T
+from pcad_extended.execution.state import State, key_dict, candidate_snapshot
+from pcad_extended.candidates.native import FrozenState
+from pcad_extended.networks.model import PCADModel
+from pcad_extended.networks.geometry_encoder import GeometryEncoder
+from pcad_extended.candidates.native_inputs import key_string
+from pcad_extended.execution.datum_frame import model_datum, identity_transform
+from pcad_extended.representation.encoder import Encoder
 from cadquery2crs.crs.geometry.selection import world_datum_geometry
 from tests.test_pcad_extended_feedback import Backbone
 

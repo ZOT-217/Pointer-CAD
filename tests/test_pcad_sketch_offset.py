@@ -7,7 +7,13 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from pcad_extended.geometry import decode_cs, encode_cs, frame, point, xyz
+from pcad_extended.representation.geometry_codec import (
+    decode_cs,
+    encode_cs,
+    frame,
+    point,
+    xyz,
+)
 
 
 @pytest.mark.parametrize(
@@ -71,8 +77,8 @@ def test_real_audit_sample_preserves_one_mm_offset():
 
 
 def sketch_source(reference_type):
-    from pcad_extended.encoder import Encoder
-    from pcad_extended.geometry import plane_geometry
+    from pcad_extended.representation.encoder import Encoder
+    from pcad_extended.representation.geometry_codec import plane_geometry
 
     fixture = json.loads(
         (Path(__file__).parent / "fixtures/sketch_offset_audit_060.json").read_text()
@@ -124,7 +130,8 @@ def test_encoder_grammar_lowerer_preserve_frame_and_reference(reference_type):
     from types import SimpleNamespace
     from unittest.mock import patch
     from pcad_extended import grammar as g
-    from pcad_extended.runtime import State, Lowerer
+    from pcad_extended.execution.state import State
+    from pcad_extended.execution.lowering import Lowerer
 
     tree, original, plane, key = sketch_source(reference_type)
     if reference_type == "Body":
@@ -179,7 +186,7 @@ def test_encoder_grammar_lowerer_preserve_frame_and_reference(reference_type):
 
 def test_explicit_plane_rejects_duplicate_frame_and_old_contract():
     from pcad_extended import grammar as g
-    from pcad_extended.checkpoint import load_model_state
+    from pcad_extended.networks.checkpoint import load_model_state
 
     tree, _, _, _ = sketch_source("ResolvedGeometry")
     tree["value"]["placement"] = dict(direction="<zp>", origin=[0, 0], rotation=0)
@@ -192,7 +199,7 @@ def test_explicit_plane_rejects_duplicate_frame_and_old_contract():
 
 
 def test_face_offset_range_is_explicit_and_never_clamped():
-    from pcad_extended.numeric import quantize, dequantize
+    from pcad_extended.representation.numeric import quantize, dequantize
 
     assert dequantize(quantize(0, "sketch_cs_offset"), "sketch_cs_offset") == 0
     for offset in (-2, 2):
