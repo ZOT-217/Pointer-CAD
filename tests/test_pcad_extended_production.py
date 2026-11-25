@@ -3,10 +3,12 @@
 from copy import deepcopy
 import unittest
 import numpy as np
-from pcad_extended.representation.geometry_codec import point, xyz
+from pcad_extended.representation.geometry_codec import point, tagged, xyz
 from pcad_extended.representation.normalization import spatial
 from pcad_extended.candidates.native import FrozenState
+from pcad_extended.execution.lowering import Lowerer
 from pcad_extended.execution.state import candidate_snapshot
+from pcad_extended.representation.grammar import BANK_KINDS
 from pcad_extended.representation.encoder import Encoder
 
 
@@ -69,7 +71,10 @@ class ProductionTests(unittest.TestCase):
         )
         banks, _ = candidate_snapshot(state)
         self.assertEqual(banks["FACE"], [key])
-        self.assertNotIn(key, banks["Sketch.PlaneChoice.FACE"])
+        self.assertEqual(set(banks), set(BANK_KINDS))
+        face = state.bind("FACE", key, ("<ss>", "plane"))
+        with self.assertRaisesRegex(ValueError, "selected_face_is_not_planar"):
+            Lowerer(state).action(tagged("ss", plane={"tag": "<pface>", "value": face}))
 
     def test_nonplanar_sketch_reference_is_named_filter(self):
         for typ in ("CylinderSurface", "ConeSurface", "NurbsSurface"):

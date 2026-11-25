@@ -10,8 +10,12 @@ import time
 import json
 
 CAD_PYTHON = "/root/miniconda/envs/cadquery2crs/bin/python"
-WORKER = Path(__file__).resolve().parents[1] / "cadquery_baseline/execute_worker.py"
+WORKER = (
+    Path(__file__).resolve().parents[1]
+    / "cadquery_baseline/execution/execute_worker.py"
+)
 GEOMETRY = Path(__file__).with_name("geometry")
+WORKER_MOUNT = "/cadquery_baseline/execution/execute_worker.py"
 
 
 def command(python, scratch, inputs, arguments):
@@ -47,7 +51,7 @@ def command(python, scratch, inputs, arguments):
         "/input",
         "--ro-bind",
         str(WORKER),
-        "/worker.py",
+        WORKER_MOUNT,
         "--ro-bind",
         str(GEOMETRY),
         "/cad_evaluation/geometry",
@@ -68,7 +72,7 @@ def command(python, scratch, inputs, arguments):
         "PYTHONDONTWRITEBYTECODE": "1",
     }.items():
         cmd += ["--setenv", name, value]
-    return cmd + ["--", str(Path(python).resolve()), "-I", "/worker.py", *arguments]
+    return cmd + ["--", str(Path(python).resolve()), "-I", WORKER_MOUNT, *arguments]
 
 
 def run(
@@ -161,7 +165,7 @@ else:
 print("isolated-runtime-ok", cadquery.__version__)
 """
         cmd = command(python, temp, {}, [])
-        cmd = cmd[:-1] + ["-c", code]  # replace /worker.py, retaining python -I
+        cmd = cmd[:-1] + ["-c", code]  # replace the worker script, retaining python -I
         result = subprocess.run(
             cmd,
             env={"PATH": "/usr/bin:/bin"},

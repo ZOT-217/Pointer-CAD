@@ -6,7 +6,7 @@ import hashlib
 import json
 import math
 from pathlib import Path
-from cadquery_baseline.record_reader import iter_records, read_bytes, read_json
+from cadquery_baseline.data.record_reader import iter_records, read_bytes, read_json
 
 VERSION = "cad-oneshot-eval-v1"
 ADVANCED = (

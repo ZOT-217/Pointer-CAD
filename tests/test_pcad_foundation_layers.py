@@ -10,7 +10,7 @@ from unittest.mock import patch
 
 import numpy as np
 import pytest
-from pcad_extended import grammar as g
+from pcad_extended.representation import grammar as g
 from pcad_extended.representation.encoder import Encoder
 from pcad_extended.representation.geometry_codec import frame, point
 from pcad_extended.execution.state import State, key_dict

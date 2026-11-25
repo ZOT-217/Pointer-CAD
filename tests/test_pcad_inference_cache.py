@@ -8,11 +8,70 @@ from torch import nn
 from pcad_extended.inference.decoding import ActionDecoder
 from pcad_extended.networks.model import PCADModel
 from pcad_extended.representation.grammar import TOKEN_ID, VOCABULARY
-from tests.test_qwen35_backbone import cpu_hybrid_kernels, tiny_model
+from transformers import Qwen3_5Config, Qwen3_5ForConditionalGeneration
+
+
+@pytest.fixture(autouse=True)
+def cpu_hybrid_kernels(monkeypatch):
+    # CUDA extensions installed in the image cannot execute on CPU. Exercise
+    # HF's real CPU recurrence/convolution, without changing production kernels.
+    from transformers.models.qwen3_5 import modeling_qwen3_5 as qwen
+
+    for name in (
+        "causal_conv1d_fn",
+        "causal_conv1d_update",
+        "chunk_gated_delta_rule",
+        "fused_recurrent_gated_delta_rule",
+        "FusedRMSNormGated",
+    ):
+        monkeypatch.setattr(qwen, name, None)
+
+
+def tiny_backbone():
+    torch.manual_seed(17)
+    config = Qwen3_5Config(
+        text_config=dict(
+            vocab_size=128,
+            hidden_size=64,
+            intermediate_size=96,
+            num_hidden_layers=4,
+            num_attention_heads=4,
+            num_key_value_heads=2,
+            head_dim=16,
+            layer_types=["linear_attention"] * 3 + ["full_attention"],
+            linear_num_key_heads=2,
+            linear_num_value_heads=2,
+            linear_key_head_dim=16,
+            linear_value_head_dim=16,
+            rope_parameters=dict(
+                rope_type="default",
+                rope_theta=10000,
+                partial_rotary_factor=1.0,
+                mrope_section=[3, 3, 2],
+            ),
+        ),
+        vision_config=dict(
+            depth=1,
+            hidden_size=32,
+            intermediate_size=64,
+            num_heads=4,
+            out_hidden_size=64,
+            patch_size=16,
+            spatial_merge_size=2,
+            temporal_patch_size=2,
+            num_position_embeddings=64,
+        ),
+        image_token_id=120,
+        video_token_id=121,
+        vision_start_token_id=122,
+        vision_end_token_id=123,
+    )
+    config._attn_implementation = "eager"
+    return Qwen3_5ForConditionalGeneration(config).eval()
 
 
 def setup_model():
-    base = tiny_model().base_model
+    base = tiny_backbone()
     model = PCADModel(base).eval()
     keys = [dict(kind="BODY", owner=f"body_{i}", local_index=0) for i in range(2)]
 

@@ -5,7 +5,7 @@ Inference and evaluation are separate commands and phases. The CQ evaluator read
 ## Inference / resume
 
 ```bash
-scripts/run_cadquery.sh -m cadquery_baseline.generate \
+scripts/run_cadquery.sh -m cadquery_baseline.inference.generate \
   --checkpoint /mnt/afs/L202500475/experiment/exp3-inference-20261104/checkpoint/step-003871.pt \
   --model /mnt/afs/L202500475/outputs/model/base/Qwen3.5-2B \
   --index /mnt/afs/L202500475/outputs/data/releases/mixed500k-v3/publication/release/indexes/test_records.jsonl \

@@ -15,7 +15,8 @@
 | 正式训练 | `training/train.py`；`scripts/run_pcad_rgb_point.sh`；`scripts/launch_pcad_rgb_point.sh` |
 | DDP / 采样 / 恢复 | `training/distributed.py`、`training/batching.py`、`training/sampling.py`、`training/nonfinite.py`、`networks/checkpoint.py`、`networks/batchnorm.py` |
 | 推理、执行、STEP | `inference/generation.py`、`inference/decoding.py`、`inference/rollout.py`、`execution/executor.py`、`inference/export.py`；`scripts/launch_pcad_inference.sh` |
-| 独立 CadQuery 对照 | `src/cadquery_baseline/`（训练来自 dab3f080；评测来自 aafe008）、`src/cad_evaluation/` |
+| 独立 CadQuery 对照 | [src/cadquery_baseline/](src/cadquery_baseline/README.md)，训练与推理独立于 PCAD |
+| 离线评测 | [src/cad_evaluation/](src/cad_evaluation/README.md)：并行评测 CQ；几何评分接收预测与参考 STEP；PCAD 评测入口尚未接线 |
 
 依赖剪枝已前移到 Pipeline `crs/pruning.py`。新 producer 只接受其 `dataset/records.py` 生成的 prepared 样本；历史 overlay 重映射只保留在 Git 历史及原冻结 producer。上游有效性与 PCAD 可训练性分别判定，结束符规则未变。
 

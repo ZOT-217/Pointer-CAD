@@ -129,7 +129,7 @@ def sketch_source(reference_type):
 def test_encoder_grammar_lowerer_preserve_frame_and_reference(reference_type):
     from types import SimpleNamespace
     from unittest.mock import patch
-    from pcad_extended import grammar as g
+    from pcad_extended.representation import grammar as g
     from pcad_extended.execution.state import State
     from pcad_extended.execution.lowering import Lowerer
 
@@ -185,7 +185,7 @@ def test_encoder_grammar_lowerer_preserve_frame_and_reference(reference_type):
 
 
 def test_explicit_plane_rejects_duplicate_frame_and_old_contract():
-    from pcad_extended import grammar as g
+    from pcad_extended.representation import grammar as g
     from pcad_extended.networks.checkpoint import load_model_state
 
     tree, _, _, _ = sketch_source("ResolvedGeometry")
