@@ -5,7 +5,7 @@ import torch
 
 class ActionDecoder:
     def __init__(self, model, inputs, prefix, max_tokens, max_context, use_cache=True):
-        from models.crs_pointercad.backbone_qwen35 import position_ids
+        from pcad_extended.networks.qwen35 import position_ids
 
         self.model = model
         self.prefix = prefix
@@ -25,7 +25,7 @@ class ActionDecoder:
         )
 
     def step(self, feedback):
-        from models.crs_pointercad.backbone_qwen35 import language_forward
+        from pcad_extended.networks.qwen35 import language_forward
 
         feedback = feedback[None, None].to(self.prefix.dtype)
         if not self.use_cache:

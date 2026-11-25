@@ -10,7 +10,7 @@ STEP="${2:-62502}"
 [[ $# -le 2 && "${STEP}" =~ ^[0-9]+$ ]] || exit 1
 printf -v STEP8 '%08d' "${STEP}"
 CHECKPOINT="/mnt/afs/260010167/cad-mllm-stageone-workspace/zero-balanced-500k/checkpoints/train500k-actions-ddp4-batch16-owner-state-context/step-${STEP8}.pt"
-export PYTHONPATH="${ROOT}:${PYTHONPATH:-}" PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1
+export PYTHONPATH="${ROOT}/src:${ROOT}:${PYTHONPATH:-}" PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1
 mkdir -p "/mnt/afs/260010167/cad-mllm-stageone-workspace/zero-balanced-500k/evaluation/logs"
 LOG_DIR="$(mktemp -d "/mnt/afs/260010167/cad-mllm-stageone-workspace/zero-balanced-500k/evaluation/logs/${MODE}-$(date -u +%Y%m%dT%H%M%SZ)-XXXXXX")"
 exec > >(tee "${LOG_DIR}/console.log") 2>&1

@@ -2,8 +2,8 @@
 
 import argparse, json
 from pathlib import Path
-from pcad_extended.training_data import FinalRelease
-from scripts.train_pcad_rgb_point import validate_config
+from pcad_extended.training.data import FinalRelease
+from pcad_extended.training.train import validate_config
 
 
 def main():

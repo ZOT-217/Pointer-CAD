@@ -2,7 +2,7 @@
 
 import torch
 from torch import nn
-from scripts.token_v1_distributed import rng_state, restore_rng
+from pcad_extended.training.distributed import rng_state, restore_rng
 
 
 class ForwardState:

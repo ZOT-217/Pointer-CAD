@@ -8,7 +8,7 @@ from scripts.mixed500k_asset_reader import read_json, open_native
 from pcad_extended.normalization import normalize
 from cadquery2crs.crs.pruning import prune
 from pcad_extended.pruning import remap_bindings
-from pcad_extended.admission import require_active_results
+from pcad_extended.build.admission import require_active_results
 from pcad_extended.encoder import Encoder
 from pcad_extended.grammar import encode
 from pcad_extended.runtime import State, execute

@@ -116,7 +116,7 @@ def main():
                 "run inside the requested ACP GPU allocation"
             )
         from transformers import AutoProcessor, Qwen2_5_VLForConditionalGeneration
-        from models.brep_embed import UVNetEmbedder
+        from pcad_extended.networks.brep import UVNetEmbedder
         from models.crs_pointercad import CRSExpandedPointerCAD, PreparedStage2Corpus
         from models.crs_pointercad.sequence import Stage2QwenCollator
 

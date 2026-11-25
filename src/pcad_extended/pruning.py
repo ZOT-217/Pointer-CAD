@@ -6,7 +6,7 @@ prune construction histories; the authoritative pruning lives in Pipeline.
 
 from copy import deepcopy
 from cadquery2crs.crs.pruning import remap
-from cadquery2crs.crs.reconstruction import _consumed_bodies
+from cadquery2crs.crs.body_state import consumed_bodies
 
 
 def remap_bindings(bindings, metadata):
@@ -51,7 +51,7 @@ def prefix_native(raw, document, metadata, step):
         body_ids.update(outputs)
         profile_ids.update(f.get("profiles", {}) if f["type"] == "Sketch" else ())
         reference_ids.update(f.get("references", {}))
-        consumed = _consumed_bodies(f, f.get("body_outputs", []))
+        consumed = consumed_bodies(f)
         active = [b for b in active if b not in consumed] + outputs
     allowed = {
         "BODY": body_ids,

@@ -10,7 +10,7 @@ from PIL import Image
 from .pointcloud import load_pointcloud
 from .conditioning_assets import ordered_rgb
 from cad_mllm_assets import read_bytes
-from models.crs_pointercad.sequence import POINTERCAD_SYSTEM_INSTRUCTION
+from .networks.qwen35 import POINTERCAD_SYSTEM_INSTRUCTION
 
 
 def matched_record(record, canonical):

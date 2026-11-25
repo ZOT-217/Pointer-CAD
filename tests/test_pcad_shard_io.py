@@ -7,7 +7,7 @@ from unittest.mock import patch
 import cadquery2crs as cq
 import pytest
 from cadquery2crs.dataset.records import prepare_record
-from scripts.pcad_shards import worker
+from cadquery2crs.production.pcad.run_shard import worker
 
 
 @pytest.fixture
@@ -31,8 +31,8 @@ def prepared_job(tmp_path):
 @pytest.mark.parametrize(
     "target",
     [
-        "pcad_extended.production_native.np.savez_compressed",
-        "pcad_extended.production_native.execution_bindings",
+        "pcad_extended.build.snapshots.np.savez_compressed",
+        "pcad_extended.build.prefixes.execution_bindings",
     ],
 )
 def test_native_io_escapes_shard_worker(prepared_job, target):

@@ -8,9 +8,9 @@ from test_pcad_rgb_point import tiny_model
 from pcad_extended.geometry import tagged as T
 from pcad_extended.grammar import encode
 from pcad_extended.pointcloud import PointCloud
-from pcad_extended.sampling import action_blocks
+from pcad_extended.training.sampling import action_blocks
 from pcad_extended.checkpoint import inference_payload, load_model_state
-from scripts.token_v1_distributed import Distributed, audit_gradients
+from pcad_extended.training.distributed import Distributed, audit_gradients
 
 
 def main():
@@ -55,7 +55,7 @@ def main():
             args[1]["value_ids"] = [TOKEN_ID["<em>"]]
         return args
 
-    target = "models.crs_pointercad.backbone_qwen35."
+    target = "pcad_extended.networks.qwen35."
 
     def language(backbone, embeddings, *args):
         return SimpleNamespace(last_hidden_state=embeddings.cumsum(1))

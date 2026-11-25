@@ -2,16 +2,19 @@
 
 当前主线由训练 `71742189` 与推理 `1e4c284 → 0a36086` 合并而来；整理不修改 PCAD 模型、DDP 算法或表示设计。
 
+路径默认相对于 `src/pcad_extended/`，命令和历史比较入口相对于仓库根。
+
 | 职责 | 代码 |
 |---|---|
-| 96 + 1024 语法、参数 | `pcad_extended/grammar.py`、`numeric.py`、`normalization.py` |
-| PCAD build 编排、准入、Native、监督 | `pcad_extended/producer.py`、`admission.py`、`production_native.py`、`supervision.py` |
-| 候选几何、Native | `pcad_extended/native.py`、`native_inputs.py`、`model.py:GeometryEncoder`、`models/brep_embed.py` |
-| Qwen3.5-2B | `models/crs_pointercad/backbone_qwen35.py` |
-| 图像、点云融合 | `pcad_extended/inputs.py`、`pointcloud.py`、`model.py` |
-| 正式训练 | `scripts/train_pcad_rgb_point.py`；`scripts/run_pcad_rgb_point.sh`；`launch_pcad_rgb_point.sh` |
-| DDP / 采样 / 恢复 | `scripts/token_v1_distributed.py`；`pcad_extended/sampling.py`、`checkpoint.py`、`batchnorm.py`、`nonfinite.py` |
-| 推理、执行、STEP | `pcad_extended/generation.py`、`decoding.py`、`inference.py`、`runtime.py`、`export.py`；`scripts/pcad_infer_parallel.py` |
+| 96 + 1024 语法、参数 | `grammar.py`、`numeric.py`、`normalization.py` |
+| PCAD 单样本编译 | `build/compile.py`、`build/admission.py`、`build/prefixes.py`、`build/snapshots.py`、`build/bindings.py`、`build/supervision.py` |
+| 批量调度、续跑、合并 | `../CAD-MLLM-Pipeline/scripts/production/pcad.sh` |
+| 候选几何、Native | `native.py`、`native_inputs.py`、`model.py:GeometryEncoder`、`brep_sampling.py`、`networks/brep.py` |
+| Qwen3.5-2B | `networks/qwen35.py` |
+| 图像、点云融合 | `inputs.py`、`pointcloud.py`、`model.py` |
+| 正式训练 | `training/train.py`；`scripts/train_pcad_rgb_point.py`；`scripts/run_pcad_rgb_point.sh`；`launch_pcad_rgb_point.sh` |
+| DDP / 采样 / 恢复 | `training/distributed.py`、`training/batching.py`、`training/sampling.py`、`training/nonfinite.py`、`checkpoint.py`、`batchnorm.py` |
+| 推理、执行、STEP | `generation.py`、`decoding.py`、`inference.py`、`runtime.py`、`export.py`；`scripts/pcad_infer_parallel.py` |
 | 独立 CadQuery 对照 | `oneshot/`（训练来自 dab3f080；评测来自 aafe008）、`parallel_eval/` |
 
 依赖剪枝已前移到 Pipeline `crs/pruning.py`。新 producer 只接受其 `dataset/records.py` 生成的 prepared 样本；模型 `pruning.py` 只留历史 overlay 重映射工具。上游有效性与 PCAD 可训练性分别判定，结束符规则未变。

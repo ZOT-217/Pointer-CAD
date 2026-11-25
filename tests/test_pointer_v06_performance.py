@@ -16,7 +16,7 @@ from models.crs_pointercad.training_v05 import (
     training_action_losses_v06,
 )
 from scripts.pointer_v05_ddp import ActionLossModule
-from scripts.pointer_v06_batching import ActionBatchPolicy, action_optimizer_update
+from pcad_extended.training.batching import ActionBatchPolicy, action_optimizer_update
 from test_pointer_v06_consumer import SMOKE_SELECTION, collate
 
 

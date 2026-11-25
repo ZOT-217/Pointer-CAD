@@ -9,7 +9,7 @@ from transformers.models.qwen2.modeling_qwen2 import Qwen2Model, Qwen2RotaryEmbe
 from transformers.modeling_outputs import BaseModelOutputWithPast
 
 from misc import TOKEN, STANDARD_PLANES, MAX_VECTOR_LENGTH
-from .brep_embed import UVNetEmbedder
+from pcad_extended.networks.brep import UVNetEmbedder
 
 # Explicit expanded entry point; importing it does not instantiate the legacy
 # Qwen backbone or change the B0 class below.

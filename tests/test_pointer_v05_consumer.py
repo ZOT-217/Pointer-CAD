@@ -478,7 +478,7 @@ def test_native_activation_checkpoint_preserves_predictions_gradients_and_bn_buf
 
 def test_certified_uvnet_attention_discarded_weights_preserves_outputs_and_gradients():
     """The certified path requests the existing MHA output without its unused matrix."""
-    from models.brep_embed import _EdgeConv
+    from pcad_extended.networks.brep import _EdgeConv
 
     torch.manual_seed(25)
     dense = _EdgeConv(16, 16, 16, num_heads=4).eval()

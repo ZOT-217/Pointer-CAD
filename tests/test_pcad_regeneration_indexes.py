@@ -5,7 +5,8 @@ import tempfile
 import unittest
 from pathlib import Path
 from unittest.mock import patch
-from scripts.pcad_shards import merge, dump
+from cadquery2crs.production.pcad.merge import merge
+from pcad_extended.build.snapshots import dump
 from scripts.pcad_publish import publish
 from scripts.pcad_regeneration_report import report
 

@@ -48,7 +48,7 @@ def restore_native_buffers(module):
 class GeometryEncoder(nn.Module):
     def __init__(self):
         super().__init__()
-        from models.brep_embed import (
+        from pcad_extended.networks.brep import (
             UVNetSurfaceEncoder,
             UVNetCurveEncoder,
             UVNetGraphEncoder,
@@ -362,7 +362,7 @@ class PCADModel(nn.Module):
             return self.geometry(native_root, snapshot, **kwargs)
 
     def prepare_action(self, inputs, payload, snapshot, native_root):
-        from models.crs_pointercad.backbone_qwen35 import position_ids
+        from pcad_extended.networks.qwen35 import position_ids
 
         keys = pointer_selections(payload["value_ids"], payload["pointer_values"])
         _, events = parse(
@@ -467,7 +467,7 @@ class PCADModel(nn.Module):
         return_details=False,
         collect_metrics=True,
     ):
-        from models.crs_pointercad.backbone_qwen35 import language_forward
+        from pcad_extended.networks.qwen35 import language_forward
 
         row = self.prepare_action(inputs, payload, snapshot, native_root)
         h = language_forward(
@@ -483,7 +483,7 @@ class PCADModel(nn.Module):
         Padding never reaches CE or pointer positions; each action keeps its own
         banks, prefix offsets, positive sets and selected-candidate feedback.
         """
-        from models.crs_pointercad.backbone_qwen35 import language_forward
+        from pcad_extended.networks.qwen35 import language_forward
 
         if not 1 <= len(actions) <= 2:
             raise ValueError("bounded_batch1_or_batch2_required")
@@ -613,10 +613,10 @@ def build_model(
     native_bf16=False,
     require_fast_path=False,
 ):
-    from models.crs_pointercad.backbone_qwen35 import load_qwen35, inject_lora
+    from pcad_extended.networks.qwen35 import load_qwen35, inject_lora
 
     if require_fast_path:
-        from .performance import fast_path_status
+        from .training.performance import fast_path_status
 
         fast_path_status(required=True)
     backbone = load_qwen35(path, dtype=torch.bfloat16)

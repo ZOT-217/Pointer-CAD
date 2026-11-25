@@ -11,8 +11,8 @@ from pcad_extended.grammar import encode, VOCABULARY
 from pcad_extended.geometry import tagged as T
 from pcad_extended.pointcloud import PointCloud, PointCloudConditioner
 from pcad_extended.checkpoint import inference_payload, load_model_state
-from pcad_extended.training_data import ordered_rgb, matched_record, FinalRelease
-from pcad_extended.sampling import action_blocks
+from pcad_extended.training.data import ordered_rgb, matched_record, FinalRelease
+from pcad_extended.training.sampling import action_blocks
 
 
 class Backbone(nn.Module):
@@ -69,7 +69,7 @@ def test_point_branch_influences_language_and_receives_updates():
         "point_cloud": PointCloud(torch.tensor([[0.0, 1.0, 2.0], [1.0, 0.0, 3.0]])),
     }
     snapshot = {"candidate_banks": {"BODY": [key]}}
-    target = "models.crs_pointercad.backbone_qwen35."
+    target = "pcad_extended.networks.qwen35."
 
     # Causal mixer makes the actual model's point prefix visible to target states.
     def language(backbone, embeddings, mask, positions):
@@ -221,7 +221,7 @@ def test_final_release_counts_end_and_rejects_old_sketch_contract(tmp_path):
 
 
 def test_current_sequence_guard_accepts_old_20748_plus_point_tokens(tmp_path):
-    from pcad_extended.training_data import Actions
+    from pcad_extended.training.data import Actions
 
     (tmp_path / "snapshot.json").write_text("{}")
     payload = {"value_ids": [1] * 20000, "snapshot": "snapshot.json"}

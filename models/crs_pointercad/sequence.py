@@ -14,11 +14,8 @@ from typing import Any, Mapping, Sequence
 import torch
 
 
-# Exact system instruction from the original Pointer-CAD train.py input path.
-POINTERCAD_SYSTEM_INSTRUCTION = (
-    "You are an expert mechanical engineer. Based on the user's text requirements, "
-    "generate the corresponding CAD model design."
-)
+from pcad_extended.networks.qwen35 import POINTERCAD_SYSTEM_INSTRUCTION
+
 LEGACY_ADAPTER_INSTRUCTION = "Construct the CAD model."
 
 

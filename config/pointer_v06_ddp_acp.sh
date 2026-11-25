@@ -42,7 +42,7 @@ else
 fi
 
 OUTPUT="${OUTPUT_ROOT}/${RUN_NAME}-${PRESET}-owner-state-context"
-export PYTHONPATH="${ROOT}:${PYTHONPATH:-}"
+export PYTHONPATH="${ROOT}/src:${ROOT}:${PYTHONPATH:-}"
 export PYTHONUNBUFFERED=1
 export PYTHONDONTWRITEBYTECODE=1
 mkdir -p "${OUTPUT}/logs"

@@ -5,7 +5,9 @@ from unittest.mock import patch
 
 import pytest
 from cadquery2crs.dataset import FORMAT
-from scripts.pcad_shards import merge, prepare, prepared_rows, worker
+from cadquery2crs.production.pcad.merge import merge
+from cadquery2crs.production.pcad.plan import prepare, prepared_rows
+from cadquery2crs.production.pcad.run_shard import worker
 
 
 def write_rows(path, *rows):
@@ -78,7 +80,9 @@ def test_worker_rejects_manifest_changes(tmp_path, change, error):
         member["source_index"]["size"] - 1
     )
     (unit / "records.jsonl").write_text(payload + "\n")
-    with patch("scripts.pcad_shards.compile_record") as compile_record:
+    with patch(
+        "cadquery2crs.production.pcad.run_shard.compile_record"
+    ) as compile_record:
         with pytest.raises(ValueError, match=f"source_index_{error}"):
             worker((member, tmp_path / "unit"))
         compile_record.assert_not_called()

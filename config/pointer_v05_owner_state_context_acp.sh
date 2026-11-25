@@ -5,7 +5,7 @@ set -euo pipefail
 ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
 PYTHON_BIN=/root/miniconda/envs/PointerCAD/bin/python
 OUTPUT=/mnt/afs/L202500475/experiment/pointer-v05-b4-scaleup-20261016/pilot128-owner-state-context
-export PYTHONPATH="${ROOT}:${PYTHONPATH:-}"
+export PYTHONPATH="${ROOT}/src:${ROOT}:${PYTHONPATH:-}"
 export PYTHONUNBUFFERED=1
 export PYTHONDONTWRITEBYTECODE=1
 mkdir -p "${OUTPUT}/logs"

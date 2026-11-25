@@ -9,7 +9,7 @@ from dataclasses import dataclass, field
 import numpy as np
 from cadquery2crs.crs.contexts import ReconstructionContext, ValidationContext
 from cadquery2crs.crs.features import REGISTRY as HANDLERS
-from cadquery2crs.crs.reconstruction import execute_feature, _body_is_valid
+from cadquery2crs.crs.execution import body_is_valid, execute_feature
 from cadquery2crs.crs.geometry.frame import active_bbox
 from cadquery2crs.crs.geometry.selection import selection_key
 from cadquery2crs.runtime import CandidateRegistry, ProfileState, SketchReferenceState
@@ -487,7 +487,7 @@ def commit(feature, selections, state):
         for i, (shape, predecessors) in enumerate(
             zip(effects.produced_shapes, effects.predecessors)
         ):
-            valid, reason = _body_is_valid(shape)
+            valid, reason = body_is_valid(shape)
             if not valid:
                 raise ValueError("invalid_brep:" + str(reason))
             body = f"body_{next_body + i:06d}"

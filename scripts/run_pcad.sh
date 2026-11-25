@@ -6,7 +6,7 @@ if [[ -z "${CAD_MLLM_PATH_MAP+x}" && -f "$PCAD_ROOT/../runtime/workspace-paths.j
   export CAD_MLLM_PATH_MAP="$PCAD_ROOT/../runtime/workspace-paths.json"
 fi
 export PYTHONDONTWRITEBYTECODE=1 OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 DGLBACKEND=pytorch
-export PYTHONPATH="$PCAD_ROOT:/mnt/afs/L202500475/CAD-MLLM-Pipeline/src:${PYTHONPATH:-}"
+export PYTHONPATH="$PCAD_ROOT/src:$PCAD_ROOT:${PCAD_CRS_SRC:-$PCAD_ROOT/../CAD-MLLM-Pipeline/src}:${PYTHONPATH:-}"
 if [[ "${1:-}" == "--model" ]]; then
   shift
   export PYTHONPATH="/mnt/afs/L202500475/runtime/model/qwen35:$PYTHONPATH"

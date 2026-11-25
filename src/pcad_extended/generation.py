@@ -113,7 +113,7 @@ def load_checkpoint(config, device):
     import torch
     from .checkpoint import FORMAT, load_model_state
     from .model import build_model
-    from models.crs_pointercad.backbone_qwen35 import load_processor
+    from pcad_extended.networks.qwen35 import load_processor
 
     path = config["checkpoint"]["path"]
     if checkpoint_identity(path) != config["checkpoint"]:

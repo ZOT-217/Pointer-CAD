@@ -160,7 +160,7 @@ def test_current_checkpoint_roundtrip_does_not_add_modality(tmp_path):
     with (
         patch("pcad_extended.model.build_model", return_value=restored) as build,
         patch(
-            "models.crs_pointercad.backbone_qwen35.load_processor",
+            "pcad_extended.networks.qwen35.load_processor",
             return_value=object(),
         ),
     ):

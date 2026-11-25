@@ -10,7 +10,7 @@ from typing import Any, Mapping, Sequence
 import torch
 import torch.nn.functional as F
 from torch import nn
-from scripts.pointer_v06_timing import forward_substage, timed_forward
+from pcad_extended.training.timing import forward_substage, timed_forward
 
 from .candidates import CandidateBank, CandidateView, ContextView
 from .contracts import ExecutionState, ExternalKey, ModelMode, PointerType
@@ -309,7 +309,7 @@ class CRSExpandedPointerCAD(nn.Module):
         self.brep = None
         if use_native_brep:
             try:
-                from models.brep_embed import UVNetEmbedder
+                from pcad_extended.networks.brep import UVNetEmbedder
 
                 self.brep = UVNetEmbedder(
                     crv_channels,

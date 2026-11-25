@@ -12,7 +12,7 @@ import numpy as np
 import torch
 import torch.distributed as dist
 from torch import nn
-from scripts.pointer_v06_timing import timed_forward
+from pcad_extended.training.timing import timed_forward
 
 from models.crs_pointercad import training_action_loss
 from models.crs_pointercad.action_order import order_digest

@@ -9,7 +9,7 @@ STEP="${2:-62502}"
 [[ $# -le 2 && "${STEP}" =~ ^[0-9]+$ ]] || exit 1
 printf -v STEP8 '%08d' "${STEP}"
 CHECKPOINT="${EXPERIMENT}/training/train500k-actions-ddp4-batch16-owner-state-context/step-${STEP8}.pt"
-export PYTHONPATH="${ROOT}:${PYTHONPATH:-}" PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1
+export PYTHONPATH="${ROOT}/src:${ROOT}:${PYTHONPATH:-}" PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1
 mkdir -p "${EXPERIMENT}/evaluation/logs"
 LOG_DIR="$(mktemp -d "${EXPERIMENT}/evaluation/logs/${MODE}-$(date -u +%Y%m%dT%H%M%SZ)-XXXXXX")"
 exec > >(tee "${LOG_DIR}/console.log") 2>&1

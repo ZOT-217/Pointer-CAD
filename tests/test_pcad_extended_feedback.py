@@ -41,7 +41,7 @@ class FeedbackTests(unittest.TestCase):
             self.calls.append(embeddings.detach().clone())
             return SimpleNamespace(last_hidden_state=embeddings)
 
-        target = "models.crs_pointercad.backbone_qwen35."
+        target = "pcad_extended.networks.qwen35."
         self.patches = [
             patch(target + "position_ids", return_value=None),
             patch(target + "language_forward", side_effect=forward),

@@ -185,11 +185,9 @@ class PlaneTests(unittest.TestCase):
             return torch.arange(len(bank), 0, -1, dtype=bank.dtype)
 
         with (
+            patch("pcad_extended.networks.qwen35.position_ids", return_value=None),
             patch(
-                "models.crs_pointercad.backbone_qwen35.position_ids", return_value=None
-            ),
-            patch(
-                "models.crs_pointercad.backbone_qwen35.language_forward",
+                "pcad_extended.networks.qwen35.language_forward",
                 side_effect=forward,
             ),
             patch.object(model, "score", side_effect=score),

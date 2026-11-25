@@ -1,17 +1,13 @@
 # Model code reading guide
 
-先看数据适配主干：Pipeline `dataset/records.py:prepare_record` → 本仓库 `producer.py:compile_record` → `admission.py:require_active_results` → `production_native.py:write_snapshot` / `execution_bindings` → `supervision.py:compile_supervision`。输入必须是已剪枝并通过 CRS 重建的上游记录。Native 保存采样而非学习后的 embedding；后者在训练时由 geometry encoder 生成。编译器当前在保存的来源状态上检查 action，不证明量化 token 从零连续重建正确。
+现役可导入代码都从 `src/pcad_extended/` 开始，下文模型代码路径相对于该目录。Pipeline 用 `scripts/production/pcad.sh` 跑批量生产，单样本调用 `build/compile.py:compile_record`：`admission.py` 检查末态，`prefixes.py` 回放，`bindings.py` 对齐 selection 和 CandidateKey，`snapshots.py` 写 Native，`supervision.py` 编译 token 与 pointer。`brep_sampling.py` 由构建和自由推理共用。生产命令见 [DATA_RELEASE.md](../CAD-MLLM-Pipeline/DATA_RELEASE.md#新的上下游生产边界)。
 
-批处理从 `scripts/pcad_shards.py` 入手：`prepare` 读取已完成的上游单元，`produce` 编译，`merge --training-conditioning rgb` 或 `rgb-point` 写出正式 reader 接受的 `training-ready` 索引。命令和 AFS staging 要求见 Pipeline 的 [DATA_RELEASE.md](../CAD-MLLM-Pipeline/DATA_RELEASE.md#新的上下游生产边界)。
-
-然后 `docs/STRICT_PCAD.md`，然后沿正式训练入口与一次 action 的调用路径阅读。
-
-1. `scripts/train_pcad_rgb_point.py:main` 读取 config，`pcad_extended/training_data.py:FinalRelease` / `Actions` 取已准入 record 和 action。正式 launcher 是 `scripts/launch_pcad_rgb_point.sh`，环境 wrapper 是 `scripts/run_pcad_rgb_point.sh`。不要从旧 `train.py` 或旧 B+ trainer 开始。
+1. `training/train.py:main` 读取 config（`scripts/train_pcad_rgb_point.py` 启动），`training/data.py:FinalRelease` / `Actions` 取已准入 record 和 action。正式 launcher 是 `scripts/launch_pcad_rgb_point.sh`，环境 wrapper 是 `scripts/run_pcad_rgb_point.sh`。不要从旧 `train.py` 或旧 B+ trainer 开始。
 2. `inputs.py:matched_record` 校验 source / record_key / identity / split 与 canonical RGB 对应；`ordered_rgb` 固定 00…07。`multimodal_inputs` 读取八张 256×256 RGB，经 Qwen processor 构造输入；有点云时加入 point slots，末尾另外留一个当前 CAD state context slot。
 3. `native_inputs.py:NativeInputCache` / `native.py:FrozenState` 读当前 action 的 Native；`model.py:GeometryEncoder.forward` 用 UV-Net curve/surface + B-Rep GNN 生成候选。BODY 池化 face vectors；PROFILE 组合曲线/loop/frame；SKETCH_REFERENCE 编码已提交引用。结果是 CandidateKey → `[128]` embedding，五类 bank 由 `runtime.py:candidate_snapshot` / grammar 定义。
-4. `model.py:build_model` → `models/crs_pointercad/backbone_qwen35.py:load_qwen35` / `inject_lora`。当前是 Qwen3.5-2B，language LoRA rank 8 / alpha 32，视觉 encoder frozen。`PCADModel.encode_conditioning` 只缓存 frozen RGB/Utonia 输出；`prefix` 每次用当前可训练 projector 组合输入。
+4. `model.py:build_model` → `networks/qwen35.py:load_qwen35` / `inject_lora`。当前是 Qwen3.5-2B，language LoRA rank 8 / alpha 32，视觉 encoder frozen。`PCADModel.encode_conditioning` 只缓存 frozen RGB/Utonia 输出；`prefix` 每次用当前可训练 projector 组合输入。
 5. `model.py:prepare_action` / `finish_action` / `action_losses`：单个 `value_head` 预测 1120-way label/value；128D `pointer_head` + `score` 在 typed candidates 上打分；`feedback` 将选中真实 candidate embedding 投影到 hidden width，供后续 token 使用。不是只反馈候选编号。
-6. DDP 走 `scripts/token_v1_distributed.py`，采样 `sampling.py:action_blocks`，恢复 `checkpoint.py`。保持现有 DDP.forward、unused parameter、idle rank、tail loss 归一化、optimizer/RNG/BN 恢复。`batchnorm.py`、`nonfinite.py` 是当前数值恢复路径。此次没有改 trainer/DDP，也没有重跑 GPU/DDP 验证。
+6. DDP 走 `training/distributed.py`，Batch2 走 `training/batching.py`，采样 `training/sampling.py:action_blocks`，恢复 `checkpoint.py`。保持现有 DDP.forward、unused parameter、idle rank、tail loss 归一化、optimizer/RNG/BN 恢复。`batchnorm.py`、`training/nonfinite.py` 是当前数值恢复路径。迁移沿用已有实现。
 7. 推理：`scripts/pcad_infer.py` / `pcad_infer_parallel.py` → `generation.py:load_checkpoint` / `run_records` → `inference.py:rollout` → `decoding.py:ActionDecoder` → `runtime.py:Lowerer` / `execute` / `commit` → `export.py` 写 STEP/CRS。只有执行成功才提交状态；`<em>` 返回 active bodies，没有末态 Body pointer。
 
 ## Point cloud：请按此路径人工审阅

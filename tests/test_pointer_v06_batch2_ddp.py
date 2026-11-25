@@ -14,7 +14,7 @@ from torch.distributed.utils import _to_kwargs
 
 from models.crs_pointercad.sequence import ActionSpan
 from scripts.pointer_v05_ddp import ActionLossModule, action_blocks
-from scripts.pointer_v06_batching import (
+from pcad_extended.training.batching import (
     ActionBatchPolicy,
     action_optimizer_update,
     action_size,

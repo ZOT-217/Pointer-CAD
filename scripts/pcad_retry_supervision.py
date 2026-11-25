@@ -12,9 +12,10 @@ from collections import Counter
 from concurrent.futures import ProcessPoolExecutor, as_completed
 from pathlib import Path
 
-from pcad_extended.supervision import compile_supervision
-from pcad_extended.production_native import dump
-from scripts.pcad_shards import cpu_workers
+from pcad_extended.build.admission import require_active_results
+from pcad_extended.build.supervision import compile_supervision
+from pcad_extended.build.snapshots import dump
+from cadquery2crs.pipeline.unit_runner import cpu_workers
 
 
 def read(path):
@@ -82,6 +83,7 @@ def retry(job):
     try:
         if bindings["errors"]:
             raise ValueError("binding:" + bindings["errors"][0]["reason"])
+        require_active_results(source)
         actions, end = compile_supervision(
             row,
             source,

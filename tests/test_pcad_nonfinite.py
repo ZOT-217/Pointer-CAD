@@ -13,9 +13,9 @@ import torch.distributed as dist
 import torch.multiprocessing as mp
 from torch.nn.parallel import DistributedDataParallel as DDP
 
-from pcad_extended.nonfinite import ActionRecovery
-from pcad_extended.performance import ActionLossModule
-from scripts.pointer_v06_batching import ActionBatchPolicy, action_optimizer_update
+from pcad_extended.training.nonfinite import ActionRecovery
+from pcad_extended.training.performance import ActionLossModule
+from pcad_extended.training.batching import ActionBatchPolicy, action_optimizer_update
 
 
 class BadGradient(torch.autograd.Function):
@@ -211,7 +211,7 @@ def test_two_rank_recovery_accumulation_partial_idle(tmp_path):
 
 
 def test_validation_reports_actual_denominators():
-    from scripts.train_pcad_rgb_point import validate
+    from pcad_extended.training.train import validate
 
     class MetricModel(Model):
         def forward(self, *args, **kwargs):

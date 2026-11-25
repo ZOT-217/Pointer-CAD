@@ -8,7 +8,7 @@ PYTHON_BIN="${B4_V06_PYTHON_BIN:-/root/miniconda/envs/PointerCAD/bin/python}"
 [[ -x "${PYTHON_BIN}" ]] || { echo "Python environment missing: ${PYTHON_BIN}" >&2; exit 1; }
 export B4_V06_PYTHON_BIN="${PYTHON_BIN}"
 export PATH="$(dirname "${PYTHON_BIN}"):${PATH}"
-export PYTHONPATH="${ROOT}:${PYTHONPATH:-}"
+export PYTHONPATH="${ROOT}/src:${ROOT}:${PYTHONPATH:-}"
 export PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1
 export NCCL_DEBUG="${NCCL_DEBUG:-WARN}" OMP_NUM_THREADS="${OMP_NUM_THREADS:-1}" MKL_NUM_THREADS="${MKL_NUM_THREADS:-1}"
 [[ $# -eq 0 ]] || { echo 'No arguments expected' >&2; exit 1; }

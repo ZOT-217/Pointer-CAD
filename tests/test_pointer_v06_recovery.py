@@ -101,7 +101,7 @@ def test_resume_shared_bn_aliases_uses_rank_local_state(
 @pytest.mark.parametrize("training", [False, True])
 def test_face_only_brep_keeps_face_outputs_and_empty_edge_outputs(faces, training):
     import dgl
-    from models.brep_embed import UVNetEmbedder
+    from pcad_extended.networks.brep import UVNetEmbedder
 
     torch.set_num_threads(1)
     torch.manual_seed(7)

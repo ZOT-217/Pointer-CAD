@@ -7,7 +7,7 @@ from pathlib import Path
 import traceback
 
 import torch
-from scripts.pointer_v06_timing import span
+from pcad_extended.training.timing import span
 import torch.distributed as dist
 
 

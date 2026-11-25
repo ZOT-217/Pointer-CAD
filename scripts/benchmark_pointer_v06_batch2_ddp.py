@@ -40,7 +40,7 @@ from scripts.pointer_v05_ddp import (
     configure_cuda,
     rank_zero_call,
 )
-from scripts.pointer_v06_batching import (
+from pcad_extended.training.batching import (
     ActionBatchPolicy,
     action_optimizer_update,
     action_size,

@@ -6,7 +6,8 @@ import numpy as np
 from cadquery2crs.representation.ir import RefKind
 from .grammar import TOKEN_ID, pointer_selections, BANK_KINDS, VOCABULARY
 from .runtime import State, execute, key_dict, plain, candidate_snapshot
-from .native import sample_owner, declared_arrays
+from .brep_sampling import sample_owner
+from .native import declared_arrays
 
 
 def write_live_snapshot(state, root):

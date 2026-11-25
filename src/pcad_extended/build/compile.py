@@ -10,10 +10,11 @@ from pathlib import Path
 from cad_mllm_assets import read_json
 from cadquery2crs.dataset import FORMAT as SAMPLE_FORMAT
 from cadquery2crs.crs.validation import document_v07_from_dict
-from . import CONTRACT
+from .. import CONTRACT
 from .admission import require_active_results
-from .conditioning_assets import conditioning_coverage
-from .production_native import dump, replay_source_prefixes
+from ..conditioning_assets import conditioning_coverage
+from .prefixes import replay_source_prefixes
+from .snapshots import dump
 from .supervision import compile_supervision
 
 

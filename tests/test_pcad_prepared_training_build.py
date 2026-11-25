@@ -10,8 +10,10 @@ import torch
 from PIL import Image
 from cadquery2crs.dataset import FORMAT
 from cadquery2crs.dataset.records import prepare_record
-from pcad_extended.training_data import Actions, FinalRelease
-from scripts.pcad_shards import merge, prepare, worker
+from pcad_extended.training.data import Actions, FinalRelease
+from cadquery2crs.production.pcad.merge import merge
+from cadquery2crs.production.pcad.plan import prepare
+from cadquery2crs.production.pcad.run_shard import worker
 
 
 class ProcessorOutput(dict):

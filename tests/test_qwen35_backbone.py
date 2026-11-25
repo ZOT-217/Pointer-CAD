@@ -7,6 +7,22 @@ from models.crs_pointercad import CRSExpandedPointerCAD
 from models.crs_pointercad.backbone_qwen35 import inject_lora, position_ids
 
 
+@pytest.fixture(autouse=True)
+def cpu_hybrid_kernels(monkeypatch):
+    # CUDA extensions installed in the image cannot execute on CPU. Exercise
+    # HF's real CPU recurrence/convolution, without changing production kernels.
+    from transformers.models.qwen3_5 import modeling_qwen3_5 as qwen
+
+    for name in (
+        "causal_conv1d_fn",
+        "causal_conv1d_update",
+        "chunk_gated_delta_rule",
+        "fused_recurrent_gated_delta_rule",
+        "FusedRMSNormGated",
+    ):
+        monkeypatch.setattr(qwen, name, None)
+
+
 def tiny_model():
     torch.manual_seed(17)
     config = Qwen3_5Config(

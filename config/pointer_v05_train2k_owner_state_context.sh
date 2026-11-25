@@ -6,7 +6,7 @@ PYTHON_BIN=/root/miniconda/envs/PointerCAD/bin/python
 CONFIG="${ROOT}/config/pointer_v05_scaleup/train2k_owner_scale.json"
 OUTPUT=/mnt/afs/L202500475/experiment/pointer-v05-b4-scaleup-20261016/train2k-owner-state-context
 SELECTION="${OUTPUT}/train2k-selection.json"
-export PYTHONPATH="${ROOT}:${PYTHONPATH:-}"
+export PYTHONPATH="${ROOT}/src:${ROOT}:${PYTHONPATH:-}"
 export PYTHONUNBUFFERED=1
 export PYTHONDONTWRITEBYTECODE=1
 mkdir -p "${OUTPUT}/logs"

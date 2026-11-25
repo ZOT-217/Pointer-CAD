@@ -44,14 +44,14 @@ from scripts.pointer_v05_ddp import (
     restore_checkpoint,
 )
 from scripts.pointer_v05_scaleup_common import MODEL, ROOT, sha
-from scripts.pointer_v06_timing import (
+from pcad_extended.training.timing import (
     timing_for,
     span,
     start_diagnostics,
     gc_freeze_configuration,
     apply_gc_freeze,
 )
-from scripts.pointer_v06_batching import (
+from pcad_extended.training.batching import (
     ActionBatchPolicy,
     action_optimizer_update,
     SINGLETON_EXCEPTION,

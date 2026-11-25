@@ -4,7 +4,7 @@ import unittest
 from copy import deepcopy
 from cadquery2crs.crs.pruning import prune
 from pcad_extended.pruning import prefix_native
-from pcad_extended.admission import require_active_results
+from pcad_extended.build.admission import require_active_results
 from pcad_extended.geometry import tagged as T
 from pcad_extended.runtime import State, key_dict
 from tests.test_pcad_extended_execution import run, PLANE

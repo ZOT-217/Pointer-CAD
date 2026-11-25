@@ -8,23 +8,7 @@ from torch import nn
 from pcad_extended.decoding import ActionDecoder
 from pcad_extended.model import PCADModel
 from pcad_extended.grammar import TOKEN_ID, VOCABULARY
-from tests.test_qwen35_backbone import tiny_model
-
-
-@pytest.fixture(autouse=True)
-def cpu_hybrid_kernels(monkeypatch):
-    # CUDA extensions installed in the image cannot execute on CPU. Exercise
-    # HF's real CPU recurrence/convolution, without changing production kernels.
-    from transformers.models.qwen3_5 import modeling_qwen3_5 as qwen
-
-    for name in (
-        "causal_conv1d_fn",
-        "causal_conv1d_update",
-        "chunk_gated_delta_rule",
-        "fused_recurrent_gated_delta_rule",
-        "FusedRMSNormGated",
-    ):
-        monkeypatch.setattr(qwen, name, None)
+from tests.test_qwen35_backbone import cpu_hybrid_kernels, tiny_model
 
 
 def setup_model():
@@ -100,7 +84,7 @@ def test_real_hybrid_cached_logits_pointers_and_feedback_equal_full_forward():
         with (
             patch.object(model, "score", side_effect=score),
             patch(
-                "models.crs_pointercad.backbone_qwen35.language_forward",
+                "pcad_extended.networks.qwen35.language_forward",
                 side_effect=forward,
             ),
         ):
@@ -140,7 +124,7 @@ def test_context_guard_and_no_silent_cache_fallback():
     decoder = ActionDecoder(model.backbone, inputs, prefix, 100, prefix.shape[1] + 3)
     assert decoder.limit == 3
     with patch(
-        "models.crs_pointercad.backbone_qwen35.language_forward",
+        "pcad_extended.networks.qwen35.language_forward",
         return_value=SimpleNamespace(last_hidden_state=prefix),
     ):
         with pytest.raises(RuntimeError, match="kv_cache_missing"):

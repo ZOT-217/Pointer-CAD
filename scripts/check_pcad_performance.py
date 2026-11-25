@@ -6,8 +6,8 @@ from copy import deepcopy
 import torch
 from pcad_extended.model import build_model
 from pcad_extended.inputs import multimodal_inputs
-from pcad_extended.performance import fast_path_status, action_size
-from scripts.pointer_v06_batching import ActionBatchPolicy, group_actions
+from pcad_extended.training.performance import fast_path_status, action_size
+from pcad_extended.training.batching import ActionBatchPolicy, group_actions
 from models.crs_pointercad.backbone_qwen35 import load_processor
 
 

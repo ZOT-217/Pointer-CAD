@@ -4,7 +4,7 @@ import argparse
 import json
 from collections import Counter, defaultdict
 from pathlib import Path
-from scripts.pcad_shards import dump
+from pcad_extended.build.snapshots import dump
 
 
 def category(reason):

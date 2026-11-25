@@ -47,7 +47,7 @@ class PointInputTests(unittest.TestCase):
         def language(backbone, embeddings, mask, positions):
             return SimpleNamespace(last_hidden_state=embeddings.cumsum(1))
 
-        target = "models.crs_pointercad.backbone_qwen35."
+        target = "pcad_extended.networks.qwen35."
         with (
             patch(target + "position_ids", return_value=None),
             patch(target + "language_forward", side_effect=language),

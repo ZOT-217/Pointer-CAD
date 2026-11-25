@@ -21,7 +21,7 @@ else
   TORCHRUN=(--nnodes="${NNODES}" --nproc_per_node="${NPROC}" --node_rank="${NODE_RANK}"
     --master_addr="${TRAIN500K_MASTER_ADDR}" --master_port="${TRAIN500K_MASTER_PORT}")
 fi
-export PYTHONPATH="${ROOT}:${PYTHONPATH:-}" PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1
+export PYTHONPATH="${ROOT}/src:${ROOT}:${PYTHONPATH:-}" PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1
 export OMP_NUM_THREADS="${OMP_NUM_THREADS:-1}" MKL_NUM_THREADS="${MKL_NUM_THREADS:-1}"
 mkdir -p "${OUTPUT}/logs"
 LOG_DIR="$(mktemp -d "${OUTPUT}/logs/launch-$(date -u +%Y%m%dT%H%M%SZ)-node${NODE_RANK}-XXXXXX")"

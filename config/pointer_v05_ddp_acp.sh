@@ -55,7 +55,7 @@ else
 fi
 
 OUTPUT="${OUTPUT_ROOT}/${STAGE}-${PRESET}-owner-state-context"
-export PYTHONPATH="${ROOT}:${PYTHONPATH:-}"
+export PYTHONPATH="${ROOT}/src:${ROOT}:${PYTHONPATH:-}"
 export PYTHONUNBUFFERED=1
 export PYTHONDONTWRITEBYTECODE=1
 mkdir -p "${OUTPUT}/logs"

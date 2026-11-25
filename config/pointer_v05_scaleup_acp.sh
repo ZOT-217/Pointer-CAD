@@ -6,7 +6,7 @@ MODE="${1:?use preflight, microfit, pilot128, pilot128-continue, train512, evalu
 shift
 PYTHON_BIN=/root/miniconda/envs/PointerCAD/bin/python
 OUTPUT_ROOT=/mnt/afs/L202500475/experiment/pointer-v05-b4-scaleup-20261016
-export PYTHONPATH="${ROOT}:${PYTHONPATH:-}"
+export PYTHONPATH="${ROOT}/src:${ROOT}:${PYTHONPATH:-}"
 export PYTHONUNBUFFERED=1
 export PYTHONDONTWRITEBYTECODE=1
 MAX_WALL_SECONDS="${B4_MAX_WALL_SECONDS:-21600}"

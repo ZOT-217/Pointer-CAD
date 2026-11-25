@@ -93,7 +93,7 @@ def test_old_checkpoint_rejected_before_loading_model():
 
 def test_old_membership_rejected(tmp_path):
     import json
-    from pcad_extended.training_data import FinalRelease
+    from pcad_extended.training.data import FinalRelease
 
     (tmp_path / "TRANSFER_REPORT.json").write_text(
         json.dumps({"status": "copy_and_representative_checks_complete"})

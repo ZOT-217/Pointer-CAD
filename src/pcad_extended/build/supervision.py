@@ -6,15 +6,14 @@ This does not continuously execute the quantized token history.
 import json
 from pathlib import Path
 from cadquery2crs.crs.contexts import ValidationContext
-from . import VERSION, CONTRACT
-from .admission import require_active_results
-from .production_native import dump
-from .normalization import normalize
-from .native import FrozenState
-from .runtime import Lowerer, HANDLERS
-from .datum_frame import validate_feature
-from .encoder import Encoder
-from .grammar import encode, parse, tokens_from_ids
+from .. import VERSION, CONTRACT
+from .snapshots import dump
+from ..normalization import normalize
+from ..native import FrozenState
+from ..runtime import Lowerer, HANDLERS
+from ..datum_frame import validate_feature
+from ..encoder import Encoder
+from ..grammar import encode, parse, tokens_from_ids
 
 
 def _validate_action_on_source_state(
@@ -57,10 +56,9 @@ def _validate_action_on_source_state(
 
 
 def compile_supervision(row, source, pruning, bindings, native, destination):
-    """Compile against saved committed states; no replay or Native sampling."""
+    """Compile one admitted record against its saved source states."""
     native = Path(native)
     destination = Path(destination)
-    require_active_results(source)
     normalized, normalization = normalize(source)
     dump(destination / "normalization.json", normalization)
     encoder = Encoder(normalized, normalization, dict(selections=bindings))

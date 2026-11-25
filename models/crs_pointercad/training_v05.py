@@ -1,7 +1,7 @@
 """Descriptor-based losses for certified v0.5 and canonical v0.6 records."""
 
 from __future__ import annotations
-from scripts.pointer_v06_timing import forward_substage
+from pcad_extended.training.timing import forward_substage
 
 from collections import Counter
 import re

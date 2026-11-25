@@ -17,7 +17,7 @@ CONDA_EXE="${CONDA_EXE:-/root/miniconda/bin/conda}"
 NPROC="${NPROC:-4}"
 PER_DEVICE_BATCH_SIZE="${PER_DEVICE_BATCH_SIZE:-1}"
 GRADIENT_ACCUMULATION_STEPS="${GRADIENT_ACCUMULATION_STEPS:-8}"
-export PYTHONPATH="${ROOT}:${PYTHONPATH:+:${PYTHONPATH}}"
+export PYTHONPATH="${ROOT}/src:${ROOT}:${PYTHONPATH:+:${PYTHONPATH}}"
 
 [[ -x "${CONDA_EXE}" ]] || { echo "Conda executable not found: ${CONDA_EXE}" >&2; exit 1; }
 [[ "${NPROC}" =~ ^[1-9][0-9]*$ ]] || { echo "NPROC must be a positive integer" >&2; exit 1; }

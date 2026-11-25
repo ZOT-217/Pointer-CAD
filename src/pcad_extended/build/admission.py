@@ -1,6 +1,6 @@
 """PCAD-only eligibility of an already prepared upstream CRS sample."""
 
-from cadquery2crs.crs.pruning import final_live_bodies
+from cadquery2crs.crs.body_state import final_live_bodies
 
 
 def require_active_results(document):

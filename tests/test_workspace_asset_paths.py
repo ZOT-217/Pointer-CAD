@@ -49,7 +49,7 @@ def test_checkpoint_signature_uses_relocated_file_without_rewriting_run_identity
 
 def test_release_relocation_keeps_checkpoint_index_fingerprint(tmp_path, monkeypatch):
     from pcad_extended import CONTRACT
-    from pcad_extended.training_data import FinalRelease
+    from pcad_extended.training.data import FinalRelease
 
     old = "/mnt/afs/retired-core"
     root = tmp_path / "core"

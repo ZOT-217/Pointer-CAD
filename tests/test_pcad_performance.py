@@ -16,13 +16,13 @@ from pcad_extended.model import PCADModel, key_string
 from pcad_extended.grammar import encode, TOKEN_ID
 from pcad_extended.geometry import tagged as T
 from pcad_extended.pointcloud import PointCloud, PointCloudConditioner
-from pcad_extended.performance import ActionLossModule, action_size
-from pcad_extended.sampling import (
+from pcad_extended.training.performance import ActionLossModule, action_size
+from pcad_extended.training.sampling import (
     record_action_order,
     action_blocks,
     fixed_validation_actions,
 )
-from scripts.pointer_v06_batching import (
+from pcad_extended.training.batching import (
     ActionBatchPolicy,
     action_optimizer_update,
     group_actions,
@@ -127,7 +127,7 @@ def language(backbone, embeddings, mask, positions):
 
 
 def patches():
-    target = "models.crs_pointercad.backbone_qwen35."
+    target = "pcad_extended.networks.qwen35."
     return patch(target + "position_ids", return_value=None), patch(
         target + "language_forward", side_effect=language
     )
