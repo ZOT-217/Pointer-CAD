@@ -4,7 +4,7 @@
 
 - 12 个操作，96 labels + 1024 shared numeric bins，总 vocabulary 1120。NURBS degree 用 `<deg1>`…`<deg7>`；不是额外数值词表。
 - 五类候选库：EDGE / FACE（真实 B-Rep 实体）、BODY（构造体）、PROFILE（已提交轮廓）、SKETCH_REFERENCE（已提交 Sketch 引用几何）。没有 WorldDatum 或 ResolvedGeometry 候选库。
-- 当前监督 contract 为 `strict-sketch-frame-v2`；旧 `strict-typed-frame-20261107` 的监督与 checkpoint 不可直接用于新语法。词表和模型 head 尺寸不变。
+- 当前监督 contract 为 `strict-sketch-frame-v3-angle-codebook`；旧 `strict-sketch-frame-v2` 和 `strict-typed-frame-20261107` 的监督与 checkpoint 不可直接用于当前数值语义。词表和模型 head 尺寸不变。
 - Sketch PlaneChoice 只有 `pface` 或直接参数 `cplane`。WorldDatum 和源 SketchReference plane 降为显式平面参数，不产生该处 Pointer feedback。其他操作可按现有 grammar 用 `pref`。
 - `cref` 记录引用几何及 roles，整个 Sketch 成功提交后才可供后续动作引用。Sketch 直接坐标和既定归一化不变。
 - 五类 Pointer 共享 128D scoring head，选中的真实 candidate embedding 通过 feedback projection 进入后续自回归上下文。沿用当前选择语义，不加额外 no-repeat/incidence 限制。
@@ -26,3 +26,19 @@ ss pface[FACE pointer] direction origin_a origin_b offset rotation scale profile
 实现树在 plane 后有 placement 字段：cplane 必须为空记录（不输出任何 token），pface 为上述定位字段。分支由既有 cplane/pface 标签决定，不添加标签或重复 pointer token。cplane 比旧版少4个token，pface 多1个数值token。
 
 本轮完整精度真实样本重建通过不等于所有量化历史已通过。audit-060 实际新量化回放仍存在历史FACE key与实时候选身份不一致。旧生产物保持不变；重新使用模型仓库生产/训练前需新监督build与对应contract，不能改旧索引的标记冒充兼容。
+
+## Revolve 双侧角度
+
+`<two>` 的 first/second angle 相对草图沿各自侧方向定义；正值走默认侧、负值反转该侧。CRS 重建器将其转换成右手旋转端点 `(-first, +second)`，因此90°/45°扫过135°。Encoder 与 Lowerer 原样传递角度，不再额外转符号；token、1024 bins 和单侧/对称语义不变。这修正了旧执行器将第二侧也取负的行为。旧双侧数据若按共同坐标端点编写，其几何解释会变化，不能声称兼容；当前 CQ recorder 只生成单侧。已发布数据未修改。
+
+## Angle codebook v3（已批准）
+
+仍使用1024 numeric tokens，非角度槽位保留原网格。角度槽位使用1023个单调、互异的规范值，bin1023解码为零别名，encoder从不输出该别名。
+
+- Revolve/Transform/twist：正侧0/90/180/270/360°各段128/128/128/127区间，负侧镜像；canonical bin0…1022覆盖−360…360°，零为bin511。最大舍入误差90/127/2≈0.354331°。
+- Taper：正侧0/45/90°两段256/255区间，负侧镜像；零bin511；最大误差45/255/2≈0.0882353°。
+- Sketch rotation / arc sweep / ellipse start：0/90/180/270/360°四段256/255/255/256区间；零bin0，360°为bin1022；最大误差90/255/2≈0.176471°。0°和360°不合并。
+- 取最近码本值；恰在中点时，有符号角朝远离零方向，非负角朝180°方向。signed码本精确保持正负对称。bin编号单调性仅指规范bin0…1022，别名不参加编码。
+- NURBS degree仍为离散label；零alias不涉及非角度槽位。未添加pointer mask或新grammar token。
+
+关键角精确不等于任意关系无损：359.9°仍可落到360°，.1°仍可落到0；坐标、尺度、相切和临界厚度问题未由本次解决。所有新supervision/build/checkpoint使用当前CONTRACT；旧发布数据不改写、不改标记冒充兼容。既有membership、record和checkpoint入口依CONTRACT拒绝旧产物；直接调用裸token执行API的调用方仍须自己提供与当前版本对应的数据。

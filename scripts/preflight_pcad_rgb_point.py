@@ -13,7 +13,9 @@ def main():
     a = p.parse_args()
     c = json.loads(a.config.read_text())
     validate_config(c)
-    release = FinalRelease(c["release_root"], c["training_indexes"])
+    release = FinalRelease(
+        c["release_root"], c["training_indexes"], use_point=bool(c.get("point_weights"))
+    )
     print(
         json.dumps(
             {

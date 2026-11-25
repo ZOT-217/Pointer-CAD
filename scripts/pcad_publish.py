@@ -25,7 +25,7 @@ def publish(final, output):
                 source = Path(row["crs_path"]).parent
                 relative = Path("records") / split / f"{i:06d}"
                 shutil.copytree(source, output / relative)
-                copied[row["record_key"]] = relative
+                copied[(row["source"], row["record_key"])] = relative
         for suffix in ("pruned_json", "native", "records"):
             with (
                 (output / "indexes" / f"{split}_{suffix}.jsonl").open("x") as target,
@@ -33,7 +33,7 @@ def publish(final, output):
             ):
                 for line in stream:
                     row = json.loads(line)
-                    relative = copied[row["record_key"]]
+                    relative = copied[(row["source"], row["record_key"])]
                     for key, name in (
                         ("path", "supervision.json"),
                         ("crs_path", "pruned-crs.json"),

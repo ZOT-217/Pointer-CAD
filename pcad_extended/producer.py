@@ -10,11 +10,10 @@ from pathlib import Path
 from cad_mllm_assets import read_json
 from cadquery2crs.dataset import FORMAT as SAMPLE_FORMAT
 from cadquery2crs.crs.validation import document_v07_from_dict
-from cadquery2crs.crs.reconstruction import reconstruct_v07_document
+from . import CONTRACT
 from .admission import require_active_results
-from .normalization import global_transform
-from .runtime import State
-from .production_native import dump, write_snapshot, execution_bindings
+from .conditioning_assets import conditioning_coverage
+from .production_native import dump, replay_source_prefixes
 from .supervision import compile_supervision
 
 
@@ -55,74 +54,10 @@ def compile_record(row, destination):
         result_bodies=len(source["result_bodies"]),
         removed_actions=pruning["removed_actions"],
     )
-    normalization = {"global": global_transform(source)}
-    dump(destination / "normalization.json", normalization)
-    native = destination / "native"
-    native.mkdir()
-    blocks = {}
-    bindings = []
-    binding_errors = []
-    sampled = 0
-    max_bank = 0
-    native_started = time.monotonic()
-
-    def capture(step, entry, context, active, graph):
-        nonlocal sampled, max_bank
-        state = State(
-            context=context,
-            active_bodies=active,
-            body_graph=graph,
-            sequence=tuple(source["sequence"][:step]),
-        )
-        count, size = write_snapshot(state, source, normalization, native, blocks)
-        sampled += count
-        max_bank = max(max_bank, size)
-        if step < len(source["sequence"]):
-            fid = source["sequence"][step]["feature"]
-            try:
-                bindings.extend(execution_bindings(source["features"][fid], fid, state))
-            except Exception as exc:
-                binding_errors.append(
-                    dict(step=step, reason=f"{type(exc).__name__}:{exc}")
-                )
-
-    result = reconstruct_v07_document(document, validate=False, _on_step=capture)
-    if not result.success:
-        dump(
-            destination / "reconstruction.json",
-            dict(
-                success=False,
-                failure_kind=result.failure_kind,
-                feature=result.feature_id,
-                error=result.error,
-                checkpoints=result.checkpoints,
-            ),
-        )
-        raise ValueError(
-            f"reconstruction:{result.failure_kind}:{result.feature_id}:{result.error}"
-        )
-    roots = [r["body"] for r in source["result_bodies"]]
-    if any(b not in result.bodies for b in roots):
-        raise ValueError("reconstruction:missing_result_root")
-    dump(
-        destination / "reconstruction.json",
-        dict(
-            success=True,
-            result_bodies=roots,
-            checkpoints=result.checkpoints,
-            owner_mapping="CRS executor output declarations",
-            final_geometry="declared result roots",
-            native_blocks=sampled,
-        ),
+    bindings, binding_errors, native_stats = replay_source_prefixes(
+        document, source, destination
     )
-    native_seconds = time.monotonic() - native_started
-    stage(
-        "supervision",
-        native=True,
-        native_seconds=native_seconds,
-        native_blocks=sampled,
-        max_candidate_bank=max_bank,
-    )
+    stage("supervision", native=True, **native_stats)
     dump(
         destination / "execution-bindings.json",
         dict(selections=bindings, errors=binding_errors),
@@ -130,7 +65,7 @@ def compile_record(row, destination):
     if binding_errors:
         raise ValueError("binding:" + binding_errors[0]["reason"])
     actions, terminal = compile_supervision(
-        row, source, pruning, bindings, native, destination
+        row, source, pruning, bindings, destination / "native", destination
     )
     stage("complete", supervision=True)
     lengths = [len(a["value_ids"]) for a in [*actions, terminal]]
@@ -138,6 +73,9 @@ def compile_record(row, destination):
         record_key=row["record_key"],
         source=row["source"],
         split=row["split"],
+        identity=row["identity"],
+        contract=CONTRACT,
+        conditioning_coverage=conditioning_coverage(row["assets"]),
         actions=len(actions),
         operation_histogram=dict(Counter(e["type"] for e in source["sequence"])),
         source_operation_histogram=row["source_operation_histogram"],
@@ -145,8 +83,8 @@ def compile_record(row, destination):
         status="retained",
         tokens=sum(lengths),
         action_lengths=lengths,
-        max_candidate_bank=max_bank,
-        native_seconds=native_seconds,
+        max_candidate_bank=native_stats["max_candidate_bank"],
+        native_seconds=native_stats["native_seconds"],
         native_blocks_transformed=0,
         native_terminal_sampled=sum(
             1
@@ -154,8 +92,8 @@ def compile_record(row, destination):
                 "body_outputs", []
             )
         ),
-        native_blocks_sampled=sampled,
-        result_bodies=len(roots),
+        native_blocks_sampled=native_stats["native_blocks"],
+        result_bodies=len(source["result_bodies"]),
         stages=progress,
         seconds=time.monotonic() - started,
     )

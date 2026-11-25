@@ -9,8 +9,28 @@ from collections import Counter, defaultdict
 from concurrent.futures import ProcessPoolExecutor, as_completed
 from pcad_extended.producer import compile_record
 from pcad_extended.production_native import dump
-from pcad_extended import VERSION
+from pcad_extended import CONTRACT, VERSION
 from cadquery2crs.dataset import FORMAT as SAMPLE_FORMAT
+
+
+SPLITS = ("train", "val", "test")
+
+
+def membership_key(row):
+    return row["source"], row["record_key"]
+
+
+def member_splits(rows):
+    members = {}
+    for row in rows:
+        key = membership_key(row)
+        split = row["split"]
+        if split not in SPLITS:
+            raise ValueError(f"invalid_split:{key}:{split}")
+        if key in members:
+            raise ValueError(f"duplicate_source_membership:{key}")
+        members[key] = split
+    return members
 
 
 def cpu_workers(requested):
@@ -30,57 +50,91 @@ def cpu_workers(requested):
     return count
 
 
-def prepare(indexes, output, shards):
-    output.mkdir(parents=True, exist_ok=False)
+def upstream_receipt(manifest):
+    if manifest.name != "records.jsonl":
+        raise ValueError(f"upstream_records_manifest_required:{manifest}")
+    receipt = manifest.with_name("complete.json")
+    if not receipt.is_file():
+        raise ValueError(f"upstream_unit_incomplete:{manifest.parent}")
+    data = json.loads(receipt.read_text())
+    counts = data.get("counts", {})
+    prepared, failed = (counts.get(key, 0) for key in ("prepared", "failed"))
+    if (
+        data.get("format") != SAMPLE_FORMAT
+        or not all(type(n) is int and n >= 0 for n in (prepared, failed))
+        or data.get("records") != prepared + failed
+    ):
+        raise ValueError(f"invalid_upstream_receipt:{receipt}")
+    return prepared
+
+
+def prepared_rows(manifest):
+    expected = upstream_receipt(manifest)
     rows = []
-    counts = {}
-    for split in ("train", "val", "test"):
-        splitrows = []
-        with (indexes / f"{split}_records.jsonl").open("rb") as source:
-            while True:
-                offset = source.tell()
-                line = source.readline()
-                if not line:
-                    break
-                if not line.strip():
-                    continue
-                r = json.loads(line)
-                if r.get("format") != SAMPLE_FORMAT or r.get("status") != "prepared":
-                    raise ValueError("prepared_crs_sample_required")
-                splitrows.append(
-                    {k: r[k] for k in ("record_key", "source", "action_count")}
+    with manifest.open("rb") as stream:
+        while line := stream.readline():
+            if not line.strip():
+                continue
+            row = json.loads(line)
+            if row.get("format") != SAMPLE_FORMAT or row.get("status") != "prepared":
+                raise ValueError("prepared_crs_sample_required")
+            rows.append(
+                (
+                    row,
+                    {
+                        "path": str(manifest),
+                        "offset": stream.tell() - len(line),
+                        "size": len(line),
+                    },
                 )
-                splitrows[-1]["source_index"] = {
-                    "path": str((indexes / f"{split}_records.jsonl").resolve()),
-                    "offset": offset,
-                    "size": len(line),
+            )
+    if len(rows) != expected:
+        raise ValueError(f"upstream_unit_count_mismatch:{manifest}")
+    return rows
+
+
+def prepare(upstream_units, output, shards):
+    if shards < 1:
+        raise ValueError("positive_shard_count_required")
+    units = [unit.resolve() for unit in upstream_units]
+    if not units or len(set(units)) != len(units):
+        raise ValueError("unique_upstream_units_required")
+    rows = []
+    counts = {split: {"records": 0, "actions": 0} for split in SPLITS}
+    for unit in units:
+        for row, locator in prepared_rows(unit / "records.jsonl"):
+            rows.append(
+                {
+                    **{
+                        k: row[k]
+                        for k in ("source", "record_key", "split", "action_count")
+                    },
+                    "source_index": locator,
                 }
-        counts[split] = {
-            "records": len(splitrows),
-            "actions": sum(r["action_count"] for r in splitrows),
-        }
-        for r in splitrows:
-            r["split"] = split
-        rows.extend(splitrows)
-    if len({r["record_key"] for r in rows}) != len(rows):
-        raise ValueError("duplicate_source_membership")
+            )
+    member_splits(rows)
+    for row in rows:
+        counter = counts[row["split"]]
+        counter["records"] += 1
+        counter["actions"] += row["action_count"]
+    output.mkdir(parents=True, exist_ok=False)
     buckets = [[] for _ in range(shards)]
     loads = [0] * shards
-    for row in sorted(rows, key=lambda r: (-r["action_count"], r["record_key"])):
+    for row in sorted(rows, key=lambda r: (-r["action_count"], membership_key(r))):
         i = min(range(shards), key=lambda i: (loads[i], i))
         buckets[i].append(row)
         loads[i] += row["action_count"]
     for i, bucket in enumerate(buckets):
         with (output / f"shard-{i:03d}.jsonl").open("x") as f:
             for j, row in enumerate(
-                sorted(bucket, key=lambda r: (r["split"], r["record_key"]))
+                sorted(bucket, key=lambda r: (r["split"], membership_key(r)))
             ):
                 f.write(json.dumps({**row, "output_record": f"records/{j:06d}"}) + "\n")
     dump(
         output / "manifest.json",
         dict(
             format=VERSION,
-            source_indexes=str(indexes),
+            upstream_units=[str(unit) for unit in units],
             counts=counts,
             shards=[
                 dict(
@@ -102,10 +156,15 @@ def worker(job):
         locator = row["source_index"]
         with open(locator["path"], "rb") as source:
             source.seek(locator["offset"])
-            original = json.loads(source.read(locator["size"]))
-        if original["record_key"] != row["record_key"]:
+            line = source.read(locator["size"])
+        if len(line) != locator["size"]:
+            raise ValueError("source_index_row_truncated")
+        original = json.loads(line)
+        if membership_key(original) != membership_key(row):
             raise ValueError("source_index_identity_changed")
-        row = {**original, **row}
+        if original["split"] != row["split"]:
+            raise ValueError("source_index_split_changed")
+        row = {**original, "output_record": row["output_record"]}
     destination = Path(root) / row["output_record"]
     try:
         result = compile_record(row, destination)
@@ -151,10 +210,29 @@ def worker(job):
 
 
 def produce(manifest, output, workers):
-    resolved = output.resolve()
-    if not resolved.is_relative_to(Path("/mnt/afs/L202500475")):
-        raise ValueError("outputs_must_be_primary_afs")
-    rows = [json.loads(l) for l in manifest.open() if l.strip()]
+    workspace = Path(
+        os.environ.get("CAD_MLLM_WORKSPACE", "/mnt/afs/L202500475")
+    ).resolve()
+    afs = Path("/mnt/afs")
+    if (
+        workspace == afs
+        or not workspace.is_relative_to(afs)
+        or not output.resolve().is_relative_to(workspace)
+    ):
+        raise ValueError("outputs_must_be_in_execution_afs_workspace")
+    manifest = manifest.resolve()
+    if manifest.name == "records.jsonl":
+        rows = [row for row, _ in prepared_rows(manifest)]
+    else:
+        # A planned shard can reference several completed upstream units.
+        rows = [
+            json.loads(line)
+            for line in manifest.read_text().splitlines()
+            if line.strip()
+        ]
+        for path in {row["source_index"]["path"] for row in rows}:
+            upstream_receipt(Path(path))
+    member_splits(rows)
     output.mkdir(parents=True, exist_ok=False)
     workers = cpu_workers(workers)
     started = time.monotonic()
@@ -201,7 +279,36 @@ def produce(manifest, output, workers):
     return report
 
 
-def merge(manifests, shard_root, output):
+def write_training_indexes(output, retained, conditioning):
+    """Write an explicit training cohort using the configured conditioning locators."""
+    indexes = output / "training-ready"
+    indexes.mkdir()
+    required = (
+        ("rgb", "pointcloud_surface") if conditioning == "rgb-point" else ("rgb",)
+    )
+    counts = {}
+    for split in SPLITS:
+        rows = sorted((r for r in retained if r["split"] == split), key=membership_key)
+        if any(r.get("contract") != CONTRACT for r in rows):
+            raise ValueError("compiled_supervision_contract_mismatch")
+        ready = [
+            r for r in rows if all(r["conditioning_coverage"][k] for k in required)
+        ]
+        with (indexes / f"{split}_records.jsonl").open("x") as stream:
+            for r in ready:
+                stream.write(json.dumps(r) + "\n")
+        counts[split] = dict(
+            ready=len(ready),
+            missing_conditioning=len(rows) - len(ready),
+            construction_actions=sum(r["actions"] for r in ready),
+            supervised_actions=sum(len(r["action_lengths"]) for r in ready),
+        )
+    return dict(contract=CONTRACT, conditioning=conditioning, counts=counts)
+
+
+def merge(manifests, shard_root, output, training_conditioning=None):
+    if training_conditioning not in (None, "rgb", "rgb-point"):
+        raise ValueError("invalid_training_conditioning")
     plan = json.loads((manifests / "manifest.json").read_text())
     rows = []
     expected = set()
@@ -212,22 +319,19 @@ def merge(manifests, shard_root, output):
         seconds += complete["seconds"]
         with (manifests / shard["manifest"]).open() as stream:
             manifest_rows = [json.loads(l) for l in stream]
-        manifest_keys = {r["record_key"] for r in manifest_rows}
-        expected.update(manifest_keys)
+        manifest_members = member_splits(manifest_rows)
+        if expected.intersection(manifest_members):
+            raise ValueError("duplicate_merged_membership")
+        expected.update(manifest_members)
         with (folder / "records.jsonl").open() as stream:
             entries = [json.loads(l) for l in stream]
-        if (
-            len(entries) != len(manifest_rows)
-            or {r["record_key"] for r in entries} != manifest_keys
-        ):
+        if member_splits(entries) != manifest_members:
             raise ValueError("shard_membership_mismatch")
         for entry in entries:
             for key in ("path", "crs_path", "native_path"):
                 if entry.get(key):
                     entry[key] = str((folder / entry[key]).resolve())
             rows.append(entry)
-    if len(rows) != len(expected):
-        raise ValueError("duplicate_merged_membership")
     output.mkdir(parents=True, exist_ok=False)
     retained = [r for r in rows if r["status"] == "retained"]
     filtered = [r for r in rows if r["status"] == "filtered"]
@@ -325,6 +429,13 @@ def merge(manifests, shard_root, output):
         if report["native_seconds"]
         else 0
     )
+    training = (
+        write_training_indexes(output, retained, training_conditioning)
+        if training_conditioning
+        else None
+    )
+    if training is not None:
+        report["training"] = training
     dump(output / "report.json", report)
     (output / "filtered.jsonl").write_text(
         "".join(json.dumps(r) + "\n" for r in filtered)
@@ -336,6 +447,7 @@ def merge(manifests, shard_root, output):
             "records": len(rows),
             "retained": len(retained),
             "shards": len(plan["shards"]),
+            **({"training": training} if training else {}),
         },
     )
     return report
@@ -345,7 +457,13 @@ def main():
     p = argparse.ArgumentParser()
     sub = p.add_subparsers(dest="command", required=True)
     a = sub.add_parser("prepare")
-    a.add_argument("--indexes", type=Path, required=True)
+    a.add_argument(
+        "--upstream-unit",
+        dest="upstream_units",
+        type=Path,
+        action="append",
+        required=True,
+    )
     a.add_argument("--output", type=Path, required=True)
     a.add_argument("--shards", type=int, default=8)
     a = sub.add_parser("produce")
@@ -355,6 +473,7 @@ def main():
     a = sub.add_parser("merge")
     a.add_argument("--manifests", type=Path, required=True)
     a.add_argument("--shard-root", type=Path, required=True)
+    a.add_argument("--training-conditioning", choices=("rgb", "rgb-point"))
     a.add_argument("--output", type=Path, required=True)
     a = p.parse_args()
     args = vars(a)

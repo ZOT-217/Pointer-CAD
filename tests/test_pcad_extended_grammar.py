@@ -46,7 +46,7 @@ class GrammarTests(unittest.TestCase):
             ("extent_offset", 2),
             ("revolve_angle", 2 * math.pi),
         ]:
-            self.assertEqual(quantize(0, role), 512)
+            self.assertEqual(quantize(0, role), 511 if role == "revolve_angle" else 512)
             for value in [-R, 0, R]:
                 self.assertEqual(dequantize(quantize(value, role), role), value)
         for value in [float("nan"), float("inf"), 1.1]:

@@ -1,4 +1,4 @@
-"""Strict overlay adapter for the existing PCAD action trainer; no CAD production."""
+"""Read PCAD training indexes from a compiled build or the historical overlay."""
 
 import hashlib
 import json
@@ -21,13 +21,35 @@ def read_index(path):
 
 
 class FinalRelease:
-    def __init__(self, root, training_indexes):
+    def __init__(self, root, training_indexes, *, use_point=False):
         self.root = Path(local_path(root))
         indexes = Path(local_path(training_indexes))
-        receipt = json.loads((self.root / "TRANSFER_REPORT.json").read_text())
-        if receipt.get("status") != "copy_and_representative_checks_complete":
-            raise ValueError("completed_strict_overlay_transfer_required")
-        membership = json.loads((indexes.parent.parent / "membership.json").read_text())
+        self.legacy_overlay = (
+            indexes.resolve() != (self.root / "training-ready").resolve()
+        )
+        if self.legacy_overlay:
+            receipt = json.loads((self.root / "TRANSFER_REPORT.json").read_text())
+            if receipt.get("status") != "copy_and_representative_checks_complete":
+                raise ValueError("completed_strict_overlay_transfer_required")
+            membership = json.loads(
+                (indexes.parent.parent / "membership.json").read_text()
+            )
+            required_assets = ("rgb", "pointcloud_surface")
+        else:
+            receipt = json.loads((self.root / "complete.json").read_text())
+            membership = receipt.get("training")
+            if receipt.get("format") != VERSION or not membership:
+                raise ValueError("completed_pcad_training_build_required")
+            conditioning = membership.get("conditioning")
+            if conditioning not in ("rgb", "rgb-point") or (
+                use_point and conditioning != "rgb-point"
+            ):
+                raise ValueError("training_build_conditioning_mismatch")
+            required_assets = (
+                ("rgb", "pointcloud_surface")
+                if conditioning == "rgb-point"
+                else ("rgb",)
+            )
         if membership["contract"] != CONTRACT:
             raise ValueError("strict_membership_required")
         self.rows = {}
@@ -52,11 +74,15 @@ class FinalRelease:
                     or row["action_lengths"][-1] != 1
                 ):
                     raise ValueError("construction_plus_End_contract")
-                if not Path(row["path"]).is_relative_to(self.root / "records" / split):
-                    raise ValueError("legacy_supervision_path:" + row["path"])
+                if self.legacy_overlay:
+                    if not Path(row["path"]).is_relative_to(
+                        self.root / "records" / split
+                    ):
+                        raise ValueError("legacy_supervision_path:" + row["path"])
+                elif not Path(row["path"]).is_absolute():
+                    raise ValueError("absolute_supervision_path_required")
                 if not all(
-                    row["conditioning_coverage"].get(k)
-                    for k in ("rgb", "pointcloud_surface")
+                    row["conditioning_coverage"].get(k) for k in required_assets
                 ):
                     raise ValueError("missing_multimodal_locator")
             expected = membership["counts"][split]
@@ -74,7 +100,7 @@ class FinalRelease:
             self.rows[split] = rows
             self.counts[split] = counts
             self.fingerprint[split] = digest
-        if len(seen) != receipt["successful_records"]:
+        if self.legacy_overlay and len(seen) != receipt["successful_records"]:
             raise ValueError("successful_member_count_mismatch")
         self.updates_per_epoch = math.ceil(
             self.counts["train"]["supervised_actions"] / 16
@@ -129,10 +155,11 @@ class Actions:
                 for k in ("source", "record_key", "identity", "split")
             ):
                 raise ValueError("supervision_index_identity_mismatch")
-            if row["variant_id"] != "-".join(record["identity"][-2:]):
+            if self.release.legacy_overlay and row["variant_id"] != "-".join(
+                record["identity"][-2:]
+            ):
                 raise ValueError("variant_identity_mismatch")
-            # Canonical association was checked by the frozen strict producer.
-            # Use those exact attached RGB/PC locators; never fall back to legacy data.
+            # Use the locators attached to this supervision record.
             inputs = multimodal_inputs(
                 self.processor, record, self.device, use_point=self.use_point
             )

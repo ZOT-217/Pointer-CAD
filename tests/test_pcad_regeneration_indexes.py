@@ -72,7 +72,9 @@ class RegenerationIndexTests(unittest.TestCase):
             )
             (man / "shard-000.jsonl").write_text(
                 "".join(
-                    json.dumps({"record_key": r["record_key"]}) + "\n" for r in rows
+                    json.dumps({k: r[k] for k in ("source", "record_key", "split")})
+                    + "\n"
+                    for r in rows
                 )
             )
             dump(folder / "complete.json", dict(seconds=2))

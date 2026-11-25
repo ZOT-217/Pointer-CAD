@@ -5,31 +5,12 @@ Only the task instruction/output objective is PCAD-specific.
 """
 
 import io
-import re
 import torch
 from PIL import Image
 from .pointcloud import load_pointcloud
+from .conditioning_assets import ordered_rgb
 from cad_mllm_assets import read_bytes
 from models.crs_pointercad.sequence import POINTERCAD_SYSTEM_INSTRUCTION
-
-
-def ordered_rgb(refs):
-    # Published direct locators carry view_index; packed locators carry view_XX
-    # in their exact tar member name. Both preserve the audited 00..07 order.
-    def index(ref):
-        if "view_index" in ref:
-            return int(ref["view_index"])
-        match = re.search(
-            r"view_?(\d+)\.(?:png|jpg)$", ref.get("member", ref.get("path", ""))
-        )
-        if not match:
-            raise ValueError("missing_canonical_view_identity")
-        return int(match.group(1))
-
-    ordered = sorted(refs, key=index)
-    if [index(ref) for ref in ordered] != list(range(8)):
-        raise ValueError("eight_canonical_views_required")
-    return ordered
 
 
 def matched_record(record, canonical):

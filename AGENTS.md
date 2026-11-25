@@ -1,6 +1,6 @@
 # Pointer-CAD-Extended
 
-Read PROJECT_MAP.md, CODE_READING_GUIDE.md, docs/STRICT_PCAD.md and KNOWN_ISSUES.md. The authoritative model is strict-frame PCAD v1.1: contract strict-sketch-frame-v2, 96 labels, 1024 shared numeric bins, five typed banks, real selected-candidate feedback and <em> returning active bodies. No separate final-body prediction, WorldDatum bank, ResolvedGeometry bank or extra pointer mask.
+Read PROJECT_MAP.md, CODE_READING_GUIDE.md, docs/STRICT_PCAD.md and KNOWN_ISSUES.md. The authoritative model is strict-frame PCAD v1.1: contract strict-sketch-frame-v3-angle-codebook, 96 labels, 1024 shared numeric bins, five typed banks, real selected-candidate feedback and <em> returning active bodies. No separate final-body prediction, WorldDatum bank, ResolvedGeometry bank or extra pointer mask.
 
 The current trainer already inherits validated DDP, Batch2, idle-rank handling, BN/nonfinite recovery and checkpoint/RNG restoration. Reuse it. ../CAD-MLLM-Pipeline owns CRS, upstream pruning/prepared samples, shared low-level Native sampling and release orchestration. This repository owns PCAD admission, prefix Native/selection binding and token supervision. compile_record requires prepared cad-crs-sample-v1 records; never silently prune raw corpus input. oneshot/ and parallel_eval/ are the independent CQ comparison, not PCAD.
 

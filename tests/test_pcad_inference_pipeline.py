@@ -13,6 +13,7 @@ from pcad_extended.generation import (
     checkpoint_identity,
     load_checkpoint,
 )
+from pcad_extended import CONTRACT
 from pcad_extended.inference import rollout
 from pcad_extended.grammar import encode
 from pcad_extended.geometry import tagged as T
@@ -21,7 +22,7 @@ from scripts.pcad_infer_parallel import prepare, merge
 
 def record(i=0):
     return dict(
-        contract="strict-sketch-frame-v2",
+        contract=CONTRACT,
         source="fixture",
         record_key=str(i),
         identity=["fixture", "train", "000", "v000"],

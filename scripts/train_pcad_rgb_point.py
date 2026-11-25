@@ -219,7 +219,11 @@ def main():
 
         d.on_zero(prepare)
         release = d.checked(
-            lambda: FinalRelease(c["release_root"], c["training_indexes"])
+            lambda: FinalRelease(
+                c["release_root"],
+                c["training_indexes"],
+                use_point=bool(c.get("point_weights")),
+            )
         )
 
         def code_identity():

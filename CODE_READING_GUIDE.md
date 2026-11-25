@@ -2,6 +2,8 @@
 
 先看数据适配主干：Pipeline `dataset/records.py:prepare_record` → 本仓库 `producer.py:compile_record` → `admission.py:require_active_results` → `production_native.py:write_snapshot` / `execution_bindings` → `supervision.py:compile_supervision`。输入必须是已剪枝并通过 CRS 重建的上游记录。Native 保存采样而非学习后的 embedding；后者在训练时由 geometry encoder 生成。编译器当前在保存的来源状态上检查 action，不证明量化 token 从零连续重建正确。
 
+批处理从 `scripts/pcad_shards.py` 入手：`prepare` 读取已完成的上游单元，`produce` 编译，`merge --training-conditioning rgb` 或 `rgb-point` 写出正式 reader 接受的 `training-ready` 索引。命令和 AFS staging 要求见 Pipeline 的 [DATA_RELEASE.md](../CAD-MLLM-Pipeline/DATA_RELEASE.md#新的上下游生产边界)。
+
 然后 `docs/STRICT_PCAD.md`，然后沿正式训练入口与一次 action 的调用路径阅读。
 
 1. `scripts/train_pcad_rgb_point.py:main` 读取 config，`pcad_extended/training_data.py:FinalRelease` / `Actions` 取已准入 record 和 action。正式 launcher 是 `scripts/launch_pcad_rgb_point.sh`，环境 wrapper 是 `scripts/run_pcad_rgb_point.sh`。不要从旧 `train.py` 或旧 B+ trainer 开始。
