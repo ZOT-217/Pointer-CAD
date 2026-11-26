@@ -7,7 +7,7 @@ import re
 from pathlib import Path
 from PIL import Image
 from pcad_extended.networks import qwen35 as backbone
-from cadquery_baseline.data.record_reader import iter_records, read_bytes
+from cad_mllm_assets import read_bytes
 
 INSTRUCTION = (
     "Construct the CAD object shown in these eight ordered views. Return only a complete "

@@ -26,7 +26,7 @@
 
 配置关键项：`model`、`point_weights`（null=图像路径，非 null 激活点云）、`batch_actions=2`、`cache_frozen_conditioning`、`native_bf16`、`require_fast_path`，以及 training/canonical indexes。以真实 config 为准，不由 encoder 是否存在推断实验模态。图像-only 准入 cohort 仍可能要求多模态资产就绪。
 
-Image+PC→CadQuery 对照另在 `src/cadquery_baseline/conditioning/image_point.py` / `pointcloud_encoder.py`，与 PCAD 输出目标不同；其 trainer 来自 dab3f080，评测扩展来自 aafe008。没有把旧 CQ trainer 合入 PCAD 的 DDP。
+Image+PC→CadQuery 对照另在 `src/cadquery_baseline/conditioning/image_point.py` / `pointcloud_encoder.py`，与 PCAD 输出目标不同；两种 CQ 模态共用 `src/cadquery_baseline/model.py` 和 `inference/generate.py`。准备配置和 smoke 命令见 `scripts/cadquery/`；保存的程序由 `src/cad_evaluation/execute_cadquery_worker.py` 在评测沙箱里执行。
 
 此路线只描述实现。点云质量/embedding 问题与 token 重建修复均未在此次整理中诊断或实施。
 

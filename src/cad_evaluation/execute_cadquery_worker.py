@@ -162,9 +162,7 @@ def main():
         pool.Init(args.occ_threads)
         pool.SetNbDefaultThreadsToLaunch(args.occ_threads)
         scoring = runpy.run_path(
-            str(
-                Path(__file__).resolve().parents[2] / "cad_evaluation/geometry/score.py"
-            )
+            str(Path(__file__).resolve().with_name("geometry") / "score.py")
         )
         if args.reference_step:
             result = scoring["compare"](

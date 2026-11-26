@@ -17,8 +17,9 @@ from cadquery_baseline.data.programs import (
     write_jsonl,
     digest,
 )
-from cadquery_baseline.data.record_reader import iter_records
+from cadquery_baseline.data.records import iter_records
 from cadquery_baseline.conditioning import image_point
+from cadquery_baseline.model import FORMAT, build, load_adapter, phase
 from cadquery_baseline.training.distributed import (
     Distributed,
     balanced_block,
@@ -29,67 +30,6 @@ from cadquery_baseline.training.distributed import (
 from cadquery_baseline.training.validation import (
     evaluate_loss as distributed_evaluate_loss,
 )
-
-FORMAT = "exp3-oneshot-ddp-v2"
-
-
-def phase(name):
-    import resource
-
-    print(
-        json.dumps(
-            {
-                "phase": name,
-                "rank": int(os.environ.get("RANK", 0)),
-                "unix_time": time.time(),
-                "max_rss_kib": resource.getrusage(resource.RUSAGE_SELF).ru_maxrss,
-            }
-        ),
-        flush=True,
-    )
-
-
-def build(config, device):
-    phase("qwen_load_start")
-    api = backbone
-    model = api.load_qwen35(
-        config["model"], dtype=torch.bfloat16, attention_implementation="sdpa"
-    )
-    phase("qwen_load_done")
-    api.inject_lora(
-        model,
-        rank=config["lora_rank"],
-        alpha=config["lora_alpha"],
-        dropout=0.0,
-        language=True,
-        vision=False,
-    )
-    model.model.language_model.gradient_checkpointing_enable(
-        gradient_checkpointing_kwargs={"use_reentrant": False}
-    )
-    model.config.use_cache = False
-    phase("qwen_to_device_start")
-    model = model.to(device)
-    phase("qwen_to_device_done")
-    phase("point_model_init_start")
-    model = (
-        image_point.ImagePointModel(model, config)
-        if image_point.enabled(config)
-        else model
-    )
-    phase("point_model_init_done")
-    return model
-
-
-def load_adapter(model, saved):
-    if saved["format"] not in ("exp3-oneshot-lora-v1", FORMAT, image_point.FORMAT):
-        raise ValueError("unknown checkpoint format")
-    expected = {n: p for n, p in model.named_parameters() if p.requires_grad}
-    if set(expected) != set(saved["model"]) or any(
-        expected[n].shape != v.shape for n, v in saved["model"].items()
-    ):
-        raise ValueError("adapter configuration mismatch")
-    model.load_state_dict(saved["model"], strict=False)
 
 
 def train(args, config, d):
@@ -325,7 +265,9 @@ def train(args, config, d):
 
         d.on_zero(publish)
 
-    import platform, transformers, peft
+    import platform
+    import transformers
+    import peft
 
     environment = {
         "rank": d.rank,

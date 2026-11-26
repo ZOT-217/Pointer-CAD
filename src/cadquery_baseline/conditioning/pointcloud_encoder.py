@@ -48,8 +48,8 @@ def load_pointcloud(record, *, kind="surface", required=False, supplement=True):
     Missing assets return None, with no mesh reconstruction or path guessing.
     face_ids/UV are intentionally not inputs: target topology is not conditioning.
     """
-    from cadquery_baseline.data.record_reader import AssetReader
-    from cadquery_baseline.data.geometry_asset_locators import supplement_record
+    from cad_mllm_assets import AssetReader
+    from cadquery_baseline.data.records import supplement_record
 
     if supplement:
         record = supplement_record(record)

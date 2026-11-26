@@ -4,7 +4,7 @@ import argparse
 import json
 from pathlib import Path
 from cadquery_baseline.data.programs import key, digest, write_json
-from cadquery_baseline.data.record_reader import iter_records
+from cadquery_baseline.data.records import iter_records
 
 
 def main():
@@ -22,8 +22,8 @@ def main():
         index = args.release / "indexes" / f"{split}_records.jsonl"
         rows = list(iter_records(index))
         original = [
-            json.loads(l)
-            for l in (args.membership / f"{split}_membership.jsonl")
+            json.loads(line)
+            for line in (args.membership / f"{split}_membership.jsonl")
             .read_text()
             .splitlines()
         ]

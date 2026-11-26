@@ -1,15 +1,18 @@
 # CadQuery baseline
 
-Train and generate complete CadQuery programs from images, with optional point cloud input.
+Train and generate complete CadQuery programs from eight views, with optional surface point cloud conditioning.
 
-| Directory | Start here |
+| Read | Responsibility |
 | --- | --- |
-| `data/` | `programs.py`: read views, build the prompt, and tokenize the target program. The `prepare*` modules prepare experiment indexes. |
-| `conditioning/` | `image_point.py`: assemble the image + point inputs; `pointcloud_encoder.py`: embed the points. |
-| `training/` | `train.py`: loss, validated distributed training, checkpoints, and resume. |
-| `inference/` | `generate.py` for image input; `generate_image_point.py` for image + point input; `generate_parallel.py` for sharding and resume. |
-| `execution/` | `execute_worker.py`: turn a generated CQ program into a STEP file inside the evaluation sandbox. |
+| `model.py` | Build Qwen3.5 and its LoRA adapters, add the point wrapper when enabled, and load adapter weights. |
+| `data/records.py` | Read complete release records and resolve optional point locators. Asset bytes come from the Pipeline's `cad_mllm_assets` reader. |
+| `data/programs.py` | Read the eight views, build the prompt, and tokenize the target program. |
+| `conditioning/` | `pointcloud_encoder.py` embeds points. `image_point.py` inserts the embeddings into the Qwen sequence. |
+| `training/` | `train.py` runs training and resume. `distributed.py` supplies DDP and sampling. `validation.py` reports held-out token loss. |
+| `inference/` | `generate.py` uses the modality stored in the checkpoint. `generate_parallel.py` handles two-GPU point generation and shard resume. |
 
-The baseline shares Qwen utilities with `pcad_extended.networks.qwen35` and keeps its own objective, point cloud adapter, and checkpoints. Use `scripts/run_cadquery.sh` for image-only module entrypoints or `scripts/launch_cadquery_training.sh` / `scripts/launch_cadquery_inference.sh` for image + point runs. Pass the experiment config explicitly.
+Use `scripts/run_cadquery.sh -m cadquery_baseline.inference.generate` for image checkpoints and the same module through `scripts/run_cadquery_image_point.sh` for Image+Point checkpoints. The latter uses the Utonia environment. For an indexed record, get point locators from the index. For a single example, pass `--images` with `--pointcloud` when using an Image+Point checkpoint. The training and parallel inference launchers take an explicit experiment configuration.
 
-Evaluate saved programs through `cad_evaluation.evaluate_cadquery`. It runs CQ in isolation and compares the resulting STEP files with references.
+Standalone commands live in [scripts/cadquery](../../scripts/cadquery). Use `bind_release.py` to bind a historical Mixed500K config to a published release, `prepare_image_point.py` to add point conditioning and report locator coverage, or `smoke_image_point.py` to manually verify a small real-asset run. Invoke them from the repository with the appropriate runtime wrapper, such as `scripts/run_cadquery_image_point.sh scripts/cadquery/smoke_image_point.py --help`. Existing runs use their saved `config.json`.
+
+Run saved programs and score their STEP outputs through [cad_evaluation](../cad_evaluation/README.md). Its sandbox invokes `execute_cadquery_worker.py`. The earlier pilot, fixed four-H100 check, and program-length inventory remain on `archive/cadquery-baseline-pre-cleanup-20261126`.

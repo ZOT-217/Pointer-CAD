@@ -10,7 +10,7 @@ import torch
 from cadquery_baseline.data import programs as data
 from cadquery_baseline.conditioning import image_point
 from cadquery_baseline.training.distributed import rng_state, restore_rng
-from cadquery_baseline.training.train import build, load_adapter
+from cadquery_baseline.model import build, load_adapter
 
 
 def main():

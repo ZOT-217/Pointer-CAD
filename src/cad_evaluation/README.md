@@ -1,6 +1,6 @@
 # Independent offline evaluation with portable resource budgets
 
-Inference and evaluation are separate commands and phases. The CQ evaluator reads saved programs and verifies cohort completeness. It isolates program execution, then compares the predicted STEP with the reference STEP. The geometry scorer in `geometry/score.py` can also score two STEP files without a CQ program; a PCAD results adapter is not wired yet.
+Inference and evaluation are separate commands and phases. The CQ evaluator reads saved programs and verifies cohort completeness. The evaluator uses `sandbox.py` to run `execute_cadquery_worker.py` in isolation and compare the predicted STEP with the reference STEP. The geometry scorer in `geometry/score.py` can also score two STEP files without a CQ program; a PCAD results adapter is not wired yet.
 
 ## Inference / resume
 
@@ -26,7 +26,7 @@ After generation finishes, on this CCI or a separate CPU machine with the requir
 runtime, saved predictions and reference assets available:
 
 ```bash
-PYTHONPATH=src /root/miniconda/envs/cadquery2crs/bin/python -m cad_evaluation.evaluate_cadquery \
+PYTHONPATH=src:../CAD-MLLM-Pipeline/src /root/miniconda/envs/cadquery2crs/bin/python -m cad_evaluation.evaluate_cadquery \
   --index /ABS/PATH/test_records.jsonl \
   --generations /ABS/PATH/generation/generations.jsonl \
   --output /ABS/PATH/new-evaluation \

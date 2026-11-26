@@ -204,7 +204,7 @@ def launch(config, output, resume):
                 sys.executable,
                 "-u",
                 "-m",
-                "cadquery_baseline.inference.generate_image_point",
+                "cadquery_baseline.inference.generate",
                 "--checkpoint",
                 config["checkpoint"],
                 "--model",

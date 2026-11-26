@@ -7,7 +7,7 @@ import json
 from pathlib import Path
 
 from cadquery_baseline.data.programs import key, write_json
-from cadquery_baseline.data.geometry_asset_locators import supplement_record
+from cadquery_baseline.data.records import supplement_record
 
 
 def main():

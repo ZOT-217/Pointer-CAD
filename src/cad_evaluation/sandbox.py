@@ -10,12 +10,9 @@ import time
 import json
 
 CAD_PYTHON = "/root/miniconda/envs/cadquery2crs/bin/python"
-WORKER = (
-    Path(__file__).resolve().parents[1]
-    / "cadquery_baseline/execution/execute_worker.py"
-)
-GEOMETRY = Path(__file__).with_name("geometry")
-WORKER_MOUNT = "/cadquery_baseline/execution/execute_worker.py"
+WORKER = Path(__file__).resolve().with_name("execute_cadquery_worker.py")
+GEOMETRY = WORKER.with_name("geometry")
+WORKER_MOUNT = "/cad_evaluation/execute_cadquery_worker.py"
 
 
 def command(python, scratch, inputs, arguments):

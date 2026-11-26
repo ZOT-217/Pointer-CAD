@@ -1,4 +1,4 @@
-"""Image-only single/batch inference through the verified Qwen3.5 generation path."""
+"""Generate CadQuery programs with the conditioning saved in the checkpoint."""
 
 import argparse
 from collections import Counter
@@ -10,6 +10,8 @@ import time
 import torch
 from transformers import StoppingCriteria, StoppingCriteriaList
 
+from cad_mllm_assets import sha
+from cadquery_baseline.conditioning import image_point
 from cadquery_baseline.data.programs import (
     INSTRUCTION,
     backbone,
@@ -17,8 +19,8 @@ from cadquery_baseline.data.programs import (
     prompt,
     write_json,
 )
-from cadquery_baseline.data.record_reader import iter_records
-from cadquery_baseline.training.train import FORMAT, build, load_adapter
+from cadquery_baseline.data.records import iter_records
+from cadquery_baseline.model import FORMAT, build, load_adapter
 
 
 class GenerationDeadline(StoppingCriteria):
@@ -89,8 +91,9 @@ def select_records(index, *, keys_json=None, ids=None, max_records=None):
     return records
 
 
-def image_only(record):
-    # No original record or supervision is passed to the processor/model.
+def model_inputs(record, use_point):
+    if use_point:
+        return image_point.input_record(record, {"pointcloud": {}})
     return {
         "source": record["source"],
         "record_key": record["record_key"],
@@ -100,14 +103,17 @@ def image_only(record):
 
 
 class Generator:
-    FORMAT = FORMAT
-
-    def __init__(self, checkpoint, *, model_path=None, device="cuda"):
-        saved = torch.load(checkpoint, map_location="cpu", weights_only=False)
+    def __init__(
+        self, checkpoint, saved, *, model_path=None, point_weights=None, device="cuda"
+    ):
         config = dict(saved["config"])
-        if saved.get("format") != self.FORMAT or saved.get("step") != config["updates"]:
+        expected_format = image_point.FORMAT if image_point.enabled(config) else FORMAT
+        if (
+            saved.get("format") != expected_format
+            or saved.get("step") != config["updates"]
+        ):
             raise ValueError(
-                "Expected a completed DDP run; pilot/partial checkpoint rejected"
+                "Expected a completed DDP checkpoint matching its modality"
             )
         self.metadata = {
             "checkpoint": str(Path(checkpoint).resolve()),
@@ -119,11 +125,14 @@ class Generator:
         if model_path:
             config["model"] = str(model_path)
         self.metadata["resolved_model"] = config["model"]
-        config = self.resolve_config(config)
+        if image_point.enabled(config):
+            config["pointcloud"] = self.resolve_point_config(
+                config["pointcloud"], point_weights
+            )
         self.training_config = config
         self.device, self.max_length = device, config["max_length"]
-        self.model = self.build_model(config, device)
-        self.load_weights(saved)
+        self.model = build(config, device)
+        load_adapter(self.model, saved)
         self.model.eval()
         self.model.model.language_model.gradient_checkpointing_disable()
         self.model.config.use_cache = True
@@ -143,17 +152,29 @@ class Generator:
             ),
         )
 
-    def resolve_config(self, config):
-        return config
-
-    def build_model(self, config, device):
-        return build(config, device)
-
-    def load_weights(self, saved):
-        load_adapter(self.model, saved)
+    def resolve_point_config(self, point_config, weights_override):
+        pc = dict(point_config)
+        if pc.get("kind") != "surface":
+            raise ValueError("Expected trained surface point conditioning")
+        weights = Path(weights_override or pc["weights"]).resolve()
+        digest = sha(weights)
+        if digest != pc["weights_sha256"]:
+            raise ValueError("Frozen point encoder weights differ from training")
+        pc.update(weights=str(weights), supplement=None)
+        self.metadata.update(
+            input_modalities=["rgb", "pointcloud_surface"],
+            resolved_point_weights=str(weights),
+            point_weights_sha256=digest,
+        )
+        return pc
 
     def prepare_inputs(self, record, budget):
-        return prompt(self.processor, image_only(record)), {}
+        if image_point.enabled(self.training_config):
+            batch, count = image_point.prompt(
+                self.processor, record, self.training_config, budget
+            )
+            return batch, {"point_tokens": count, "pointcloud_present": count > 0}
+        return prompt(self.processor, record), {}
 
     def generate(self, rgb_record, max_new_tokens, seconds):
         batch, extra = self.prepare_inputs(rgb_record, max_new_tokens)
@@ -203,7 +224,7 @@ class Generator:
         }
 
 
-def resume_rows(output, records, metadata, model_path, input_filter=image_only):
+def resume_rows(output, records, metadata, model_path, use_point):
     old = json.loads((output / "run.json").read_text())
     for field in (
         "checkpoint",
@@ -224,7 +245,7 @@ def resume_rows(output, records, metadata, model_path, input_filter=image_only):
     inputs = [
         json.loads(line) for line in (output / "inputs.jsonl").read_text().splitlines()
     ]
-    if inputs != [input_filter(r) for r in records]:
+    if inputs != [model_inputs(r, use_point) for r in records]:
         raise ValueError("Resume modality inputs differ")
     if (
         old.get("checkpoint_sha256")
@@ -278,9 +299,7 @@ def run(
     seconds=120,
     index=None,
     resume=False,
-    generator_type=None,
-    input_filter=image_only,
-    generator_options=None,
+    point_weights=None,
 ):
     output = Path(output).resolve()
     output.mkdir(parents=True, exist_ok=True)
@@ -288,6 +307,17 @@ def run(
         raise ValueError(
             "Output directory must be empty; use --resume for an interrupted run"
         )
+    saved = torch.load(checkpoint, map_location="cpu", weights_only=False)
+    use_point = image_point.enabled(saved["config"])
+    if point_weights and not use_point:
+        raise ValueError("--point-weights requires a point-conditioned checkpoint")
+    if index is None:
+        has_point = "pointcloud_surface" in records[0]["assets"]
+        if has_point != use_point:
+            raise ValueError(
+                "With --images, --pointcloud must match the checkpoint modality"
+            )
+
     metadata = {
         "checkpoint": str(Path(checkpoint).resolve()),
         "index": str(index) if index else None,
@@ -297,26 +327,21 @@ def run(
         "gt_inputs_used": False,
         "selected_records": len(records),
     }
-    if generator_options:
-        metadata["generator_options"] = generator_options
-    if Path(checkpoint).is_file():
-        metadata["checkpoint_sha256"] = hashlib.sha256(
-            Path(checkpoint).read_bytes()
-        ).hexdigest()
+    if point_weights:
+        metadata["generator_options"] = {"point_weights": str(point_weights)}
+    metadata["checkpoint_sha256"] = sha(checkpoint)
     if index:
         metadata["index_sha256_current"] = hashlib.sha256(
             Path(index).read_bytes()
         ).hexdigest()
     rows = (
-        resume_rows(output, records, metadata, model_path, input_filter)
-        if resume
-        else []
+        resume_rows(output, records, metadata, model_path, use_point) if resume else []
     )
     if not resume:
         write_json(output / "selected_keys.json", [key(r) for r in records])
         with (output / "inputs.jsonl").open("w") as stream:
             for record in records:
-                stream.write(json.dumps(input_filter(record)) + "\n")
+                stream.write(json.dumps(model_inputs(record, use_point)) + "\n")
     else:
         write_json(
             output / f"resume-{time.time_ns()}.json",
@@ -331,11 +356,12 @@ def run(
         write_json(output / "summary.json", generation_summary(old, rows, len(records)))
         return int(any(r["status"] != "generated" for r in rows))
     try:
-        generator = (generator_type or Generator)(
+        generator = Generator(
             checkpoint,
+            saved,
             model_path=model_path,
             device=device,
-            **(generator_options or {}),
+            point_weights=point_weights,
         )
         metadata.update(generator.metadata)
     except Exception as exc:
@@ -349,6 +375,7 @@ def run(
         metadata["model_load_error"] = load_error
     else:
         load_error = None
+    del saved
     write_json(output / "run.json", metadata)
     start_record = len(rows)
     with (output / "generations.jsonl").open("a" if resume else "w") as stream:
@@ -372,7 +399,7 @@ def run(
             else:
                 try:
                     code, result = generator.generate(
-                        input_filter(record), max_new_tokens, seconds
+                        model_inputs(record, use_point), max_new_tokens, seconds
                     )
                     entry.update(result)
                 except Exception as exc:
@@ -417,6 +444,15 @@ def main():
         metavar="RGB",
         help="Views 0 through 7, in order",
     )
+    ap.add_argument("--pointcloud", type=Path, help="Surface NPZ for --images")
+    ap.add_argument(
+        "--sample-key", default="single", help="Match the NPZ sample_key when present"
+    )
+    ap.add_argument(
+        "--point-weights",
+        type=Path,
+        help="Relocated copy of the checkpoint's Utonia weights",
+    )
     selection = ap.add_mutually_exclusive_group()
     selection.add_argument(
         "--keys-json", type=Path, help="JSON list of [source, record_key, variant_id]"
@@ -448,7 +484,7 @@ def main():
         records = [
             {
                 "source": "single",
-                "record_key": "single",
+                "record_key": args.sample_key,
                 "variant_id": "000-v000",
                 "assets": {
                     "rgb": [
@@ -458,7 +494,13 @@ def main():
                 },
             }
         ]
+        if args.pointcloud:
+            records[0]["assets"]["pointcloud_surface"] = {
+                "path": str(args.pointcloud.resolve())
+            }
     else:
+        if args.pointcloud:
+            ap.error("--pointcloud is only for --images; indexes supply point locators")
         records = select_records(
             args.index,
             keys_json=args.keys_json,
@@ -475,6 +517,7 @@ def main():
         seconds=args.seconds_per_program,
         index=args.index,
         resume=args.resume,
+        point_weights=args.point_weights.resolve() if args.point_weights else None,
     )
 
 

@@ -13,7 +13,7 @@ import hashlib
 import torch
 from torch import nn
 
-from cadquery_baseline.data.geometry_asset_locators import supplement_record
+from cadquery_baseline.data.records import supplement_record
 from cadquery_baseline.conditioning.pointcloud_encoder import (
     FrozenUtonia,
     PointCloud,
