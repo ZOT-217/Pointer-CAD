@@ -10,7 +10,6 @@ import builtins
 import json
 import runpy
 import resource
-import sys
 from pathlib import Path
 
 ALLOWED_IMPORTS = {"cadquery", "math", "copy", "types", "numpy"}

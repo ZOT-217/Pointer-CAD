@@ -14,12 +14,12 @@ from cad_mllm_assets import sha
 from cadquery_baseline.conditioning import image_point
 from cadquery_baseline.data.programs import (
     INSTRUCTION,
-    backbone,
     key,
     prompt,
     write_json,
 )
 from cadquery_baseline.data.records import iter_records
+from pcad_extended.networks import qwen35 as backbone
 from cadquery_baseline.model import FORMAT, build, load_adapter
 
 

@@ -10,7 +10,6 @@ from pathlib import Path
 import numpy as np
 import torch
 from cadquery_baseline.data.programs import (
-    backbone,
     encode,
     key,
     write_json,
@@ -18,6 +17,7 @@ from cadquery_baseline.data.programs import (
     digest,
 )
 from cadquery_baseline.data.records import iter_records
+from pcad_extended.networks import qwen35 as backbone
 from cadquery_baseline.conditioning import image_point
 from cadquery_baseline.model import FORMAT, build, load_adapter, phase
 from cadquery_baseline.training.distributed import (

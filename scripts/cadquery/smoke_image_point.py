@@ -11,6 +11,7 @@ from cadquery_baseline.data import programs as data
 from cadquery_baseline.conditioning import image_point
 from cadquery_baseline.training.distributed import rng_state, restore_rng
 from cadquery_baseline.model import build, load_adapter
+from pcad_extended.networks import qwen35 as backbone
 
 
 def main():
@@ -24,7 +25,7 @@ def main():
     torch.set_num_threads(2)
     config = json.loads(args.config.read_text())
     torch.manual_seed(config["seed"])
-    processor = data.backbone.load_processor(config["model"])
+    processor = backbone.load_processor(config["model"])
     rows = json.loads(args.records.read_text())
     selected = [
         next(r for r in rows if r["source"] == source and r["split"] == "train")
@@ -153,7 +154,7 @@ def main():
             eos_token_id=processor.tokenizer.convert_tokens_to_ids("<|im_end|>"),
             pad_token_id=processor.tokenizer.pad_token_id,
             use_cache=True,
-            past_key_values=data.backbone.new_hybrid_cache(model),
+            past_key_values=backbone.new_hybrid_cache(model),
         )
     report = {
         "device": args.device,

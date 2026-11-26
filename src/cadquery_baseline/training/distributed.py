@@ -2,6 +2,7 @@
 
 from contextlib import nullcontext
 from datetime import timedelta
+from importlib import import_module
 import os
 import random
 import numpy as np
@@ -15,7 +16,7 @@ class Distributed:
         # Rich initializes a display ID with Python's RNG on its first lazy import.
         # Complete that non-training initialization before seeding/restoring ranks.
         try:
-            import rich.style
+            import_module("rich.style")
         except ImportError:
             pass
         self.rank = int(os.environ.get("RANK", 0))
