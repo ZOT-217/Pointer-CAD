@@ -46,6 +46,9 @@ class Encoder:
             return key("SKETCH_REFERENCE", source["reference"])
         if typ == "ResolvedGeometry":
             raise ValueError("unsupported_variant:direct_" + kind)
+        return self.body_candidate(path, kind)
+
+    def body_candidate(self, path, kind):
         if path not in self.targets:
             raise ValueError("missing_certified_candidate_identity:" + path)
         return self.targets[path]

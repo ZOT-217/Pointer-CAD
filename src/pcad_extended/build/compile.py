@@ -1,4 +1,4 @@
-"""Prepared upstream CRS sample → PCAD admission → Native → supervision.
+"""Prepared upstream CRS sample → PCAD admission and precheck → Native → supervision.
 
 Source pruning is owned by CAD-MLLM-Pipeline. This entry point accepts only
 prepared upstream records and does not silently prune raw corpus inputs.
@@ -8,6 +8,7 @@ import time
 from collections import Counter
 from pathlib import Path
 from cad_mllm_assets import read_json
+from cadquery2crs.cq_assets.storage import sha256_file
 from cadquery2crs.dataset import FORMAT as SAMPLE_FORMAT
 from cadquery2crs.crs.validation import document_v07_from_dict
 from pcad_extended import CONTRACT
@@ -15,7 +16,8 @@ from pcad_extended.build.admission import require_active_results
 from pcad_extended.conditioning.assets import conditioning_coverage
 from pcad_extended.build.prefixes import replay_source_prefixes
 from pcad_extended.build.snapshots import dump
-from pcad_extended.build.supervision import compile_supervision
+from pcad_extended.build.supervision import check_numeric_ranges, compile_supervision
+from pcad_extended.representation.normalization import normalize
 
 
 def compile_record(row, destination):
@@ -51,10 +53,13 @@ def compile_record(row, destination):
     stage("admission", pruned_json=True)
     require_active_results(source)
     stage(
-        "native",
+        "numeric_precheck",
         result_bodies=len(source["result_bodies"]),
         removed_actions=pruning["removed_actions"],
     )
+    normalized, normalization = normalize(source)
+    check_numeric_ranges(normalized, normalization)
+    stage("native")
     bindings, binding_errors, native_stats = replay_source_prefixes(
         document, source, destination
     )
@@ -66,7 +71,14 @@ def compile_record(row, destination):
     if binding_errors:
         raise ValueError("binding:" + binding_errors[0]["reason"])
     actions, terminal = compile_supervision(
-        row, source, pruning, bindings, destination / "native", destination
+        row,
+        source,
+        pruning,
+        bindings,
+        destination / "native",
+        destination,
+        normalized=normalized,
+        normalization=normalization,
     )
     stage("complete", supervision=True)
     lengths = [len(a["value_ids"]) for a in [*actions, terminal]]
@@ -76,6 +88,9 @@ def compile_record(row, destination):
         split=row["split"],
         identity=row["identity"],
         contract=CONTRACT,
+        normalization_version=normalization["version"],
+        supervision_sha256=sha256_file(destination / "supervision.json"),
+        **({"variant_id": row["variant_id"]} if "variant_id" in row else {}),
         conditioning_coverage=conditioning_coverage(row["assets"]),
         actions=len(actions),
         operation_histogram=dict(Counter(e["type"] for e in source["sequence"])),

@@ -6,6 +6,6 @@ The current trainer already inherits validated DDP, Batch2, idle-rank handling, 
 
 Python style: use Ruff 0.14.6 (`ruff format`, 88 columns); run `ruff format --check` on edited files. In this workspace the executable is `../runtime/tools/ruff/bin/ruff`. Keep one statement per line and expand compound statements into indented blocks. Keep formatting changes separate from behavior changes.
 
-No training, dataset rebuild, public publishing, point-cloud redesign or token-reconstruction remedy unless specifically requested. Frozen experiments and production outputs remain intact. Use focused tests; keep canonical documentation concise rather than adding historical worknotes.
+No training, dataset rebuild, public publishing, point-cloud redesign or token-reconstruction remedy unless specifically requested. Frozen experiments and production outputs remain intact. Use focused tests. Track ongoing PCAD research in the [workspace worknote](../experiment/PCAD_WORKNOTE.md) per the workspace AGENTS.md; keep canonical repository documentation focused on implemented behavior.
 
 Sketch cplane defines the actual frame directly; pface retains face-relative placement and signed normal offset. Do not restore redundant cplane direction/origin/rotation fields or silently load pre-v2 supervision/checkpoints.

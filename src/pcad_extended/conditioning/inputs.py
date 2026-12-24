@@ -5,12 +5,18 @@ Only the task instruction/output objective is PCAD-specific.
 """
 
 import io
+import numpy as np
 import torch
 from PIL import Image
 from pcad_extended.conditioning.pointcloud import load_pointcloud
 from pcad_extended.conditioning.assets import ordered_rgb
 from cad_mllm_assets import read_bytes
-from pcad_extended.networks.qwen35 import POINTERCAD_SYSTEM_INSTRUCTION
+
+# Exact system instruction from the original Pointer-CAD train.py input path.
+POINTERCAD_SYSTEM_INSTRUCTION = (
+    "You are an expert mechanical engineer. Based on the user's text requirements, "
+    "generate the corresponding CAD model design."
+)
 
 
 def matched_record(record, canonical):
@@ -35,7 +41,30 @@ def matched_record(record, canonical):
     }
 
 
-def multimodal_inputs(processor, record, device, *, use_point=True):
+def crop_views(images):
+    """Keep the optical centre and a common scale across the eight cameras."""
+    radius = 0
+    for image in images:
+        a = np.asarray(image, dtype=np.int16)
+        mask = np.abs(a - a[0, 0]).max(axis=-1) > 12
+        y, x = np.nonzero(mask)
+        if not len(x):
+            return images
+        radius = max(
+            radius,
+            128 - int(x.min()),
+            128 - int(y.min()),
+            int(x.max()) - 127,
+            int(y.max()) - 127,
+        )
+    radius = min(128, int(np.ceil(radius * 1.15)))
+    box = (128 - radius, 128 - radius, 128 + radius, 128 + radius)
+    return [im.crop(box).resize((256, 256), Image.Resampling.LANCZOS) for im in images]
+
+
+def multimodal_inputs(
+    processor, record, device, *, use_point=True, entity_prefix=False
+):
     refs = ordered_rgb(record["assets"]["rgb"])
     images = []
     for ref in refs:
@@ -43,6 +72,8 @@ def multimodal_inputs(processor, record, device, *, use_point=True):
             if image.size != (256, 256):
                 raise ValueError("canonical_rgb_must_be_256x256")
             images.append(image.convert("RGB"))
+    if entity_prefix:
+        images = crop_views(images)
     cloud = load_pointcloud(record, required=True) if use_point else None
     if use_point and (len(cloud.coord) != 8192 or cloud.normal is None):
         raise ValueError("8192_surface_xyz_plus_normals_required")

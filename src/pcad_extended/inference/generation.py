@@ -17,6 +17,7 @@ from pcad_extended import CONTRACT
 DEFAULT_MAX_ACTIONS = 734
 DEFAULT_MAX_TOKENS = 14770
 DEFAULT_MAX_CONTEXT = 20992
+BN_POLICY = "current_geometry_statistics"
 
 
 def put(path, value, *, immutable=False):
@@ -32,8 +33,23 @@ def put(path, value, *, immutable=False):
     tmp.replace(path)
 
 
+def variant_id(record):
+    identity = record["identity"]
+    if record["source"] == "arcade":
+        if identity != ["DeCoDELab/ARCADE", record["record_key"]]:
+            raise ValueError("arcade_identity_mismatch")
+        return record.get("variant_id", "original")
+    if isinstance(identity, list) and len(identity) >= 2:
+        return "-".join(identity[-2:])
+    return record["variant_id"]
+
+
 def key(record):
-    return [record["source"], record["record_key"], record["variant_id"]]
+    return [
+        record["source"],
+        record["record_key"],
+        record.get("variant_id") or variant_id(record),
+    ]
 
 
 def sanitize(record, row=None):
@@ -45,8 +61,8 @@ def sanitize(record, row=None):
         for field in ("source", "record_key", "identity", "split"):
             if row[field] != record[field]:
                 raise ValueError("inference_record_identity_mismatch:" + field)
-    variant = "-".join(record["identity"][-2:])
-    if row is not None and row["variant_id"] != variant:
+    variant = variant_id(record)
+    if row is not None and (row.get("variant_id") or variant_id(row)) != variant:
         raise ValueError("inference_variant_mismatch")
     transform = record["normalization"]["global"]
     if (
@@ -113,7 +129,7 @@ def load_checkpoint(config, device):
     import torch
     from pcad_extended.networks.checkpoint import FORMAT, load_model_state
     from pcad_extended.networks.model import build_model
-    from pcad_extended.networks.qwen35 import load_processor
+    from cad_backbones.qwen35 import load_processor
 
     path = config["checkpoint"]["path"]
     if checkpoint_identity(path) != config["checkpoint"]:
@@ -155,6 +171,9 @@ def load_checkpoint(config, device):
             gradient_checkpointing=False,
             point_weights=point_weights,
             native_bf16=cfg.get("native_bf16", False),
+            action_history=cfg.get("action_history", False),
+            entity_prefix=cfg.get("entity_prefix", False),
+            depth_weight=cfg.get("depth_weight", 0.0),
             require_fast_path=cfg.get("require_fast_path", False) and not cpu,
         )
     load_model_state(model, saved)
@@ -166,7 +185,7 @@ def load_checkpoint(config, device):
         modality="image-point" if point_weights else "image",
         kv_cache=True,
         native_bf16=cfg.get("native_bf16", False),
-        bn_policy="eval_running_statistics_from_checkpoint_rank0",
+        bn_policy=BN_POLICY,
     )
     del saved
     return model.eval(), load_processor(model_path), metadata
@@ -247,6 +266,7 @@ def run_records(
                         record,
                         device,
                         use_point=bool(metadata["point_weights"]),
+                        entity_prefix=hasattr(model, "entity_prefix"),
                     )
                     model.encode_conditioning(inputs)
                     try:

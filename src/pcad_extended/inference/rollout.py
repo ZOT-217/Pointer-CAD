@@ -2,6 +2,7 @@
 
 import json
 from pathlib import Path
+from pcad_extended.conditioning.history import attach_prefix, committed
 import numpy as np
 from pcad_extended.representation.grammar import (
     TOKEN_ID,
@@ -21,9 +22,8 @@ def write_live_snapshot(state, root):
     for body, shape in state.context.bodies.items():
         block = "live-" + body
         if not (root / f"{block}.json").exists():
-            # Executed coordinates already have the model's global units.
             sample_owner(
-                shape, body, {"center": [0.0, 0.0, 0.0], "scale": 1.0}, root / block
+                shape, body, state.global_transform, root / block, in_model_frame=True
             )
         owners.append(dict(owner=body, block=block))
     profiles = {
@@ -37,6 +37,7 @@ def write_live_snapshot(state, root):
         step_index=state.step_index,
         global_transform=state.global_transform,
         owners=owners,
+        active_bodies=list(state.active_bodies),
         **declared,
         candidate_banks=banks,
         parameter_candidates=parameters,
@@ -65,12 +66,17 @@ def rollout(
         json.dumps({"global": global_transform}, indent=2)
     )
     stage = "native"
+    history = []
     trace = {}
     try:
         with (output / "events.jsonl").open("x") as events:
             for _ in range(max_actions + 1):
                 stage = "native"
                 snapshot = write_live_snapshot(state, output / "native")
+                if hasattr(model, "entity_prefix"):
+                    attach_prefix(snapshot, history)
+                else:
+                    snapshot["action_history"] = list(history)
                 stage = "generation"
                 trace = {}
                 ids, pointer_values, _ = model.generate(
@@ -99,6 +105,12 @@ def rollout(
                     raise ValueError("generation_action_limit")
                 stage = "execution"
                 state, result = execute(ids, selected, state, terminal=terminal)
+                if not terminal:
+                    if hasattr(model, "entity_prefix"):
+                        outputs = len(state.context.bodies) - len(snapshot["owners"])
+                        history.append(committed(ids, pointer_values, outputs))
+                    else:
+                        history.append(ids[0])
                 if terminal:
                     document = dict(
                         schema_version="0.7-draft",

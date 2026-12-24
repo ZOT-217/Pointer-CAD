@@ -1,14 +1,15 @@
 """Bounded real-data GPU check; never launches formal training or rewrites data."""
 
-import argparse, json, time, gc
+import argparse
+import json
+import time
 from pathlib import Path
-from copy import deepcopy
 import torch
 from pcad_extended.networks.model import build_model
 from pcad_extended.conditioning.inputs import multimodal_inputs
 from pcad_extended.training.performance import fast_path_status, action_size
 from pcad_extended.training.batching import ActionBatchPolicy, group_actions
-from pcad_extended.networks.qwen35 import load_processor
+from cad_backbones.qwen35 import load_processor
 
 
 def main():

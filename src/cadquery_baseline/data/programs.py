@@ -1,19 +1,16 @@
 """Complete-program dataset. No B+ models, GT states or target truncation."""
 
-import hashlib
 import io
-import json
 import re
-from pathlib import Path
 from PIL import Image
 from cad_mllm_assets import read_bytes
+from cadquery_baseline.data.records import record_key
 
 INSTRUCTION = (
     "Construct the CAD object shown in these eight ordered views. Return only a complete "
     "executable CadQuery Python program, without Markdown or explanation. Preserve all "
     "construction details and assign the final object to result."
 )
-MODEL = "/mnt/afs/L202500475/outputs/model/base/Qwen3.5-2B"
 
 
 def normalize(raw):
@@ -21,14 +18,6 @@ def normalize(raw):
         raw.decode("utf-8-sig").replace("\r\n", "\n").replace("\r", "\n").rstrip("\n")
         + "\n"
     )
-
-
-def key(record):
-    return (record["source"], record["record_key"], record["variant_id"])
-
-
-def digest(data):
-    return hashlib.sha256(data).hexdigest()
 
 
 def read_program(record):
@@ -49,7 +38,7 @@ def read_images(record):
     views = sorted(record["assets"]["rgb"], key=view_index)
     if [view_index(x) for x in views] != list(range(8)):
         raise ValueError(
-            f"{key(record)}: exactly eight distinct ordered views required"
+            f"{record_key(record)}: exactly eight distinct ordered views required"
         )
     images = []
     for view in views:
@@ -90,7 +79,7 @@ def encode(processor, record, max_length):
     length = prefix + target.shape[1]
     if length > max_length:
         raise ValueError(
-            f"OUT_OF_CONTEXT {key(record)}: {length} > {max_length}; complete target retained"
+            f"OUT_OF_CONTEXT {record_key(record)}: {length} > {max_length}; complete target retained"
         )
     batch["input_ids"] = torch.cat([batch["input_ids"], target], dim=1)
     batch["attention_mask"] = torch.ones_like(batch["input_ids"])
@@ -105,16 +94,3 @@ def encode(processor, record, max_length):
         "program_tokens": target.shape[1],
         "total_tokens": length,
     }
-
-
-def write_json(path, data):
-    Path(path).parent.mkdir(parents=True, exist_ok=True)
-    Path(path).write_text(
-        json.dumps(data, indent=2, ensure_ascii=False, allow_nan=False) + "\n"
-    )
-
-
-def write_jsonl(path, rows):
-    with Path(path).open("w") as f:
-        for row in rows:
-            f.write(json.dumps(row, ensure_ascii=False) + "\n")

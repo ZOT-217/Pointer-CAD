@@ -8,6 +8,9 @@ from pathlib import Path
 import numpy as np
 import torch
 
+# The seventh face channel can contain extreme finite curvature at singularities.
+FACE_CURVATURE_LIMIT = 1e8
+
 
 @dataclass(frozen=True)
 class OwnerInputs:
@@ -76,6 +79,8 @@ class NativeInputCache:
                         "loose_edge_features",
                     )
                 )
+            faces, edges, loose = arrays
+            faces[..., 6].clamp_(-FACE_CURVATURE_LIMIT, FACE_CURVATURE_LIMIT)
             pairs = meta["face_adjacency"]
             src = tuple(p[0] for p in pairs) + tuple(p[1] for p in pairs)
             dst = tuple(p[1] for p in pairs) + tuple(p[0] for p in pairs)
@@ -84,7 +89,7 @@ class NativeInputCache:
                 + sum(a.numel() * a.element_size() for a in arrays)
                 + 8 * (len(src) + len(dst))
             )
-            return OwnerInputs(meta, *arrays, src, dst), size
+            return OwnerInputs(meta, faces, edges, loose, src, dst), size
 
         owners = tuple(
             self._get(

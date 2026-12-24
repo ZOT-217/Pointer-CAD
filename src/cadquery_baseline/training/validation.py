@@ -6,13 +6,12 @@ import time
 
 import torch
 
-from cadquery_baseline.data.programs import key, write_json
-from cadquery_baseline.training.distributed import rng_state, restore_rng
+from cadquery_baseline.data.records import record_key
+from cadquery_baseline.run_io import write_json
 
 
 def evaluate_loss(model, rows, batch_for, distributed, output, tag):
     d = distributed
-    state = rng_state(d.device)
     was_training = model.training
     visual_training = model.model.visual.training
     started = time.monotonic()
@@ -53,7 +52,7 @@ def evaluate_loss(model, rows, batch_for, distributed, output, tag):
                             )
                         return {
                             "index": index,
-                            "key": key(row),
+                            "key": record_key(row),
                             "source": row["source"],
                             "rank": d.rank,
                             "loss": loss,
@@ -61,7 +60,7 @@ def evaluate_loss(model, rows, batch_for, distributed, output, tag):
                         }
                     except Exception as exc:
                         raise RuntimeError(
-                            f"validation record {key(row)}: {exc}"
+                            f"validation record {record_key(row)}: {exc}"
                         ) from exc
 
                 try:
@@ -131,4 +130,3 @@ def evaluate_loss(model, rows, batch_for, distributed, output, tag):
     finally:
         model.train(was_training)
         model.model.visual.train(visual_training)
-        restore_rng(state, d.device)

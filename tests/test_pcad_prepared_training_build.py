@@ -8,6 +8,8 @@ import numpy as np
 import pytest
 import torch
 from PIL import Image
+from cadquery2crs.cq_assets.storage import sha256_file
+from cadquery2crs.dataset.split_guard import audit
 from cadquery2crs.dataset import FORMAT
 from cadquery2crs.dataset.records import prepare_record
 from pcad_extended.training.data import Actions, FinalRelease
@@ -57,6 +59,7 @@ def test_prepared_units_feed_action_reader(tmp_path):
                 source="fixture",
                 record_key=f"fixture:{i}",
                 identity=[i],
+                group_key=f"synthetic-{i}",
                 split=split,
                 assets=assets,
             ),
@@ -71,14 +74,31 @@ def test_prepared_units_feed_action_reader(tmp_path):
     )
 
     plan = tmp_path / "plan"
-    prepare([unit], plan, 1)
+    frozen = tmp_path / "old-membership"
+    frozen.write_text("")
+    ledger = tmp_path / "split-ledger"
+    audit(unit / "records.jsonl", [frozen], [], ledger)
+    prepare([unit], plan, 1, split_ledger=ledger)
     shard = tmp_path / "shards" / "000"
     rows = [
         worker((json.loads(line), shard))
         for line in (plan / "shard-000.jsonl").read_text().splitlines()
     ]
     (shard / "records.jsonl").write_text("".join(json.dumps(r) + "\n" for r in rows))
-    (shard / "complete.json").write_text('{"seconds": 0}')
+    from cadquery2crs.pipeline.unit_runner import manifest_identity
+
+    (shard / "complete.json").write_text(
+        json.dumps(
+            dict(
+                seconds=0,
+                records=len(rows),
+                records_sha256=sha256_file(shard / "records.jsonl"),
+                counts={"retained": len(rows)},
+                producer={"fixture": True},
+                **manifest_identity(plan / "shard-000.jsonl"),
+            )
+        )
+    )
 
     built = tmp_path / "build"
     report = merge(plan, shard.parent, built, training_conditioning="rgb-point")
@@ -103,3 +123,12 @@ def test_prepared_units_feed_action_reader(tmp_path):
     assert len(FinalRelease(rgb_only, rgb_indexes).rows["test"]) == 1
     with pytest.raises(ValueError, match="training_build_conditioning_mismatch"):
         FinalRelease(rgb_only, rgb_indexes, use_point=True)
+
+    index = rgb_indexes / "train_records.jsonl"
+    index.write_text(index.read_text().replace("fixture:0", "fixture:x"))
+    with pytest.raises(ValueError, match="training_index_digest_changed"):
+        FinalRelease(rgb_only, rgb_indexes)
+    unguarded = tmp_path / "unguarded"
+    prepare([unit], unguarded, 1)
+    with pytest.raises(ValueError, match="training_merge_requires_split_ledger"):
+        merge(unguarded, shard.parent, tmp_path / "bypass", training_conditioning="rgb")

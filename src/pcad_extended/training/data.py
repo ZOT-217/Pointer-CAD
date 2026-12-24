@@ -6,7 +6,8 @@ import math
 from pathlib import Path
 from cad_mllm_workspace_paths import local_path
 from pcad_extended import VERSION, CONTRACT
-from pcad_extended.conditioning.inputs import matched_record, multimodal_inputs
+from pcad_extended.conditioning.inputs import multimodal_inputs
+from pcad_extended.conditioning.history import committed, attach_prefix
 
 
 def read_index(path):
@@ -58,7 +59,20 @@ class FinalRelease:
         seen = set()
         for split in ("train", "val", "test"):
             rows, digest = read_index(indexes / f"{split}_records.jsonl")
+            if (
+                "index_sha256" in membership
+                and membership["index_sha256"][split] != digest
+            ):
+                raise ValueError("training_index_digest_changed:" + split)
             for row in rows:
+                if (
+                    "normalization_version" in membership
+                    and row.get("normalization_version", "sketch-full-circle-v1")
+                    != membership["normalization_version"]
+                ):
+                    raise ValueError("training_index_normalization_mismatch")
+                if not isinstance(row.get("path"), str):
+                    raise ValueError("packed_supervision_requires_AFS_materialization")
                 row["path"] = local_path(row["path"])
                 key = (row["source"], row["record_key"])
                 if (
@@ -121,6 +135,8 @@ class Actions:
         *,
         conditioning_encoder=None,
         use_point=True,
+        action_history=False,
+        entity_prefix=False,
     ):
         if split not in ("train", "val"):
             raise ValueError("test_not_a_training_or_validation_split")
@@ -137,13 +153,21 @@ class Actions:
         ]
         self.cached = None
         self.conditioning_encoder = conditioning_encoder
+        self.action_history = action_history
+        self.entity_prefix = entity_prefix
         self.use_point = use_point
 
     def item(self, ri, ai):
         if self.cached is None or self.cached[0] != ri:
             row = self.rows[ri]
             path = self.release.path(row)
-            record = json.loads(path.read_text())
+            data = path.read_bytes()
+            if (
+                row.get("supervision_sha256")
+                and hashlib.sha256(data).hexdigest() != row["supervision_sha256"]
+            ):
+                raise ValueError("supervision_digest_mismatch")
+            record = json.loads(data)
             if (
                 record.get("contract") != CONTRACT
                 or record["format"] != VERSION
@@ -159,25 +183,65 @@ class Actions:
                 record["identity"][-2:]
             ):
                 raise ValueError("variant_identity_mismatch")
+            if row.get("normalization_version") != record.get("normalization", {}).get(
+                "version"
+            ):
+                raise ValueError("supervision_normalization_mismatch")
             # Use the locators attached to this supervision record.
             inputs = multimodal_inputs(
-                self.processor, record, self.device, use_point=self.use_point
+                self.processor,
+                record,
+                self.device,
+                use_point=self.use_point,
+                entity_prefix=self.entity_prefix,
             )
             # Same one-record lifetime as the old B+ visual cache. Only frozen
             # encoder outputs are retained; no trainable activations survive.
             if self.conditioning_encoder is not None:
                 self.conditioning_encoder(inputs)
             self.cached = (ri, path.parent, record, inputs)
+            self.history = []
+            self.owner_count = 0
         _, root, record, inputs = self.cached
         payload = (
             record["actions"][ai] if ai < len(record["actions"]) else record["end"]
         )
         length = inputs["input_ids"].shape[1] + len(payload["value_ids"])
+        snapshot = json.loads((root / payload["snapshot"]).read_text())
+        if self.entity_prefix:
+            # The usual contiguous reader needs no additional file reads. Random
+            # validation seeks recover counts from completed prefix snapshots only.
+            while len(self.history) < ai:
+                n = len(self.history)
+                action = record["actions"][n]
+                after = (
+                    snapshot
+                    if n + 1 == ai
+                    else json.loads(
+                        (root / record["actions"][n + 1]["snapshot"]).read_text()
+                    )
+                )
+                count = len(after["owners"])
+                self.history.append(
+                    committed(
+                        action["value_ids"],
+                        action["pointer_values"],
+                        count - self.owner_count,
+                    )
+                )
+                self.owner_count = count
+            attach_prefix(snapshot, self.history[:ai])
+            length += snapshot["extra_tokens"]
+        elif self.action_history:
+            length += ai
         if len(payload["value_ids"]) != self.rows[ri]["action_lengths"][ai]:
             raise ValueError("action_length_metadata_mismatch")
         if length > self.max_length:
             raise ValueError(
                 f"sequence_guard record={record['record_key']} action={ai} positions={length} limit={self.max_length}"
             )
-        snapshot = json.loads((root / payload["snapshot"]).read_text())
+        if self.action_history and not self.entity_prefix:
+            snapshot["action_history"] = [
+                a["value_ids"][0] for a in record["actions"][:ai]
+            ]
         return (inputs, payload, snapshot, root / "native"), length

@@ -1,6 +1,7 @@
 """One program transform and independent absolute local Sketch normalization."""
 
 from copy import deepcopy
+import math
 import numpy as np
 from pcad_extended.representation.geometry_codec import xyz, point
 
@@ -83,7 +84,34 @@ def spatial(value, center, scale, field_name=None):
     return value
 
 
+NORMALIZATION_VERSION = "sketch-arc-bounds-v2"
+
+
+def circular_arc_bounds(g):
+    # Profile coordinates are in the local sketch XY plane. The three CRS
+    # points distinguish the swept arc from its complement across the angle cut.
+    points = [xyz(g[key])[:2] for key in ("start_point", "mid_point", "end_point")]
+    center = xyz(g["center_point"])[:2]
+    angles = [math.atan2(y, x) for x, y in (p - center for p in points)]
+    start, mid, end = angles
+    if (mid - start) % math.tau > (end - start) % math.tau:
+        start, end = end, start
+    span = (end - start) % math.tau
+    radius = g["radius"]
+    for angle, offset in (
+        (0, (radius, 0)),
+        (math.pi / 2, (0, radius)),
+        (math.pi, (-radius, 0)),
+        (3 * math.pi / 2, (0, -radius)),
+    ):
+        if (angle - start) % math.tau <= span:
+            points.append(center + offset)
+    return points
+
+
 def curve_bounds(g):
+    if g["type"] == "Arc3D":
+        return circular_arc_bounds(g)
     points = []
     for key in ("start_point", "end_point", "mid_point", "center_point"):
         if key in g:
@@ -101,11 +129,6 @@ def curve_bounds(g):
             u = u / np.linalg.norm(u)
             v = np.array([-u[1], u[0]])
             r = np.sqrt((g["major_radius"] * u) ** 2 + (g["minor_radius"] * v) ** 2)
-        points.extend([c - r, c + r])
-    if g["type"] == "Arc3D":
-        # Full supporting circle bounds safely enclose long arcs too.
-        c = xyz(g["center_point"])[:2]
-        r = g["radius"]
         points.extend([c - r, c + r])
     return points
 
@@ -153,4 +176,8 @@ def normalize(document):
             "scale_global": length * s,
         }
         result["features"][fid] = out
-    return result, {"global": transform, "sketches": local}
+    return result, {
+        "version": NORMALIZATION_VERSION,
+        "global": transform,
+        "sketches": local,
+    }

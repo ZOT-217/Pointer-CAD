@@ -10,7 +10,7 @@
 | PCAD 单样本编译 | `build/compile.py`、`build/admission.py`、`build/prefixes.py`、`build/snapshots.py`、`build/bindings.py`、`build/supervision.py` |
 | 批量调度、续跑、合并 | `../CAD-MLLM-Pipeline/scripts/production/pcad.sh` |
 | 候选几何、Native | `candidates/native.py`、`candidates/native_inputs.py`、`networks/geometry_encoder.py:GeometryEncoder`、`candidates/brep_sampling.py`、`networks/brep.py` |
-| Qwen3.5-2B | `networks/qwen35.py` |
+| Qwen3.5-2B | `src/cad_backbones/qwen35.py`（仓库根路径，CQ 共用）；`networks/qwen35.py` 适配 PCAD 动作序列 |
 | 图像、点云融合 | `conditioning/inputs.py`、`conditioning/pointcloud.py`、`networks/model.py` |
 | 正式训练 | `training/train.py`；`scripts/run_pcad_rgb_point.sh`；`scripts/launch_pcad_rgb_point.sh` |
 | DDP / 采样 / 恢复 | `training/distributed.py`、`training/batching.py`、`training/sampling.py`、`training/nonfinite.py`、`networks/checkpoint.py`、`networks/batchnorm.py` |

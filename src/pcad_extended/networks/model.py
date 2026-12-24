@@ -7,6 +7,9 @@ import torch
 from torch import nn
 import torch.nn.functional as F
 from pcad_extended.representation.grammar import (
+    BANK_KINDS,
+    LABELS,
+    TOKEN_ID,
     VOCABULARY,
     parse,
     tokens_from_ids,
@@ -185,6 +188,42 @@ class PCADModel(nn.Module):
                 )
             return self.geometry(native_root, snapshot, **kwargs)
 
+    def action_prefix(self, inputs, geometry, snapshot):
+        if hasattr(self, "entity_prefix"):
+            prefix = self.prefix(inputs, {})
+            extra = self.entity_prefix(snapshot, geometry, self).to(prefix.dtype)
+            ids = inputs["input_ids"]
+            new_ids = torch.cat(
+                (ids, ids[:, -1:].expand(1, snapshot["extra_tokens"])), 1
+            )
+            state = prefix[:, -1:] + extra[:, -1:]
+            prefix = torch.cat((prefix[:, :-1], extra[:, :-1], state), 1)
+            if prefix.shape[1] != new_ids.shape[1]:
+                raise ValueError("entity_prefix_alignment")
+            return {
+                **inputs,
+                "input_ids": new_ids,
+                "attention_mask": torch.ones_like(new_ids),
+            }, prefix
+        prefix = self.prefix(inputs, geometry)
+        if not hasattr(self, "progress_projection"):
+            return inputs, prefix
+        history = snapshot["action_history"]
+        if len(history) != snapshot["step_index"]:
+            raise ValueError("action_history_length_mismatch")
+        ids = inputs["input_ids"]
+        names = torch.tensor(history, device=ids.device, dtype=torch.long)
+        counts = [len(history)] + [
+            len(snapshot["candidate_banks"][k]) for k in BANK_KINDS
+        ]
+        progress = self.progress_projection.weight.new_tensor(counts).log1p()
+        state = prefix[:, -1:] + self.progress_projection(progress).to(prefix.dtype)
+        tokens = self.value_embedding(names)[None].to(prefix.dtype)
+        padded_ids = torch.cat((ids, ids[:, -1:].expand(1, len(history))), 1)
+        return {**inputs, "input_ids": padded_ids}, torch.cat(
+            (prefix[:, :-1], tokens, state), 1
+        )
+
     def prepare_action(self, inputs, payload, snapshot, native_root):
         from pcad_extended.networks.qwen35 import position_ids
 
@@ -197,7 +236,17 @@ class PCADModel(nn.Module):
         device = self.value_head.weight.device
         labels = torch.tensor(payload["value_ids"], device=device)
         geometry = self.encode_geometry(native_root, snapshot)
-        pref = self.prefix(inputs, geometry)
+        inputs, pref = self.action_prefix(inputs, geometry, snapshot)
+        values = payload["value_ids"]
+        depth_pos = None
+        if (
+            getattr(self, "depth_weight", 0)
+            and snapshot["step_index"] == 1
+            and values[0] == TOKEN_ID["<se>"]
+            and TOKEN_ID["<one>"] in values
+            and TOKEN_ID["<dist>"] in values
+        ):
+            depth_pos = values.index(TOKEN_ID["<dist>"]) + 1
         previous = torch.cat(
             (self.start_embedding[None, :], self.value_embedding(labels[:-1])), 0
         )
@@ -232,6 +281,7 @@ class PCADModel(nn.Module):
         positions = position_ids(self.backbone, ids, mask, inputs.get("image_grid_thw"))
         return dict(
             embeddings=embeddings,
+            depth_pos=depth_pos,
             mask=mask,
             positions=positions,
             prefix_length=pref.shape[1],
@@ -248,6 +298,15 @@ class PCADModel(nn.Module):
         h = hidden[start : start + len(labels)]
         logits = self.value_head(h.to(self.value_head.weight.dtype)).float()
         value = F.cross_entropy(logits, labels)
+        depth = value.new_zeros(())
+        pos = row.get("depth_pos")
+        if pos is not None:
+            bins = logits[pos, len(LABELS) :]
+            target = labels[pos] - len(LABELS)
+            distance = (
+                torch.arange(len(bins), device=bins.device) - target
+            ).abs() / 1023
+            depth = bins.softmax(0) @ distance
         # Old B+ caches normalized banks within one action's autograd graph.
         normalized = {
             id(bank): F.normalize(bank.float(), dim=-1)
@@ -264,23 +323,44 @@ class PCADModel(nn.Module):
         pointer = torch.stack(pointer_losses).sum() if pointer_losses else value * 0
         details = {
             "value_loss": value,
+            "depth_loss": depth,
+            "depth_eligible": pos is not None,
             "pointer_loss": pointer,
             "pointer_events": len(slots),
             "token_count": len(labels),
         }
         if collect_metrics:
+            predictions = logits.detach().argmax(-1)
+            hits = [
+                int(scores.detach().argmax()) in slot[3]
+                for scores, slot in zip(pointer_scores, slots)
+            ]
             details.update(
-                token_correct=int((logits.detach().argmax(-1) == labels).sum()),
-                pointer_correct=sum(
-                    int(scores.detach().argmax()) in slot[3]
-                    for scores, slot in zip(pointer_scores, slots)
-                ),
+                first_prediction=int(predictions[0]),
+                token_correct=int((predictions == labels).sum()),
+                pointer_correct=sum(hits),
             )
+            if not self.training:
+                details.update(
+                    token_predictions=predictions,
+                    token_losses=F.cross_entropy(
+                        logits.detach(), labels, reduction="none"
+                    ),
+                    end_probability=logits[0].detach().softmax(0)[TOKEN_ID["<em>"]],
+                    first_top3=logits[0].detach().topk(3).indices,
+                    depth_position=pos,
+                    pointer_hits=[
+                        (int(labels[s[0]]), len(s[1]), hit)
+                        for s, hit in zip(slots, hits)
+                    ],
+                )
         if return_details:
             details.update(
                 inputs=row["previous"], geometry=row["geometry"], slots=slots
             )
-        return value + self.pointer_weight * pointer, details
+        return value + self.pointer_weight * pointer + getattr(
+            self, "depth_weight", 0
+        ) * depth, details
 
     def action_loss(
         self,
@@ -355,7 +435,7 @@ class PCADModel(nn.Module):
         if self.training:
             raise ValueError("generation_requires_eval")
         geometry = self.encode_geometry(native_root, snapshot)
-        pref = self.prefix(inputs, geometry)
+        inputs, pref = self.action_prefix(inputs, geometry, snapshot)
         ids = []
         selections = {}
         gen = None
@@ -436,8 +516,11 @@ def build_model(
     *,
     native_bf16=False,
     require_fast_path=False,
+    action_history=False,
+    entity_prefix=False,
+    depth_weight=0.0,
 ):
-    from pcad_extended.networks.qwen35 import load_qwen35, inject_lora
+    from cad_backbones.qwen35 import load_qwen35, inject_lora
 
     if require_fast_path:
         from pcad_extended.training.performance import fast_path_status
@@ -453,6 +536,21 @@ def build_model(
             gradient_checkpointing_kwargs={"use_reentrant": False}
         )
     model = PCADModel(backbone)
+    if action_history:
+        model.progress_projection = nn.Linear(
+            1 + len(BANK_KINDS), model.value_head.in_features, bias=False
+        )
+        nn.init.zeros_(model.progress_projection.weight)
+    if entity_prefix:
+        from pcad_extended.networks.entity_prefix import EntityPrefix
+        from pcad_extended.networks.spatial import SpatialFusion
+
+        if not action_history or point_weights is not None:
+            raise ValueError("entity_prefix_requires_rgb_and_history")
+        model.entity_prefix = EntityPrefix(model.value_head.in_features)
+        model.geometry.spatial = SpatialFusion()
+        del model.geometry.profile_projection
+    model.depth_weight = depth_weight
     model.native_activation_checkpoint = gradient_checkpointing
     model.native_bf16_autocast = native_bf16
     if point_weights is not None:

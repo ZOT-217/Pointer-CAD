@@ -10,6 +10,10 @@ MODALITIES = ("mesh", "pointcloud_surface", "pointcloud_interior")
 SCHEMA = "cad-geometry-locator-supplement-v1"
 
 
+def record_key(record):
+    return (record["source"], record["record_key"], record["variant_id"])
+
+
 def iter_records(index_path):
     with open(index_path, encoding="utf-8") as f:
         for line in f:

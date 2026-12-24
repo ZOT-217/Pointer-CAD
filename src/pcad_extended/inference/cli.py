@@ -4,6 +4,7 @@ import argparse
 import json
 from pathlib import Path
 from pcad_extended.inference.generation import (
+    BN_POLICY,
     DEFAULT_MAX_ACTIONS,
     DEFAULT_MAX_TOKENS,
     DEFAULT_MAX_CONTEXT,
@@ -52,6 +53,7 @@ def parser():
 def configuration(a):
     return dict(
         checkpoint=checkpoint_identity(a.checkpoint),
+        bn_policy=BN_POLICY,
         model=str(a.model.resolve()) if a.model else None,
         point_weights=str(a.point_weights.resolve()) if a.point_weights else None,
         max_actions=a.max_actions,

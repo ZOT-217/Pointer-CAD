@@ -6,6 +6,7 @@ from torch import nn
 from pcad_extended.candidates.native_inputs import key_string
 from pcad_extended.candidates.native_inputs import NativeInputCache
 from pcad_extended.networks.batchnorm import SurfaceInputBatchNorm
+from pcad_extended.networks.spatial import body_attributes, curve_attributes
 from pcad_extended.representation.grammar import BANK_KINDS
 
 
@@ -56,8 +57,6 @@ class GeometryEncoder(nn.Module):
         )
 
     def _curve(self, values):
-        if len(values) == 1:
-            return self.curve(torch.cat((values, values), 0))[:1]
         return self.curve(values)
 
     def parameters_embedding(self, values, kind=0, roles=()):
@@ -88,6 +87,7 @@ class GeometryEncoder(nn.Module):
         import dgl
 
         prepared = self.prepare(root, snapshot) if prepared is None else prepared
+        spatial = getattr(self, "spatial", None)
         embeddings = {}
         for owner, raw in zip(snapshot["owners"], prepared.owners):
             meta = raw.metadata
@@ -99,63 +99,82 @@ class GeometryEncoder(nn.Module):
             graph = dgl.graph(
                 (raw.src, raw.dst), num_nodes=len(faces), device=faces.device
             )
-            face = (
-                self.surface(torch.cat((faces, faces), 0))[:1]
-                if len(faces) == 1
-                else self.surface(faces)
-            )
-            edge = (
-                self._curve(torch.cat((edges, edges), 0))
-                if len(edges)
-                else face.new_empty((0, 128))
-            )
+            face = self.surface(faces)
             if len(edges):
+                # One physical edge has two directed arcs, not two BN samples.
+                if len(edges) == 1:
+                    edge = self._curve(edges).expand(2, -1)
+                else:
+                    edge = self._curve(torch.cat((edges, edges), 0))
                 edge = self.fuse(graph, edge)
-            # Existing GNN BatchNorm needs two rows for a singleton graph.
-            if len(faces) == 1:
-                graph = dgl.batch([graph, graph])
-                ge, gf = self.graph(
-                    graph, torch.cat((face, face), 0), torch.cat((edge, edge), 0)
-                )
-                gf = gf[:1]
-                ge = ge[: len(edge)]
             else:
-                ge, gf = self.graph(graph, face, edge)
+                edge = face.new_empty((0, 128))
+            ge, gf = self.graph(graph, face, edge)
             ff = self.face_projection(torch.cat((face, gf), -1))
             ee = self.edge_projection(torch.cat((edge, ge), -1))[: len(edges)]
-            for k, v in zip(meta["keys"][0], ff):
-                embeddings[key_string(k)] = v
-            for k, v in zip(meta["keys"][1], ee):
-                embeddings[key_string(k)] = v
+            body = self.body_projection(torch.cat((ff.mean(0), ff.max(0).values)))
             if len(loose):
                 ll = self._curve(loose)
                 context = gf.mean(0).expand(len(ll), -1)
-                for k, v in zip(
-                    meta["keys"][2], self.edge_projection(torch.cat((ll, context), -1))
-                ):
-                    embeddings[key_string(k)] = v
-            # Complete 128D Face/GNN vectors, no 128→64 slicing.
-            embeddings[("BODY", owner["owner"], 0)] = self.body_projection(
-                torch.cat((ff.mean(0), ff.max(0).values))
-            )
+                ee = torch.cat((ee, self.edge_projection(torch.cat((ll, context), -1))))
+            if spatial is not None:
+                fa, ea, ba = body_attributes(faces, edges, loose)
+                ff = spatial("FACE", ff, fa)
+                if ea is not None:
+                    ee = spatial("EDGE", ee, ea)
+                body = spatial("BODY", body, ba[0])
+            for k, v in zip(meta["keys"][0], ff, strict=True):
+                embeddings[key_string(k)] = v
+            for k, v in zip(meta["keys"][1] + meta["keys"][2], ee, strict=True):
+                embeddings[key_string(k)] = v
+            embeddings[("BODY", owner["owner"], 0)] = body
         if snapshot["profiles"] or snapshot["references"]:
             names = prepared.declared_names
-            curve_embeddings = (
-                self._curve(self._tensor(prepared.declared_curves)) if names else None
-            )
-            curves = dict(zip(names, curve_embeddings)) if names else {}
+            samples = self._tensor(prepared.declared_curves) if names else None
+            raw = dict(zip(names, samples)) if names else {}
+            curves = {}
+            if spatial is not None:
+                # Later sketches must not change the normalization of earlier ones.
+                for group in snapshot["sketch_groups"]:
+                    group_names = []
+                    for owner_id in group:
+                        if owner_id in snapshot["profiles"]:
+                            for loop in snapshot["profiles"][owner_id]["loops"]:
+                                group_names.extend(loop["curves"])
+                        elif owner_id in raw:
+                            group_names.append(owner_id)
+                    if group_names:
+                        features = self._curve(
+                            torch.stack([raw[k] for k in group_names])
+                        )
+                        curves.update(zip(group_names, features))
+            elif names:
+                curves = dict(zip(names, self._curve(samples)))
             for pid, p in snapshot["profiles"].items():
                 loops = []
-                for l in p["loops"]:
-                    pooled = torch.stack([curves[n] for n in l["curves"]]).mean(0)
+                for loop in p["loops"]:
+                    pooled = torch.stack([curves[n] for n in loop["curves"]]).mean(0)
                     loops.append(
                         self.loop_projection(
-                            torch.cat((pooled, self._tensor([float(l["outer"])])))
+                            torch.cat((pooled, self._tensor([float(loop["outer"])])))
                         )
                     )
-                embeddings[("PROFILE", pid, 0)] = self.profile_projection(
-                    torch.cat((torch.stack(loops).mean(0), self._tensor(p["frame"])))
-                )
+                if spatial is None:
+                    feature = self.profile_projection(
+                        torch.cat(
+                            (torch.stack(loops).mean(0), self._tensor(p["frame"]))
+                        )
+                    )
+                else:
+                    points = torch.cat(
+                        [
+                            raw[name][:, :3]
+                            for loop in p["loops"]
+                            for name in loop["curves"]
+                        ]
+                    )
+                    feature = spatial.profile(loops, p, points)
+                embeddings[("PROFILE", pid, 0)] = feature
             for rid, r in snapshot["references"].items():
                 if "curve" in r:
                     v = (
@@ -178,5 +197,12 @@ class GeometryEncoder(nn.Module):
                     v = self.parameters_embedding(
                         r["parameters"], 0 if r["type"] == "Point3D" else 1, r["roles"]
                     )
+                if spatial is not None:
+                    attrs = (
+                        curve_attributes(raw[r["curve"]][None])[0]
+                        if "curve" in r
+                        else self._tensor(r["parameters"])
+                    )
+                    v = spatial.reference(r, v, attrs)
                 embeddings[("SKETCH_REFERENCE", rid, 0)] = v
         return embeddings

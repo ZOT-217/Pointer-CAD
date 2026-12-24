@@ -95,7 +95,9 @@ def load_pointcloud(record, *, kind="surface", required=False, supplement=True):
 class FrozenUtonia(nn.Module):
     """Only the official 0.1.2 pretrained Small preset; explicit device, no warmup."""
 
-    def __init__(self, *, weights=None, device="cpu", grid_size_m=0.001):
+    def __init__(
+        self, *, weights=None, device="cpu", grid_size_m=0.001, relative_grid=None
+    ):
         super().__init__()
         from importlib.metadata import version
 
@@ -106,6 +108,11 @@ class FrozenUtonia(nn.Module):
         if not math.isfinite(grid_size_m) or grid_size_m <= 0:
             raise ValueError("grid_size_m must be positive and finite")
         self.grid_size_m = grid_size_m
+        if relative_grid is not None and (
+            not math.isfinite(relative_grid) or relative_grid <= 0
+        ):
+            raise ValueError("relative_grid must be positive and finite")
+        self.relative_grid = relative_grid
         self.model = (
             ptv3.load(
                 "utonia_small",
@@ -126,11 +133,16 @@ class FrozenUtonia(nn.Module):
     def forward(self, cloud: PointCloud):
         self.model.eval()
         coord, color, normal = cloud.tensors(next(self.model.parameters()).device)
+        encoder_coord = coord
+        grid = self.grid_size_m
+        if self.relative_grid is not None:
+            encoder_coord = normalize_utonia_coord(coord)
+            grid = self.relative_grid
         features = self.model.embed(
-            coord,
+            encoder_coord,
             color,
             normal,
-            grid_size=self.grid_size_m,
+            grid_size=grid,
             scale=1.0,
             center=False,
             pick="first",
@@ -146,6 +158,29 @@ class FrozenUtonia(nn.Module):
         return features.detach().clone(), coord
 
 
+def normalize_utonia_coord(coord):
+    """Isotropic normalization followed by XY box centering and Z flooring."""
+    centered = coord - coord.mean(0)
+    radius = centered.norm(dim=1).max()
+    unit = centered * (2.0 / radius.clamp_min(torch.finfo(coord.dtype).tiny))
+    low, high = unit.amin(0), unit.amax(0)
+    offset = torch.stack(((low[0] + high[0]) / 2, (low[1] + high[1]) / 2, low[2]))
+    return unit - offset
+
+
+@torch.no_grad()
+def fps_indices(xyz, center, count):
+    """Return up to count anchors on lexicographically ordered unique XYZ."""
+    chosen = torch.empty(min(count, len(xyz)), dtype=torch.long, device=xyz.device)
+    distance = torch.full((len(xyz),), torch.inf, device=xyz.device)
+    index = ((xyz - center) ** 2).sum(1).argmax()
+    for i in range(len(chosen)):
+        chosen[i] = index
+        distance = torch.minimum(distance, ((xyz - xyz[index]) ** 2).sum(1))
+        index = distance.argmax()
+    return chosen
+
+
 @dataclass
 class PointTokens:
     embeddings: torch.Tensor  # [B,128,H], including masked zeros
@@ -153,7 +188,7 @@ class PointTokens:
 
 
 @torch.no_grad()
-def spatial_reduce(features, coord, count=128):
+def spatial_reduce(features, coord, count=128, *, anchor_features=False):
     """Deterministic FPS anchors + local Voronoi means, never one global mean.
 
     Lexicographic unique coordinates fix tie order. Repeated coordinates are
@@ -175,25 +210,22 @@ def spatial_reduce(features, coord, count=128):
     values = features.new_zeros((len(xyz), features.shape[1]))
     values.index_add_(0, inverse, features)
     values /= repeats[:, None]
-    k = min(count, len(xyz))
     # Sorted accumulation avoids input-order roundoff changing FPS tie breaks.
     center = ((xyz.double() * repeats[:, None]).sum(0) / len(coord)).to(coord.dtype)
-    chosen = torch.empty(k, dtype=torch.long, device=coord.device)
-    distance = torch.full((len(xyz),), torch.inf, device=coord.device)
-    index = ((xyz - center) ** 2).sum(1).argmax()
-    for i in range(k):
-        chosen[i] = index
-        distance = torch.minimum(distance, ((xyz - xyz[index]) ** 2).sum(1))
-        index = distance.argmax()
+    chosen = fps_indices(xyz, center, count)
+    k = len(chosen)
     # Squared distances avoid cdist's cancellation-prone matrix identity.
     assignment = ((xyz[:, None, :] - xyz[chosen][None, :, :]) ** 2).sum(-1).argmin(1)
     pooled = features.new_zeros((count, features.shape[1]))
     geometry = coord.new_zeros((count, 12))
     mask = torch.arange(count, device=coord.device) < k
     extent = coord.amax(0) - coord.amin(0)
+    if anchor_features:
+        pooled[:k] = values[chosen]
     for i in range(k):
         local = assignment == i
-        pooled[i] = values[local].mean(0)
+        if not anchor_features:
+            pooled[i] = values[local].mean(0)
         points = xyz[local]
         geometry[i] = torch.cat(
             (points.mean(0), points.amax(0) - points.amin(0), center, extent)

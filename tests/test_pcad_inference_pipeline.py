@@ -110,10 +110,10 @@ def test_live_rollout_exports_step_stl_in_source_mm(tmp_path):
     loaded = cq.importers.importStep(data["step"]).val()
     expected = state.context.bodies[bodies[0]].BoundingBox()
     actual = loaded.BoundingBox()
-    assert actual.xmin == pytest.approx(expected.xmin * 10 + 10, abs=1e-5)
-    assert actual.ymin == pytest.approx(expected.ymin * 10 + 20, abs=1e-5)
-    assert actual.zmin == pytest.approx(expected.zmin * 10 + 30, abs=1e-5)
-    assert actual.xlen == pytest.approx(expected.xlen * 10, abs=1e-5)
+    assert actual.xmin == pytest.approx(expected.xmin / 100 + 10, abs=1e-5)
+    assert actual.ymin == pytest.approx(expected.ymin / 100 + 20, abs=1e-5)
+    assert actual.zmin == pytest.approx(expected.zmin / 100 + 30, abs=1e-5)
+    assert actual.xlen == pytest.approx(expected.xlen / 100, abs=1e-5)
     assert Path(data["stl"]).stat().st_size > 100
     assert len((tmp_path / "generated/events.jsonl").read_text().splitlines()) == 3
 
@@ -140,7 +140,7 @@ def test_failure_preserves_partial_geometry_and_never_counts_as_completion(tmp_p
 
 def test_current_checkpoint_roundtrip_does_not_add_modality(tmp_path):
     from pcad_extended.networks.checkpoint import inference_payload
-    from tests.test_pcad_inference_cache import setup_model
+    from test_pcad_inference_cache import setup_model
 
     model, _, _ = setup_model()
     config = dict(
@@ -162,13 +162,14 @@ def test_current_checkpoint_roundtrip_does_not_add_modality(tmp_path):
             "pcad_extended.networks.model.build_model", return_value=restored
         ) as build,
         patch(
-            "pcad_extended.networks.qwen35.load_processor",
+            "cad_backbones.qwen35.load_processor",
             return_value=object(),
         ),
     ):
         loaded, _, meta = load_checkpoint(cfg, "cpu")
         assert meta["global_step"] == 31481 and meta["modality"] == "image"
         assert build.call_args.kwargs["gradient_checkpointing"] is False
+        assert meta["bn_policy"] == "current_geometry_statistics"
         assert not loaded.training
         for name, v in saved["model"].items():
             torch.testing.assert_close(loaded.state_dict()[name], v)
@@ -278,3 +279,28 @@ def test_idle_shards_and_changed_resume_selection(tmp_path):
             resume=True,
             loader=forbidden,
         )
+
+
+def test_live_native_matches_offline_for_lines_and_circles(tmp_path):
+    import cadquery as cq
+    import numpy as np
+    from pcad_extended.candidates.brep_sampling import sample_owner
+    from pcad_extended.execution.state import State
+    from pcad_extended.inference.rollout import write_live_snapshot
+
+    shape = cq.Workplane("XY").box(24, 16, 8).faces(">Z").workplane().hole(6).val()
+    body = "body_000001"
+    transform = {"center": [0.003, 0.001, -0.002], "scale": 20.0}
+    sample_owner(shape, body, transform, tmp_path / "offline")
+    state = State(global_transform=transform, active_bodies=(body,))
+    state.context.bodies[body] = shape.translate((-3, -1, 2)).scale(20)
+    state.body_graph[body] = ("terminal", ())
+    snap = write_live_snapshot(state, tmp_path)
+    block = snap["owners"][0]["block"]
+    with (
+        np.load(tmp_path / "offline.npz") as a,
+        np.load(tmp_path / f"{block}.npz") as b,
+    ):
+        for name in ("face_features", "edge_features", "loose_edge_features"):
+            np.testing.assert_allclose(a[name], b[name], atol=1e-5, rtol=1e-5)
+        assert len(a["edge_features"]) and len(a["loose_edge_features"])

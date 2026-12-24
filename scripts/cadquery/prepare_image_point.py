@@ -6,8 +6,8 @@ import hashlib
 import json
 from pathlib import Path
 
-from cadquery_baseline.data.programs import key, write_json
-from cadquery_baseline.data.records import supplement_record
+from cadquery_baseline.data.records import record_key, supplement_record
+from cadquery_baseline.run_io import file_sha256, write_json
 
 
 def main():
@@ -50,7 +50,7 @@ def main():
         "weights": args.weights,
         "weights_sha256": "3d7afb731771556ebdf20abd1b6a1f022d9b9f105db8446f5eff02037f7fceb9",
         "supplement": str(args.supplement),
-        "supplement_sha256": hashlib.sha256(args.supplement.read_bytes()).hexdigest(),
+        "supplement_sha256": file_sha256(args.supplement),
     }
     config["pointcloud"] = pc
     counts, samples, hashes = {}, {}, {}
@@ -75,7 +75,7 @@ def main():
                     count["surface"] += present
                     count["missing"] += not present
                     cohorts["with_point" if present else "without_point"].append(
-                        key(row)
+                        record_key(row)
                     )
                     if present and group not in samples:
                         samples[group] = row
@@ -83,7 +83,7 @@ def main():
                         missing.write(
                             json.dumps(
                                 {
-                                    "key": key(row),
+                                    "key": record_key(row),
                                     "source": row["source"],
                                     "split": split,
                                     "handling": "image_only_no_point_slots",

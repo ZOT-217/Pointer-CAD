@@ -5,6 +5,7 @@ import tempfile
 import unittest
 from pathlib import Path
 from collections import Counter
+from unittest.mock import patch
 import numpy as np
 from cadquery2crs.crs.validation import document_v07_from_dict
 from pcad_extended.build.compile import compile_record
@@ -78,6 +79,35 @@ class RegenerationTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "prepared_crs_sample_required"):
                 compile_record({"assets": {}}, output)
             self.assertFalse(output.exists())
+
+    def test_numeric_overflow_is_rejected_before_native(self):
+        state = extrude(sketch(State()))
+        state, _, _ = run(
+            T(
+                "sm",
+                bodies=[key_dict(state.bank("BODY")[0])],
+                plane=PLANE,
+                combine="<no>",
+            ),
+            state,
+        )
+        source = document(state, list(state.active_bodies))
+        # Moving the mirror origin along its X axis leaves the plane unchanged,
+        # but pushes that explicitly encoded coordinate outside the grid.
+        source["features"]["mirror_000001"]["mirror_plane"]["origin"]["x"] += 1
+        with (
+            tempfile.TemporaryDirectory() as tmp,
+            patch("pcad_extended.build.compile.replay_source_prefixes") as replay,
+        ):
+            root = Path(tmp)
+            with self.assertRaisesRegex(ValueError, "out_of_range:plane_origin_x:"):
+                self.compile(source, root)
+            replay.assert_not_called()
+            build = root / "outputs/data/builds"
+            stages = json.loads((build / "stages.json").read_text())
+            self.assertEqual(stages["stage"], "numeric_precheck")
+            self.assertFalse(stages["native"])
+            self.assertFalse((build / "native").exists())
 
     def test_recorded_cq_fillet_produces_edge_pointer_targets(self):
         import cadquery2crs as cq

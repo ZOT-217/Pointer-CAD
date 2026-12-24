@@ -287,6 +287,8 @@ def main():
                 "evaluation outputs must be new; the same generations can be evaluated to another directory"
             )
         cohort = c.records(args.index)
+        if any(not row.get("complete_history") for row in cohort):
+            raise ValueError("Expected a complete record")
         predictions = c.load_generations(args.generations, cohort)
         cached = {}
         if args.reuse_execution_from:

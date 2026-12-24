@@ -1,9 +1,10 @@
 """Strict overlay metadata gate before allocating training models."""
 
-import argparse, json
+import argparse
+import json
 from pathlib import Path
-from pcad_extended.training.data import FinalRelease
-from pcad_extended.training.train import validate_config
+from cad_mllm_workspace_paths import local_path, relocate_paths
+from pcad_extended.training.train import checked_training_release, validate_config
 
 
 def main():
@@ -11,11 +12,9 @@ def main():
     p.add_argument("--config", type=Path, required=True)
     p.add_argument("--metadata-only", action="store_true")
     a = p.parse_args()
-    c = json.loads(a.config.read_text())
+    c = relocate_paths(json.loads(Path(local_path(a.config)).read_text()))
     validate_config(c)
-    release = FinalRelease(
-        c["release_root"], c["training_indexes"], use_point=bool(c.get("point_weights"))
-    )
+    release = checked_training_release(c)
     print(
         json.dumps(
             {

@@ -9,9 +9,11 @@ import torch
 
 from cadquery_baseline.data import programs as data
 from cadquery_baseline.conditioning import image_point
+from cadquery_baseline.data.records import record_key
+from cadquery_baseline.run_io import write_json
 from cadquery_baseline.training.distributed import rng_state, restore_rng
 from cadquery_baseline.model import build, load_adapter
-from pcad_extended.networks import qwen35 as backbone
+from cad_backbones import qwen35 as backbone
 
 
 def main():
@@ -50,7 +52,7 @@ def main():
         batches.append(batch)
         evidence.append(
             {
-                "key": data.key(row),
+                "key": record_key(row),
                 **stats,
                 "points": len(batch["point_coord"]),
                 "bbox_extent_m": (
@@ -182,7 +184,7 @@ def main():
         "seconds": time.monotonic() - start,
         "full_training_launched": False,
     }
-    data.write_json(args.output / "result.json", report)
+    write_json(args.output / "result.json", report)
     print(json.dumps(report), flush=True)
 
 

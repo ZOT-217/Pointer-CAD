@@ -18,9 +18,9 @@ def export_bodies(state, bodies, output, *, partial=False):
         or not np.isfinite(center).all()
     ):
         raise ValueError("invalid_inverse_transform")
-    # Model = (source_metres - center) * scale. STEP/STL viewers use mm.
+    # The CRS executor already multiplied dimensionless model lengths by 1000.
     shapes = [
-        state.context.bodies[b].scale(1000.0 / scale).translate(tuple(center * 1000.0))
+        state.context.bodies[b].scale(1.0 / scale).translate(tuple(center * 1000.0))
         for b in bodies
     ]
     if not shapes:
@@ -36,7 +36,7 @@ def export_bodies(state, bodies, output, *, partial=False):
         partial=partial,
         bodies=list(bodies),
         units="CAD_WORLD_MM",
-        inverse="source_mm = (model / scale + center) * 1000",
+        inverse="source_mm = kernel_mm / scale + center_metres * 1000",
         valid_brep=all(s.isValid() for s in shapes),
         solids=len(compound.Solids()),
         volume_mm3=compound.Volume(),

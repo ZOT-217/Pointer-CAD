@@ -7,7 +7,6 @@ import json
 import math
 from pathlib import Path
 from cad_mllm_assets import read_bytes, read_json
-from cadquery_baseline.data.records import iter_records
 
 VERSION = "cad-oneshot-eval-v1"
 ADVANCED = (
@@ -45,9 +44,8 @@ def partition(row, count):
 
 
 def json_rows(path):
-    return [
-        json.loads(line) for line in Path(path).read_text().splitlines() if line.strip()
-    ]
+    with Path(path).open(encoding="utf-8") as stream:
+        return [json.loads(line) for line in stream if line.strip()]
 
 
 def unique(rows):
@@ -61,7 +59,7 @@ def unique(rows):
 
 
 def records(path):
-    rows = list(iter_records(path))
+    rows = json_rows(path)
     unique(rows)
     return rows
 

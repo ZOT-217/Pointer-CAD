@@ -15,11 +15,17 @@ import numpy as np
 import torch
 from pcad_extended import VERSION, CONTRACT
 from pcad_extended.networks.model import build_model
-from pcad_extended.representation.grammar import VOCABULARY
+from pcad_extended.representation.grammar import TOKEN_ID, VOCABULARY
 from pcad_extended.networks.checkpoint import inference_payload, load_model_state
 from pcad_extended.training.data import FinalRelease, Actions
+from pcad_extended.training.monitor import LiveMonitor
+from pcad_extended.training.validation_metrics import (
+    ValidationMetrics,
+    module_gradients,
+)
 from pcad_extended.training.sampling import (
     action_blocks,
+    smoke_pairs,
     record_action_order,
     fixed_validation_actions,
     SAMPLER,
@@ -37,7 +43,20 @@ from pcad_extended.training.distributed import (
     restore_rng,
     audit_gradients,
 )
-from pcad_extended.networks.qwen35 import load_processor
+from cad_backbones.qwen35 import load_processor
+
+
+def checked_training_release(c):
+    release = FinalRelease(
+        c["release_root"], c["training_indexes"], use_point=bool(c.get("point_weights"))
+    )
+    for split in ("train", "val"):
+        if not release.rows[split]:
+            raise ValueError("empty_training_split:" + split)
+    smoke_pairs(
+        release.rows["train"], json.loads(Path(c["smoke_selection"]).read_text())
+    )
+    return release
 
 
 def validate_config(c):
@@ -81,6 +100,9 @@ def validate_config(c):
         or c.get("full_validation") != "each_epoch"
     ):
         raise ValueError("fixed_monitor_plus_full_epoch_validation_required")
+    interval = c.get("full_validation_every", 0)
+    if type(interval) is not int or interval < 0 or interval % c["validation_every"]:
+        raise ValueError("full_validation_every must be a multiple of validation_every")
     if len(VOCABULARY) != 1120:
         raise ValueError("code_vocabulary_mismatch")
     if c.get("require_local_assets"):
@@ -126,6 +148,18 @@ def validate(model, corpus, d, *, actions=None, on_skip=None):
     started = time.monotonic()
     model.eval()
     sums = [0.0] * 8
+    # Numerator/denominator pairs, reduced across ranks before division.
+    groups = {
+        name: [0.0, 0.0]
+        for name in (
+            "action_name_accuracy",
+            "post_body_nonterminal_accuracy",
+            "true_end_recall",
+            "premature_end_rate",
+            "eligible_depth_loss",
+        )
+    }
+    diagnostics = ValidationMetrics()
     skipped = 0
     try:
         for ri, ai in actions[d.rank :: d.world]:
@@ -148,6 +182,24 @@ def validate(model, corpus, d, *, actions=None, on_skip=None):
                 m["pointer_events"],
             ]
             sums = [a + b for a, b in zip(sums, values)]
+            _, payload, snapshot, _ = item
+            diagnostics.add(payload["value_ids"], bool(snapshot["active_bodies"]), m)
+            target = payload["value_ids"][0]
+            pred = m["first_prediction"]
+            end = TOKEN_ID["<em>"]
+            observations = (
+                (True, pred == target),
+                (target != end and bool(snapshot["active_bodies"]), pred == target),
+                (target == end, pred == end),
+                (target != end, pred == end),
+                (m["depth_eligible"], m["depth_loss"]),
+            )
+            for pair, (eligible, value) in zip(
+                groups.values(), observations, strict=True
+            ):
+                if eligible:
+                    pair[0] += float(value)
+                    pair[1] += 1
     except Exception as exc:
         error = repr(exc)
     else:
@@ -159,11 +211,22 @@ def validate(model, corpus, d, *, actions=None, on_skip=None):
     if any(errors):
         raise RuntimeError("validation_failed:" + str(errors))
     sums = d.sum(sums)
+    reduced = iter(d.sum([v for pair in groups.values() for v in pair]))
+    breakdown = {}
+    for name in groups:
+        total, count = next(reduced), int(next(reduced))
+        breakdown[name] = {
+            "sum": total,
+            "count": count,
+            "mean": total / count if count else None,
+        }
+    breakdown.update(diagnostics.reduce(d))
     skipped = int(d.sum([skipped])[0])
     if not sums[3]:
         raise FloatingPointError("nonfinite validation: no usable actions")
     return {
         "kind": "teacher_forced_validation",
+        "breakdown": breakdown,
         "scope": scope,
         "actions": int(sums[3]),
         "scheduled_actions": len(actions),
@@ -196,6 +259,12 @@ def main():
         default=0,
         help="Isolated bounded benchmark; never a formal-training time limit",
     )
+    p.add_argument(
+        "--stop-after-update",
+        type=int,
+        default=0,
+        help="Stop at an absolute training update and write a resumable checkpoint",
+    )
     a = p.parse_args()
     a.config = Path(local_path(a.config))
     a.output = Path(local_path(a.output))
@@ -207,8 +276,13 @@ def main():
         raise ValueError("smoke_or_benchmark_is_fresh_only")
     if a.benchmark_updates < 0 or (a.smoke and a.benchmark_updates):
         raise ValueError("invalid_benchmark")
+    if a.stop_after_update < 0 or (
+        a.stop_after_update and (a.smoke or a.benchmark_updates)
+    ):
+        p.error("--stop-after-update applies only to formal training")
     d = Distributed()
     log = None
+    dashboard = None
     last_item = None
     try:
         if d.world != c["world_size"]:
@@ -222,13 +296,7 @@ def main():
             a.output.mkdir(parents=True, exist_ok=True)
 
         d.on_zero(prepare)
-        release = d.checked(
-            lambda: FinalRelease(
-                c["release_root"],
-                c["training_indexes"],
-                use_point=bool(c.get("point_weights")),
-            )
-        )
+        release = d.checked(lambda: checked_training_release(c))
 
         def code_identity():
             revision = os.environ.get("PCAD_CODE_COMMIT")
@@ -250,6 +318,9 @@ def main():
             return revision
 
         code_commit = d.checked(code_identity)
+        from cadquery2crs.pipeline.producer import producer_identity
+
+        producer = d.checked(lambda: producer_identity(model=True))
         torch.manual_seed(c["seed"])
         np.random.seed(c["seed"])
         random.seed(c["seed"])
@@ -263,6 +334,8 @@ def main():
             else None
         )
         if saved:
+            if saved.get("producer") != producer:
+                raise ValueError("resume_producer_mismatch_requires_fresh_run")
             if (
                 saved["training"]["data_fingerprint"] != release.fingerprint
                 or saved["training"]["world"] != d.world
@@ -296,6 +369,9 @@ def main():
                 d.device,
                 point_weights=c.get("point_weights"),
                 native_bf16=c["native_bf16"],
+                action_history=c.get("action_history", False),
+                entity_prefix=c.get("entity_prefix", False),
+                depth_weight=c.get("depth_weight", 0.0),
                 require_fast_path=c["require_fast_path"],
             )
         )
@@ -334,7 +410,10 @@ def main():
         )
         processor = load_processor(c["model"])
         options = dict(
-            conditioning_encoder=model.encode_conditioning, use_point=use_point
+            conditioning_encoder=model.encode_conditioning,
+            use_point=use_point,
+            action_history=c.get("action_history", False),
+            entity_prefix=c.get("entity_prefix", False),
         )
         train = Actions(
             release, "train", processor, d.device, c["max_action_tokens"], **options
@@ -386,6 +465,8 @@ def main():
                 cursor / 16
             ):
                 raise ValueError("resume_exposure_accounting_mismatch")
+        if d.rank == 0 and not a.smoke and not a.benchmark_updates:
+            dashboard = LiveMonitor(a.output, step if a.resume else None)
         train_module = ActionLossModule(model, collect_metrics=a.smoke)
         wrapped = d.wrap(train_module, unused=True)
         batch_policy = ActionBatchPolicy(
@@ -414,6 +495,8 @@ def main():
             def write():
                 log.write(json.dumps(row) + "\n")
                 log.flush()
+                if dashboard is not None:
+                    dashboard.emit(row)
                 print(json.dumps(row), flush=True)
 
             d.on_zero(write)
@@ -499,6 +582,7 @@ def main():
                     optimizer=optimizer.state_dict(),
                     scheduler=None,
                     code_commit=code_commit,
+                    producer=producer,
                     training={
                         "world": d.world,
                         "data_fingerprint": release.fingerprint,
@@ -553,6 +637,7 @@ def main():
             "resume": str(a.resume) if a.resume else None,
             "smoke": a.smoke,
             "benchmark_updates": a.benchmark_updates,
+            "stop_after_update": a.stop_after_update,
             "runtime": runtime,
             "trainable_parameters": {
                 g["name"]: sum(p.numel() for p in g["params"]) for g in groups
@@ -572,6 +657,10 @@ def main():
         start = time.monotonic()
         stopped = False
         grad_totals = {g["name"]: 0.0 for g in groups}
+        full_interval = c.get("full_validation_every", 0)
+        if a.resume and full_interval and step and step % full_interval == 0:
+            evaluate()
+            evaluate(full=True)
         if a.resume and epoch > 0 and cursor == 0:
             evaluate(
                 full=True
@@ -585,13 +674,9 @@ def main():
                     key=lambda x: train.rows[x[0]]["action_lengths"][x[1]],
                 )
                 selected = [longest]
-                for example in json.loads(Path(c["smoke_selection"]).read_text()):
-                    ri = next(
-                        i
-                        for i, row in enumerate(train.rows)
-                        if row["record_key"] == example["record_key"]
-                    )
-                    pair = (ri, example["action"])
+                for pair in smoke_pairs(
+                    train.rows, json.loads(Path(c["smoke_selection"]).read_text())
+                ):
                     if pair not in selected:
                         selected.append(pair)
                 order = selected + [x for x in order if x not in selected]
@@ -602,6 +687,7 @@ def main():
                     stop_requested
                     or (a.smoke and step >= 2)
                     or (a.benchmark_updates and step >= a.benchmark_updates)
+                    or (a.stop_after_update and step >= a.stop_after_update)
                 ):
                     stopped = True
                     break
@@ -734,6 +820,9 @@ def main():
                         "optimizer_applied": update["optimizer_applied"],
                         "gradient_recovery": update.get("gradient_recovery", False),
                         "gradient_norm": update["gradient_norm"],
+                        "module_gradients": module_gradients(model)
+                        if d.rank == 0 and step % c["validation_every"] == 0
+                        else {},
                         "gradient_groups": norms,
                         "gradient_audit": audit,
                         "learning_rates": {
@@ -752,6 +841,8 @@ def main():
                     and step % c["validation_every"] == 0
                 ):
                     evaluate()
+                    if full_interval and step % full_interval == 0:
+                        evaluate(full=True)
             if not stopped:
                 epoch += 1
                 cursor = 0
@@ -768,7 +859,18 @@ def main():
                     evaluate(full=True)
         if last_checkpoint != (step, epoch, cursor):
             checkpoint()
-        if a.smoke and (step != 2 or any(v <= 0 for v in grad_totals.values())):
+        if (
+            a.smoke
+            and c.get("entity_prefix")
+            and (skipped or empty_updates or seen != 32)
+        ):
+            raise ValueError(
+                f"incomplete_round4_smoke:{seen=}:{skipped=}:{empty_updates=}"
+            )
+        if a.smoke and (
+            step != 2
+            or any(not math.isfinite(v) or v <= 0 for v in grad_totals.values())
+        ):
             raise ValueError(
                 "smoke_incomplete_or_missing_gradient_groups:" + str(grad_totals)
             )
@@ -828,6 +930,8 @@ def main():
         )
         raise
     finally:
+        if dashboard is not None:
+            dashboard.close()
         if log:
             log.close()
         d.close()

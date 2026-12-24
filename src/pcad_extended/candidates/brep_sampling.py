@@ -11,7 +11,7 @@ from pcad_extended.candidates.native import ARRAY_NAMES
 from pcad_extended.execution.state import State, key_dict
 
 
-def sample_owner(shape, body, global_transform, destination):
+def sample_owner(shape, body, global_transform, destination, *, in_model_frame=False):
     """Sample one previously unavailable owner and express it in the global frame."""
     state = State()
     state.context.bodies[body] = shape
@@ -24,8 +24,11 @@ def sample_owner(shape, body, global_transform, destination):
     norm = prepared["normalization"]
     old_center = np.array(norm.movement)
     old_scale = 1 / norm.scale
-    new_center = np.array(global_transform["center"])
-    new_scale = global_transform["scale"]
+    # Live shapes already have model coordinates. OCC still parameterizes every
+    # line by arc length, so its unit D1 needs the original training scale.
+    new_center = np.zeros(3) if in_model_frame else np.array(global_transform["center"])
+    new_scale = 1.0 if in_model_frame else global_transform["scale"]
+    line_d1_scale = global_transform["scale"] / 1000
     ratio = new_scale / old_scale
     arrays = {}
     for name in ARRAY_NAMES:
@@ -44,7 +47,7 @@ def sample_owner(shape, body, global_transform, destination):
                     if key_dict(c) == k
                 )
                 a[i, :, 9:12] *= (
-                    new_scale / 1000 if c.geometry["type"] == "Line3D" else ratio
+                    line_d1_scale if c.geometry["type"] == "Line3D" else ratio
                 )
         arrays[name] = a
     metadata = {

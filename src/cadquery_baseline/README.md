@@ -4,12 +4,13 @@ Train and generate complete CadQuery programs from eight views, with optional su
 
 | Read | Responsibility |
 | --- | --- |
-| `model.py` | Build Qwen3.5 and its LoRA adapters, add the point wrapper when enabled, and load adapter weights. |
-| `data/records.py` | Read complete release records and resolve optional point locators. Asset bytes come from the Pipeline's `cad_mllm_assets` reader. |
+| `model.py` | Build the model using [`cad_backbones/qwen35.py`](../cad_backbones/qwen35.py), add the point wrapper when enabled, and load adapter weights. |
+| `data/records.py` | Identify and read complete release records and resolve optional point locators. Asset bytes come from the Pipeline's `cad_mllm_assets` reader. |
 | `data/programs.py` | Read the eight views, build the prompt, and tokenize the target program. |
+| `run_io.py` | Write run metadata and compute file digests for input and checkpoint checks. |
 | `conditioning/` | `pointcloud_encoder.py` embeds points. `image_point.py` inserts the embeddings into the Qwen sequence. |
 | `training/` | `train.py` runs training and resume. `distributed.py` supplies DDP and sampling. `validation.py` reports held-out token loss. |
-| `inference/` | `generate.py` uses the modality stored in the checkpoint. `generate_parallel.py` handles two-GPU point generation and shard resume. |
+| `inference/` | `generate.py` uses the modality stored in the checkpoint. `generate_parallel.py` handles parallel point generation and shard resume. Set `gpu_count` in the deployment configuration to select the number of workers. The default is two. |
 
 Use `scripts/run_cadquery.sh -m cadquery_baseline.inference.generate` for image checkpoints and the same module through `scripts/run_cadquery_image_point.sh` for Image+Point checkpoints. The latter uses the Utonia environment. For an indexed record, get point locators from the index. For a single example, pass `--images` with `--pointcloud` when using an Image+Point checkpoint. The training and parallel inference launchers take an explicit experiment configuration.
 

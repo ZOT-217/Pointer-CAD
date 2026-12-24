@@ -7,13 +7,12 @@ merging, mRoPE, masks, causal loss and the hybrid generation cache.
 
 from contextlib import contextmanager
 from functools import lru_cache
-from pathlib import Path
-import hashlib
 
 import torch
 from torch import nn
 
 from cadquery_baseline.data.records import supplement_record
+from cadquery_baseline.run_io import file_sha256
 from cadquery_baseline.conditioning.pointcloud_encoder import (
     FrozenUtonia,
     PointCloud,
@@ -31,7 +30,7 @@ def enabled(config):
 
 @lru_cache(maxsize=4)
 def verify_supplement(path, expected):
-    if hashlib.sha256(Path(path).read_bytes()).hexdigest() != expected:
+    if file_sha256(path) != expected:
         raise ValueError("point-cloud supplement changed")
 
 
@@ -142,11 +141,15 @@ class ImagePointModel(nn.Module):
             "frame": "CAD_WORLD_M",
             "center": False,
             "scale": 1.0,
-            "reduction": "deterministic_fps_voronoi",
             "encoder_package": "point-transformer-v3==0.1.2",
         }.items():
             if pc.get(field) != expected:
                 raise ValueError(f"unsupported point configuration: {field}")
+        if pc.get("reduction") not in {
+            "deterministic_fps_voronoi",
+            "deterministic_fps_anchor",
+        }:
+            raise ValueError("unsupported point feature reduction")
         excluded = {
             qwen.config.image_token_id,
             qwen.config.video_token_id,
@@ -158,14 +161,17 @@ class ImagePointModel(nn.Module):
             or not 0 <= pc["accounting_token_id"] < qwen.config.text_config.vocab_size
         ):
             raise ValueError("point accounting ID must be an existing ordinary token")
-        if not 1 <= pc["tokens"] <= 128:
-            raise ValueError("point token budget must be in [1,128]")
+        if not 1 <= pc["tokens"] <= 512:
+            raise ValueError("point token budget must be in [1,512]")
         device = qwen.get_input_embeddings().weight.device
         # Preserve baseline LoRA initialization/RNG; new modules have their own seed.
         with torch.random.fork_rng(devices=[]):
             torch.manual_seed(config["seed"])
             encoder = FrozenUtonia(
-                weights=pc["weights"], device="cpu", grid_size_m=pc["grid_size_m"]
+                weights=pc["weights"],
+                device="cpu",
+                grid_size_m=pc["grid_size_m"],
+                relative_grid=pc.get("relative_grid"),
             )
             self.pointcloud = PointCloudConditioner(
                 encoder,
@@ -192,7 +198,13 @@ class ImagePointModel(nn.Module):
         features, xyz = self.pointcloud.encoder(PointCloud(coord, color, normal))
         if features.shape[1] != self.pointcloud.feature_dim:
             raise ValueError("pretrained encoder width differs from measured config")
-        pooled, geometry, mask = spatial_reduce(features, xyz, count)
+        pooled, geometry, mask = spatial_reduce(
+            features,
+            xyz,
+            count,
+            anchor_features=self.point_config["reduction"]
+            == "deterministic_fps_anchor",
+        )
         if not mask.all():
             raise ValueError("point slots must all be occupied")
         parameter = self.pointcloud.feature_projector[1].weight

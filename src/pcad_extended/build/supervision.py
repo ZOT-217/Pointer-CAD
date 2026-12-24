@@ -8,13 +8,40 @@ from pathlib import Path
 from cadquery2crs.crs.contexts import ValidationContext
 from pcad_extended import VERSION, CONTRACT
 from pcad_extended.build.snapshots import dump
-from pcad_extended.representation.normalization import normalize
 from pcad_extended.candidates.native import FrozenState
 from pcad_extended.execution.lowering import Lowerer
 from cadquery2crs.crs.features import REGISTRY as HANDLERS
 from pcad_extended.execution.datum_frame import validate_feature
-from pcad_extended.representation.encoder import Encoder
-from pcad_extended.representation.grammar import encode, parse, tokens_from_ids
+from pcad_extended.representation.encoder import Encoder, key
+from pcad_extended.representation.grammar import (
+    FIELD_KINDS,
+    N,
+    emit,
+    encode,
+    parse,
+    tokens_from_ids,
+)
+
+
+class _NumericPrecheckEncoder(Encoder):
+    def body_candidate(self, path, kind):
+        # A temporary typed key preserves the pointer branch (e.g. pface).
+        # It is unique per use and never written or used for supervision.
+        bank = "FACE" if kind == "PLANE" else FIELD_KINDS.get(kind, (kind,))[0]
+        return key(bank, path)
+
+
+def check_numeric_ranges(normalized, normalization):
+    """Check numeric slots without resolving candidates or building supervision."""
+    encoder = _NumericPrecheckEncoder(normalized, normalization, {})
+    for entry in normalized["sequence"]:
+        try:
+            tree = encoder.action(entry["feature"])
+            emit(N("Action"), tree, [], {})
+        except ValueError as exc:
+            if str(exc).startswith(("out_of_range:", "nonfinite:")):
+                raise
+            # Leave other representation errors to the ordinary compile path.
 
 
 def _validate_action_on_source_state(
@@ -56,11 +83,12 @@ def _validate_action_on_source_state(
     validation.bodies.update({o["body"]: fid for o in original.get("body_outputs", [])})
 
 
-def compile_supervision(row, source, pruning, bindings, native, destination):
+def compile_supervision(
+    row, source, pruning, bindings, native, destination, *, normalized, normalization
+):
     """Compile one admitted record against its saved source states."""
     native = Path(native)
     destination = Path(destination)
-    normalized, normalization = normalize(source)
     dump(destination / "normalization.json", normalization)
     encoder = Encoder(normalized, normalization, dict(selections=bindings))
     actions = []
@@ -101,6 +129,7 @@ def compile_supervision(row, source, pruning, bindings, native, destination):
             split=row["split"],
             identity=row["identity"],
             normalization=normalization,
+            **({"variant_id": row["variant_id"]} if "variant_id" in row else {}),
             pruning=pruning,
             crs="pruned-crs.json",
             actions=actions,

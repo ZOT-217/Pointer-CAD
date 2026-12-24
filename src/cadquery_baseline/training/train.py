@@ -9,17 +9,14 @@ import time
 from pathlib import Path
 import numpy as np
 import torch
-from cadquery_baseline.data.programs import (
-    encode,
-    key,
-    write_json,
-    write_jsonl,
-    digest,
-)
-from cadquery_baseline.data.records import iter_records
-from pcad_extended.networks import qwen35 as backbone
+from cad_backbones import qwen35 as backbone
 from cadquery_baseline.conditioning import image_point
+from cadquery_baseline.data.programs import encode
+from cadquery_baseline.data.records import iter_records, record_key
 from cadquery_baseline.model import FORMAT, build, load_adapter, phase
+from cadquery_baseline.run_io import file_sha256, write_json, write_jsonl
+from cadquery_baseline.training.epochs import ProgramEpochs
+from cadquery_baseline.training.program_loss import ProgramLoss
 from cadquery_baseline.training.distributed import (
     Distributed,
     balanced_block,
@@ -60,18 +57,23 @@ def train(args, config, d):
     ):
         raise ValueError("Full training requires final published v3 complete.json")
 
+    sampler = config.get("sampler", "source_balanced")
+    if sampler not in ("source_balanced", "record_shuffle_v1"):
+        raise ValueError(f"Unknown sampler: {sampler}")
+    exhaustive = sampler == "record_shuffle_v1"
+
     def read_indexes():
         train = list(iter_records(config["train_index"]))
         val = list(iter_records(config["val_index"]))
         if len(train) != config["expected_train_records"]:
             raise ValueError("Train count mismatch")
-        if len(set(map(key, train))) != len(train) or set(map(key, train)) & set(
-            map(key, val)
-        ):
+        if len(set(map(record_key, train))) != len(train) or set(
+            map(record_key, train)
+        ) & set(map(record_key, val)):
             raise ValueError("record overlap/duplicates")
         for field in ["group_key", "lineage_key"]:
-            if {(r["source"], r[field]) for r in train} & {
-                (r["source"], r[field]) for r in val
+            if {(r["source"], r[field]) for r in train if r[field]} & {
+                (r["source"], r[field]) for r in val if r[field]
             }:
                 raise ValueError(f"{field} leakage")
         if config.get("requires_published_release") and any(
@@ -86,27 +88,29 @@ def train(args, config, d):
     # Optional exact exposure budget; legacy configs retain their original loop.
     epochs = config.get("epochs")
     if epochs is not None and (type(epochs) is not int or epochs <= 0):
-        raise ValueError(
-            "epochs must be a positive integer of source-balanced exposure equivalents"
-        )
+        raise ValueError("epochs must be a positive integer")
     planned_draws = (
         len(train_rows) * epochs
         if epochs is not None
         else config["updates"] * global_batch
     )
-    if (planned_draws + global_batch - 1) // global_batch != config["updates"]:
-        raise ValueError(
-            "updates must equal ceil(exact exposure budget / global_batch)"
-        )
-    hashes = {
-        s: digest(Path(config[s + "_index"]).read_bytes()) for s in ["train", "val"]
-    }
+    plan = (
+        ProgramEpochs(train_rows, config["seed"], global_batch, epochs)
+        if exhaustive
+        else None
+    )
+    updates = (
+        plan.updates if plan else (planned_draws + global_batch - 1) // global_batch
+    )
+    if updates != config["updates"]:
+        raise ValueError("updates do not match sampler schedule")
+    hashes = {s: file_sha256(config[s + "_index"]) for s in ["train", "val"]}
     if any(h != hashes for h in d.gather(hashes)):
         raise ValueError("ranks see different indexes")
-    if image_point.enabled(config) and any(
+    if (image_point.enabled(config) or config.get("release_receipt")) and any(
         hashes[s] != config["release_receipt"][s]["sha256"] for s in hashes
     ):
-        raise ValueError("Image+PC must use the completed baseline index bytes")
+        raise ValueError("Index digest differs from release receipt")
     torch.manual_seed(config["seed"])
     random.seed(config["seed"])
     np.random.seed(config["seed"])
@@ -123,12 +127,19 @@ def train(args, config, d):
         for r in (train_rows + val)[d.rank :: d.world]:
             try:
                 batch, stats = encode_record(processor, r)
-                cached[key(r)] = batch
+                cached[record_key(r)] = batch
                 lengths.append(
-                    {"key": key(r), "source": r["source"], "split": r["split"], **stats}
+                    {
+                        "key": record_key(r),
+                        "source": r["source"],
+                        "split": r["split"],
+                        **stats,
+                    }
                 )
             except Exception as exc:
-                failures.append({"key": key(r), "rank": d.rank, "error": repr(exc)})
+                failures.append(
+                    {"key": record_key(r), "rank": d.rank, "error": repr(exc)}
+                )
         lengths = [x for part in d.gather(lengths) for x in part]
         failures = [x for part in d.gather(failures) for x in part]
         d.on_zero(
@@ -144,19 +155,27 @@ def train(args, config, d):
             args.output / "sampling.json",
             {
                 "source_counts": counts,
-                "source_probability": {s: 1 / len(counts) for s in counts},
+                "source_probability": {
+                    s: n / len(train_rows) if exhaustive else 1 / len(counts)
+                    for s, n in counts.items()
+                },
                 "record_probability": {
-                    s: 1 / (len(counts) * n) for s, n in counts.items()
+                    s: 1 / len(train_rows) if exhaustive else 1 / (len(counts) * n)
+                    for s, n in counts.items()
                 },
                 "global_batch": global_batch,
                 "records_per_rank": accumulation,
                 "world_size": d.world,
                 "loss": "mean of per-record program-token CE over global batch",
-                "draws": "uniform source; uniform records without replacement within source/global block; replacement across updates",
+                "draws": "shuffle each record once per epoch"
+                if exhaustive
+                else "uniform source; uniform records without replacement within source/global block; replacement across updates",
                 "planned_updates": config["updates"],
                 "planned_global_record_draws": planned_draws,
                 "epochs": epochs,
-                "epoch_definition": "source-balanced record-count exposure equivalents; not exhaustive passes",
+                "epoch_definition": "one complete pass, including partial final batch"
+                if exhaustive
+                else "source-balanced record-count exposure equivalents; not exhaustive passes",
                 "index_sha256": hashes,
             },
         )
@@ -201,6 +220,8 @@ def train(args, config, d):
             image_point.enabled(config) or image_point.enabled(saved["config"])
         ) and saved["config"].get("pointcloud") != config.get("pointcloud"):
             raise ValueError("resume pointcloud configuration differs")
+        if saved["config"].get("sampler", "source_balanced") != sampler:
+            raise ValueError("resume sampler differs")
         if saved["config"].get("epochs") != epochs:
             raise ValueError("resume exact exposure budget differs")
         d.checked(lambda: load_adapter(model, saved))
@@ -208,14 +229,14 @@ def train(args, config, d):
         step = saved["step"]
         tokens = saved["program_tokens"]
         draw_counts.update(saved["draw_counts"])
-        if epochs is not None and sum(draw_counts.values()) != min(
-            step * global_batch, planned_draws
+        if epochs is not None and sum(draw_counts.values()) != (
+            plan.draws(step) if plan else min(step * global_batch, planned_draws)
         ):
             raise ValueError("resume exposure count differs from sampler cursor")
         resume_rng = saved["rng_by_rank"][d.rank]
         del saved
     phase("ddp_wrap_start")
-    wrapped = d.wrap(model)
+    wrapped = d.wrap(ProgramLoss(model, image_only=not image_point.enabled(config)))
     phase("ddp_wrap_done")
     # DDP construction broadcasts parameters; restore local RNG only afterwards.
     if resume_rng:
@@ -226,13 +247,17 @@ def train(args, config, d):
         np.random.seed(config["seed"] + d.rank)
 
     def batch_for(row):
-        value = cached.get(key(row))
+        value = cached.get(record_key(row))
         if value is None:
             value = encode_record(processor, row)[0]
         return {k: v.to(d.device) for k, v in value.items()}
 
     def evaluate_loss(tag):
-        return distributed_evaluate_loss(model, val, batch_for, d, args.output, tag)
+        state = rng_state(d.device)
+        try:
+            return distributed_evaluate_loss(model, val, batch_for, d, args.output, tag)
+        finally:
+            restore_rng(state, d.device)
 
     def checkpoint():
         states = d.gather(rng_state(d.device))
@@ -303,11 +328,14 @@ def train(args, config, d):
         while step < config["updates"]:
             if d.any(time.monotonic() - train_start > config["budget_seconds"]):
                 break
-            actual_batch = min(global_batch, planned_draws - step * global_batch)
-            # Preserve the old full-block draw stream, including its final prefix.
-            block = balanced_block(groups, config["seed"], step, global_batch)[
-                :actual_batch
-            ]
+            if plan:
+                block = plan.block(step)
+            else:
+                remaining = planned_draws - step * global_batch
+                block = balanced_block(groups, config["seed"], step, global_batch)[
+                    :remaining
+                ]
+            actual_batch = len(block)
             microsteps = (actual_batch + d.world - 1) // d.world
             indices = [
                 block[i] if i < actual_batch else None
@@ -335,7 +363,7 @@ def train(args, config, d):
                     )
                     raise
                 with d.no_sync(wrapped, micro == microsteps - 1):
-                    loss = wrapped(**b, use_cache=False).loss
+                    loss = wrapped(**b)
                     if d.any(not bool(torch.isfinite(loss))):
                         raise FloatingPointError("nonfinite loss")
                     # Keep full batches bit-for-bit on the original loss path.
@@ -351,7 +379,7 @@ def train(args, config, d):
                     local_tokens += n
                     local_rows.append(
                         {
-                            "key": key(row),
+                            "key": record_key(row),
                             "source": row["source"],
                             "rank": d.rank,
                             "program_tokens": n,
@@ -405,8 +433,13 @@ def train(args, config, d):
                 print(json.dumps(metric), flush=True)
 
             d.on_zero(emit)
-            if step % config["save_every"] == 0:
+            epoch_end = plan is not None and step % plan.steps == 0
+            if step < config["updates"] and (
+                epoch_end or step % config["save_every"] == 0
+            ):
                 checkpoint()
+            if epoch_end and step < config["updates"] and config.get("evaluate", True):
+                evaluate_loss(f"epoch-{step // plan.steps:02d}")
         checkpoint()
         training_seconds = time.monotonic() - train_start
         after = (

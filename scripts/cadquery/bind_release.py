@@ -3,8 +3,8 @@
 import argparse
 import json
 from pathlib import Path
-from cadquery_baseline.data.programs import key, digest, write_json
-from cadquery_baseline.data.records import iter_records
+from cadquery_baseline.data.records import iter_records, record_key
+from cadquery_baseline.run_io import file_sha256, write_json
 
 
 def main():
@@ -27,7 +27,9 @@ def main():
             .read_text()
             .splitlines()
         ]
-        if len(rows) != count or {key(r) for r in rows} != {key(r) for r in original}:
+        if len(rows) != count or {record_key(r) for r in rows} != {
+            record_key(r) for r in original
+        }:
             raise ValueError(f"{split} membership changed")
         for r in rows:
             if r.get("publication_status") == "v3_staged_not_published":
@@ -39,7 +41,7 @@ def main():
         receipt[split] = {
             "path": str(index),
             "records": count,
-            "sha256": digest(index.read_bytes()),
+            "sha256": file_sha256(index),
         }
     config = json.loads(args.template.read_text())
     config.update(

@@ -1,9 +1,8 @@
-"""Two independent GPU generation shards; never invoke CAD execution or evaluation."""
+"""Run independent GPU generation shards and merge results in canonical order."""
 
 import argparse
 from collections import Counter
 import fcntl
-import hashlib
 import json
 import os
 from pathlib import Path
@@ -13,12 +12,7 @@ import sys
 import time
 
 
-def sha(path):
-    h = hashlib.sha256()
-    with Path(path).open("rb") as f:
-        for b in iter(lambda: f.read(8 << 20), b""):
-            h.update(b)
-    return h.hexdigest()
+from cadquery_baseline.run_io import file_sha256
 
 
 def put(path, value, *, immutable=False):
@@ -58,9 +52,9 @@ def prepare(config, output):
     ]
     if any(k not in config for k in required):
         raise ValueError("incomplete deployment configuration")
-    if sha(config["index"]) != config["index_sha256"]:
+    if file_sha256(config["index"]) != config["index_sha256"]:
         raise ValueError("canonical cohort hash mismatch")
-    if sha(config["checkpoint"]) != config["checkpoint_sha256"]:
+    if file_sha256(config["checkpoint"]) != config["checkpoint_sha256"]:
         raise ValueError("final checkpoint hash mismatch")
     source = rows(config["index"])
     keys = [record_key(r) for r in source]
@@ -68,6 +62,9 @@ def prepare(config, output):
         keys
     ):
         raise ValueError("cohort count/identity mismatch")
+    gpu_count = config.get("gpu_count", 2)
+    if type(gpu_count) is not int or not 1 <= gpu_count <= len(keys):
+        raise ValueError("gpu_count must be an integer between 1 and the cohort size")
     sanitized = []
     for r in source:
         assets = r["assets"]
@@ -85,8 +82,8 @@ def prepare(config, output):
     put(output / "deployment.json", config, immutable=True)
     put(output / "selected_keys.json", keys, immutable=True)
     sizes = []
-    for i in range(2):
-        shard = sanitized[i::2]
+    for i in range(gpu_count):
+        shard = sanitized[i::gpu_count]
         path = output / f"inputs/shard-{i}.jsonl"
         path.parent.mkdir(exist_ok=True)
         data = "".join(json.dumps(r, ensure_ascii=False) + "\n" for r in shard)
@@ -100,7 +97,7 @@ def prepare(config, output):
         {
             "records": len(keys),
             "shard_records": sizes,
-            "partition": "original_order_index_modulo_2",
+            "partition": f"original_order_index_modulo_{gpu_count}",
             "index_sha256": config["index_sha256"],
             "generation_inputs": [
                 "eight_rgb_views",
@@ -117,12 +114,14 @@ def prepare(config, output):
 def merge(output, keys):
     """Merge exact shard cohorts in original order; retain failed generations."""
     output = Path(output).resolve()
+    config = json.loads((output / "deployment.json").read_text())
+    gpu_count = config.get("gpu_count", 2)
     found = {}
-    for i in range(2):
+    for i in range(gpu_count):
         d = output / f"shard-{i}"
         summary = json.loads((d / "summary.json").read_text())
         actual = rows(d / "generations.jsonl")
-        expected = keys[i::2]
+        expected = keys[i::gpu_count]
         if (
             not summary.get("all_records_attempted")
             or [r["key"] for r in actual] != expected
@@ -159,7 +158,6 @@ def merge(output, keys):
     tmp = merged / "generations.jsonl.partial"
     tmp.write_text("".join(json.dumps(r, ensure_ascii=False) + "\n" for r in ordered))
     tmp.replace(merged / "generations.jsonl")
-    config = json.loads((output / "deployment.json").read_text())
     summary = {
         "records": len(ordered),
         "completed": sum(r["completed"] for r in ordered),
@@ -179,26 +177,32 @@ def merge(output, keys):
 def launch(config, output, resume):
     import torch
 
-    if torch.cuda.device_count() < 2:
+    gpu_count = config.get("gpu_count", 2)
+    detected = torch.cuda.device_count()
+    if detected < gpu_count:
         raise RuntimeError(
-            f"two visible allocated GPUs required; found {torch.cuda.device_count()}"
+            f"{gpu_count} visible allocated GPUs required; found {detected}"
         )
     visible = os.environ.get("CUDA_VISIBLE_DEVICES")
-    ids = visible.split(",") if visible else ["0", "1"]
-    if len(ids) < 2 or len(set(ids[:2])) != 2:
-        raise RuntimeError("two distinct visible GPUs required")
+    ids = (
+        visible.split(",")[:gpu_count]
+        if visible
+        else [str(index) for index in range(gpu_count)]
+    )
+    if len(set(ids)) != gpu_count:
+        raise RuntimeError(f"{gpu_count} distinct visible GPUs required")
     info = [
         {
             "logical_index": i,
             "name": torch.cuda.get_device_properties(i).name,
             "total_memory_bytes": torch.cuda.get_device_properties(i).total_memory,
         }
-        for i in range(2)
+        for i in range(gpu_count)
     ]
     put(output / f"gpu-allocation-{time.time_ns()}.json", info)
     children, handles = [], []
     try:
-        for i in range(2):
+        for i in range(gpu_count):
             env = dict(os.environ, CUDA_VISIBLE_DEVICES=ids[i])
             args = [
                 sys.executable,
@@ -281,7 +285,7 @@ def main():
                 json.dumps(
                     {
                         "prepared": len(keys),
-                        "shards": 2,
+                        "shards": config.get("gpu_count", 2),
                         "generation_started": False,
                         "evaluation_run": False,
                     }

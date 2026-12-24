@@ -229,6 +229,7 @@ def test_current_sequence_guard_accepts_old_20748_plus_point_tokens(tmp_path):
     payload = {"value_ids": [1] * 20000, "snapshot": "snapshot.json"}
     row = {"record_key": "sample-54578", "actions": 1, "action_lengths": [20000, 1]}
     corpus = Actions.__new__(Actions)
+    corpus.action_history = False
     corpus.max_length = 20992
     corpus.rows = [row]
     corpus.cached = (

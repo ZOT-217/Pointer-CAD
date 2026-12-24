@@ -52,6 +52,24 @@ def record(root, seed=0):
     return snapshot
 
 
+def test_only_in_memory_face_curvature_is_limited(tmp_path):
+    root = tmp_path / "record"
+    snapshot = record(root)
+    path = root / "body.npz"
+    with np.load(path) as archive:
+        arrays = dict(archive)
+    faces = arrays["face_features"]
+    faces[0, 0, :3, 6] = [-1e17, 42, 1e17]
+    np.savez(path, **arrays)
+    owner = NativeInputCache().prepare(root, snapshot).owners[0]
+    expected = faces.copy()
+    expected[..., 6] = np.clip(expected[..., 6], -1e8, 1e8)
+    np.testing.assert_array_equal(owner.faces.numpy(), expected)
+    np.testing.assert_array_equal(owner.edges.numpy(), arrays["edge_features"])
+    with np.load(path) as archive:
+        np.testing.assert_array_equal(archive["face_features"], faces)
+
+
 def test_record_switch_lru_and_oversized_inputs_keep_inflight_values(tmp_path):
     a, b = tmp_path / "a", tmp_path / "b"
     sa = record(a)
@@ -172,3 +190,82 @@ def test_checkpoint_backward_does_no_io_and_matches_bn_gradients_and_resume(tmp_
     restored_optimizer.step()
     for name, value in geometry.state_dict().items():
         torch.testing.assert_close(value, restored.state_dict()[name], rtol=0, atol=0)
+
+
+@torch.no_grad()
+def test_geometry_eval_matches_training_despite_unrelated_rank_buffers(tmp_path):
+    torch.manual_seed(31)
+    root = tmp_path / "part"
+    snapshot = record(root)
+    geometry = GeometryEncoder().train()
+    expected = geometry(root, snapshot)
+    # Mimic a checkpoint saved after other parts on another rank.
+    for name, value in geometry.named_buffers():
+        if name.endswith("running_mean"):
+            value.fill_(17)
+        elif name.endswith("running_var"):
+            value.fill_(0.03)
+    saved = {k: v.clone() for k, v in geometry.named_buffers()}
+    geometry.eval()
+    actual = geometry(root, snapshot)
+    assert actual.keys() == expected.keys()
+    for key, value in actual.items():
+        torch.testing.assert_close(value, expected[key], atol=1e-5, rtol=1e-5)
+    for name, value in geometry.named_buffers():
+        assert torch.equal(value, saved[name])
+
+
+@torch.no_grad()
+def test_geometry_eval_single_face_no_adjacency_and_single_curve(tmp_path):
+    root = tmp_path / "single"
+    snapshot = record(root)
+    metadata = json.loads((root / "body.json").read_text())
+    face = metadata["keys"][0][:1]
+    metadata.update(face_adjacency=[], keys=[face, [], []])
+    (root / "body.json").write_text(json.dumps(metadata))
+    snapshot.update(candidate_banks={"FACE": face}, profiles={}, references={})
+    np.savez(
+        root / "body.npz",
+        face_features=np.ones((1, 8, 8, 8), dtype="float32"),
+        edge_features=np.empty((0, 8, 12), dtype="float32"),
+        loose_edge_features=np.empty((0, 8, 12), dtype="float32"),
+    )
+    geometry = GeometryEncoder().eval()
+    outputs = geometry(root, snapshot)
+    assert {k[0] for k in outputs} == {"FACE", "BODY"}
+    assert all(torch.isfinite(v).all() for v in outputs.values())
+    curve = geometry._curve(torch.ones(1, 8, 12))
+    assert curve.shape == (1, 128) and torch.isfinite(curve).all()
+
+
+def test_single_curve_keeps_geometry_and_input_gradient():
+    torch.manual_seed(93)
+    geometry = GeometryEncoder().train()
+    curve = torch.randn(1, 32, 12, requires_grad=True)
+    output = geometry._curve(curve)
+    output.square().mean().backward()
+    assert torch.isfinite(curve.grad).all() and curve.grad.norm() > 1e-6
+    geometry.eval()
+    with torch.no_grad():
+        torch.testing.assert_close(geometry._curve(curve), output)
+        shifted = curve.clone()
+        shifted[:, :, 0] += 0.25
+        assert not torch.allclose(output, geometry._curve(shifted), atol=1e-4)
+
+
+def test_single_physical_graph_edge_is_not_two_independent_samples(tmp_path):
+    from dataclasses import replace
+
+    torch.manual_seed(97)
+    root = tmp_path / "pair"
+    snapshot = record(root)
+    geometry = GeometryEncoder().eval()
+    raw = geometry.prepare(root, snapshot)
+    owner = raw.owners[0]
+    shifted = owner.edges.clone()
+    shifted[:, :, 0] += 0.5
+    new = replace(raw, owners=(replace(owner, edges=shifted),))
+    key = ("EDGE", "body_000001", 0)
+    before = geometry(root, snapshot, prepared=raw)[key]
+    after = geometry(root, snapshot, prepared=new)[key]
+    assert (after - before).abs().max() > 1e-4

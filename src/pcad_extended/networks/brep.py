@@ -2,7 +2,8 @@ import torch
 from torch import nn
 import torch.nn.functional as F
 from dgl.nn.pytorch.conv import NNConv
-from dgl.nn.pytorch.glob import MaxPooling
+
+from pcad_extended.networks.batchnorm import GeometryBatchNorm1d, GeometryBatchNorm2d
 
 
 def _conv1d(in_channels, out_channels, kernel_size=3, padding=0, bias=False):
@@ -27,7 +28,7 @@ def _conv1d(in_channels, out_channels, kernel_size=3, padding=0, bias=False):
             padding=padding,
             bias=bias,
         ),
-        nn.BatchNorm1d(out_channels),
+        GeometryBatchNorm1d(out_channels),
         nn.LeakyReLU(),
     )
 
@@ -54,7 +55,7 @@ def _conv2d(in_channels, out_channels, kernel_size, padding=0, bias=False):
             padding=padding,
             bias=bias,
         ),
-        nn.BatchNorm2d(out_channels),
+        GeometryBatchNorm2d(out_channels),
         nn.LeakyReLU(),
     )
 
@@ -62,7 +63,7 @@ def _conv2d(in_channels, out_channels, kernel_size, padding=0, bias=False):
 def _fc(in_features, out_features, bias=False):
     return nn.Sequential(
         nn.Linear(in_features, out_features, bias=bias),
-        nn.BatchNorm1d(out_features),
+        GeometryBatchNorm1d(out_features),
         nn.LeakyReLU(),
     )
 
@@ -102,7 +103,7 @@ class _MLP(nn.Module):
             self.linears.append(nn.Linear(hidden_dim, output_dim))
 
             for layer in range(num_layers - 1):
-                self.batch_norms.append(nn.BatchNorm1d((hidden_dim)))
+                self.batch_norms.append(GeometryBatchNorm1d(hidden_dim))
 
     def forward(self, x):
         if self.linear_or_not:
@@ -123,6 +124,9 @@ class Fuse(nn.Module):
         src, dst = graph.edges()
         reverse_eids = graph.edge_ids(dst, src)
         combined_feats = efeats + efeats[reverse_eids]
+        # A single undirected edge yields two identical fused rows.
+        if graph.num_edges() == 2:
+            return self.fc(combined_feats[:1]).expand(2, -1).contiguous()
         return self.fc(combined_feats)
 
 
@@ -242,7 +246,7 @@ class _EdgeConv(nn.Module):
         super(_EdgeConv, self).__init__()
         self.proj = _MLP(1, node_feats, hidden_mlp_dim, edge_feats)
         self.mlp = _MLP(num_mlp_layers, edge_feats, hidden_mlp_dim, out_feats)
-        self.batchnorm = nn.BatchNorm1d(out_feats)
+        self.batchnorm = GeometryBatchNorm1d(out_feats)
         self.eps = torch.nn.Parameter(torch.FloatTensor([0.0]))
 
         self.mha = torch.nn.MultiheadAttention(
@@ -300,7 +304,7 @@ class _NodeConv(nn.Module):
             residual=True,
             bias=False,
         )
-        self.batchnorm = nn.BatchNorm1d(out_feats)
+        self.batchnorm = GeometryBatchNorm1d(out_feats)
         self.mlp = _MLP(num_mlp_layers, node_feats, hidden_mlp_dim, out_feats)
         self.eps = torch.nn.Parameter(torch.FloatTensor([0.0]))
 
@@ -391,10 +395,10 @@ class _NonLinearDecoder(nn.Module):
         """
         super().__init__()
         self.linear1 = nn.Linear(input_dim, 512, bias=False)
-        self.bn1 = nn.BatchNorm1d(512)
+        self.bn1 = GeometryBatchNorm1d(512)
         self.dp1 = nn.Dropout(p=dropout)
         self.linear2 = nn.Linear(512, 256, bias=False)
-        self.bn2 = nn.BatchNorm1d(256)
+        self.bn2 = GeometryBatchNorm1d(256)
         self.dp2 = nn.Dropout(p=dropout)
         self.linear3 = nn.Linear(256, num_classes)
 
@@ -498,23 +502,6 @@ class UVNetEmbedder(nn.Module):
         Returns:
             torch.tensor: Logits (total_nodes_in_batch x num_classes)
         """
-        # A valid face-only BRep can have no face-adjacency edges. Duplicate a
-        # singleton face for BatchNorm's current-batch statistics, as the CRS
-        # loose-curve path already does; keep only the original graph outputs.
-        if (
-            batched_graph.num_nodes() == 1
-            and not batched_graph.num_edges()
-            and self.surf_encoder.fc[1].training
-        ):
-            import dgl
-
-            count = len(batched_graph.batch_num_nodes())
-            outputs = self.forward(
-                dgl.batch([batched_graph, batched_graph]),
-                return_pointer_context=return_pointer_context,
-            )
-            return tuple(group[:count] for group in outputs)
-
         input_crv_feat = batched_graph.edata["x"]
         input_srf_feat = batched_graph.ndata["x"]
 

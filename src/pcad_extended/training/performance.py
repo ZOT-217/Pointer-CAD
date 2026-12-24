@@ -39,7 +39,9 @@ def action_size(item):
     # Bank keys are already materialized metadata. Counting all typed candidates
     # is conservative relative to the old face/edge/loose-edge guard.
     return (
-        inputs["input_ids"].shape[1] + len(payload["value_ids"]),
+        inputs["input_ids"].shape[1]
+        + snapshot.get("extra_tokens", len(snapshot.get("action_history", ())))
+        + len(payload["value_ids"]),
         sum(len(bank) for bank in snapshot["candidate_banks"].values()),
     )
 

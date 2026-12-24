@@ -2,12 +2,18 @@
 
 import json
 
+from cadquery2crs.cq_assets.storage import sha256_file
 from cadquery2crs.pipeline.unit_runner import SPLITS, membership_key
 from pcad_extended import CONTRACT
 
 
 def write_training_indexes(output, retained, conditioning):
     """Write an explicit training cohort using the configured conditioning locators."""
+    revisions = {
+        r.get("normalization_version", "sketch-full-circle-v1") for r in retained
+    }
+    if len(revisions) > 1:
+        raise ValueError("mixed_normalization_versions")
     indexes = output / "training-ready"
     indexes.mkdir()
     required = (
@@ -30,4 +36,10 @@ def write_training_indexes(output, retained, conditioning):
             construction_actions=sum(r["actions"] for r in ready),
             supervised_actions=sum(len(r["action_lengths"]) for r in ready),
         )
-    return dict(contract=CONTRACT, conditioning=conditioning, counts=counts)
+    return dict(
+        contract=CONTRACT,
+        conditioning=conditioning,
+        counts=counts,
+        index_sha256={s: sha256_file(indexes / f"{s}_records.jsonl") for s in SPLITS},
+        normalization_version=next(iter(revisions), None),
+    )

@@ -7,7 +7,7 @@ import time
 import torch
 
 from cadquery_baseline.conditioning import image_point
-from pcad_extended.networks import qwen35 as backbone
+from cad_backbones import qwen35 as backbone
 
 FORMAT = "exp3-oneshot-ddp-v2"
 

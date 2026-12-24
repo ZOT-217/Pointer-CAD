@@ -42,3 +42,9 @@ ss pface[FACE pointer] direction origin_a origin_b offset rotation scale profile
 - NURBS degree仍为离散label；零alias不涉及非角度槽位。未添加pointer mask或新grammar token。
 
 关键角精确不等于任意关系无损：359.9°仍可落到360°，.1°仍可落到0；坐标、尺度、相切和临界厚度问题未由本次解决。所有新supervision/build/checkpoint使用当前CONTRACT；旧发布数据不改写、不改标记冒充兼容。既有membership、record和checkpoint入口依CONTRACT拒绝旧产物；直接调用裸token执行API的调用方仍须自己提供与当前版本对应的数据。
+
+Sketch normalization `sketch-arc-bounds-v2` encloses a circular profile arc using its swept interval in sketch XY. A short arc can have a center well outside the profile. The numeric vocabulary and decoder use the same v3 contract. Use one normalization revision per supervision build. Older unversioned v3 data uses the full supporting circle. The training checkpoint pins the executed Python producer and the split index fingerprints for resume.
+
+## Image conditioning: `entity_prefix=true`
+
+This optional model input does not change the strict target grammar or the stored build. `conditioning/inputs.py` uses a shared foreground crop for the eight views. `conditioning/history.py` reads only committed actions, preserving the selection order and roles. `networks/entity_prefix.py` inserts their summaries and objects, then the active B-Rep and trailing consecutive sketches, before the state slot. Historical entities remain addressable in the five pointer banks. `networks/spatial.py` adds descriptors computed from existing Native data. The training reader and live rollout build the same prefix from GT and successfully executed predictions respectively. Use a fresh base model for this architecture; legacy checkpoints default to their original prefix.

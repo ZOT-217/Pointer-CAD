@@ -3,24 +3,18 @@
 import argparse
 from collections import Counter
 import json
-import hashlib
 from pathlib import Path
 import time
 
 import torch
 from transformers import StoppingCriteria, StoppingCriteriaList
 
-from cad_mllm_assets import sha
+from cad_backbones import qwen35 as backbone
 from cadquery_baseline.conditioning import image_point
-from cadquery_baseline.data.programs import (
-    INSTRUCTION,
-    key,
-    prompt,
-    write_json,
-)
-from cadquery_baseline.data.records import iter_records
-from pcad_extended.networks import qwen35 as backbone
+from cadquery_baseline.data.programs import INSTRUCTION, prompt
+from cadquery_baseline.data.records import iter_records, record_key
 from cadquery_baseline.model import FORMAT, build, load_adapter
+from cadquery_baseline.run_io import file_sha256, write_json
 
 
 class GenerationDeadline(StoppingCriteria):
@@ -70,7 +64,7 @@ def select_records(index, *, keys_json=None, ids=None, max_records=None):
     requested_ids = set(ids or [])
     records, seen, found_ids = [], set(), set()
     for record in iter_records(index):
-        k = key(record)
+        k = record_key(record)
         if k in seen:
             raise ValueError(f"Duplicate canonical record: {k}")
         seen.add(k)
@@ -80,7 +74,7 @@ def select_records(index, *, keys_json=None, ids=None, max_records=None):
             continue
         records.append(record)
         found_ids.add(record["record_key"])
-    if wanted is not None and wanted - {key(r) for r in records}:
+    if wanted is not None and wanted - {record_key(r) for r in records}:
         raise ValueError("Selected keys absent from index")
     if requested_ids - found_ids:
         raise ValueError("Selected IDs absent from index")
@@ -157,7 +151,7 @@ class Generator:
         if pc.get("kind") != "surface":
             raise ValueError("Expected trained surface point conditioning")
         weights = Path(weights_override or pc["weights"]).resolve()
-        digest = sha(weights)
+        digest = file_sha256(weights)
         if digest != pc["weights_sha256"]:
             raise ValueError("Frozen point encoder weights differ from training")
         pc.update(weights=str(weights), supplement=None)
@@ -239,7 +233,7 @@ def resume_rows(output, records, metadata, model_path, use_point):
         raise ValueError("Resume base model differs")
     if old.get("generator_options", {}) != metadata.get("generator_options", {}):
         raise ValueError("Resume generator options differ")
-    expected_keys = [list(key(r)) for r in records]
+    expected_keys = [list(record_key(r)) for r in records]
     if json.loads((output / "selected_keys.json").read_text()) != expected_keys:
         raise ValueError("Resume cohort/order differs")
     inputs = [
@@ -329,16 +323,14 @@ def run(
     }
     if point_weights:
         metadata["generator_options"] = {"point_weights": str(point_weights)}
-    metadata["checkpoint_sha256"] = sha(checkpoint)
+    metadata["checkpoint_sha256"] = file_sha256(checkpoint)
     if index:
-        metadata["index_sha256_current"] = hashlib.sha256(
-            Path(index).read_bytes()
-        ).hexdigest()
+        metadata["index_sha256_current"] = file_sha256(index)
     rows = (
         resume_rows(output, records, metadata, model_path, use_point) if resume else []
     )
     if not resume:
-        write_json(output / "selected_keys.json", [key(r) for r in records])
+        write_json(output / "selected_keys.json", [record_key(r) for r in records])
         with (output / "inputs.jsonl").open("w") as stream:
             for record in records:
                 stream.write(json.dumps(model_inputs(record, use_point)) + "\n")
@@ -384,7 +376,7 @@ def run(
             start = time.monotonic()
             path = output / f"{i:06d}.py"
             entry = {
-                "key": key(record),
+                "key": record_key(record),
                 "source": record["source"],
                 "completed": False,
                 "program_path": str(path),

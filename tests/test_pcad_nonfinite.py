@@ -217,7 +217,13 @@ def test_validation_reports_actual_denominators():
         def forward(self, *args, **kwargs):
             loss, detail = super().forward(*args, **kwargs)
             detail.update(
-                token_correct=2, token_count=4, pointer_correct=1, pointer_events=2
+                token_correct=2,
+                token_count=4,
+                pointer_correct=1,
+                pointer_events=2,
+                first_prediction=0,
+                depth_eligible=False,
+                depth_loss=0.0,
             )
             return loss, detail
 
@@ -225,7 +231,10 @@ def test_validation_reports_actual_denominators():
         actions = [(0, 0), (0, 1), (1, 0)]
 
         def item(self, ri, ai):
-            return item(ri + ai + 1, "forward" if ai else None), 1
+            row = item(ri + ai + 1, "forward" if ai else None)
+            row[1]["value_ids"] = [0]
+            row[2]["active_bodies"] = ["b"] if ri else []
+            return row, 1
 
     class Distributed:
         device = torch.device("cpu")

@@ -20,9 +20,8 @@ def test_ordinary_inputs_preserve_batchnorm_and_gradients():
     torch.testing.assert_close(
         old.running_var.double(), new.running_var, atol=1e-7, rtol=1e-6
     )
-    old.eval()
     new.eval()
-    torch.testing.assert_close(old(x), new(x), atol=1e-6, rtol=1e-5)
+    torch.testing.assert_close(new(x), b, rtol=0, atol=0)
 
 
 def test_extreme_finite_curvature_forward_backward_and_eval():
