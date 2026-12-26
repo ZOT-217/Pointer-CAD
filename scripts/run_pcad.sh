@@ -9,8 +9,11 @@ export PYTHONDONTWRITEBYTECODE=1 OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 OPENBLAS_NU
 export PYTHONPATH="$PCAD_ROOT/src:$PCAD_ROOT:${PCAD_CRS_SRC:-$PCAD_ROOT/../CAD-MLLM-Pipeline/src}:${PYTHONPATH:-}"
 if [[ "${1:-}" == "--model" ]]; then
   shift
-  export PYTHONPATH="/mnt/afs/L202500475/runtime/model/qwen35:$PYTHONPATH"
-  export LD_LIBRARY_PATH="/root/miniconda/envs/zero2cad-rp/lib:${LD_LIBRARY_PATH:-}"
-  exec "${PCAD_PYTHON:-/root/miniconda/envs/zero2cad-rp/bin/python}" -u "$@"
+  runtime="${QWEN35_RUNTIME:-$PCAD_ROOT/../runtime/model/qwen35}"
+  if [[ -d "$runtime" ]]; then export PYTHONPATH="$runtime:$PYTHONPATH"; fi
+  if [[ -n "${PCAD_TORCH_LIB:-}" ]]; then
+    export LD_LIBRARY_PATH="$PCAD_TORCH_LIB${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+  fi
+  exec "${PCAD_PYTHON:-python}" -u "$@"
 fi
-exec /root/miniconda/envs/cadquery2crs/bin/python -u "$@"
+exec "${CAD_PYTHON:-${PCAD_PYTHON:-python}}" -u "$@"

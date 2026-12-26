@@ -159,13 +159,13 @@ def declared_arrays(profiles, references):
     metadata = {"profiles": {}, "references": {}}
     for pid, p in profiles.items():
         loops = []
-        for li, l in enumerate(p["geometry"]["loops"]):
+        for li, loop in enumerate(p["geometry"]["loops"]):
             names = []
-            for ci, g in enumerate(l["profile_curves"]):
+            for ci, g in enumerate(loop["profile_curves"]):
                 name = f"{pid}_l{li}_c{ci}"
                 arrays[name] = transform_curve_samples(sample_curve(g), p["transform"])
                 names.append(name)
-            loops.append({"outer": l["is_outer"], "curves": names})
+            loops.append({"outer": loop["is_outer"], "curves": names})
         metadata["profiles"][pid] = {
             "loops": loops,
             "frame": [

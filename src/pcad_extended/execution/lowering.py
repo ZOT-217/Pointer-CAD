@@ -136,7 +136,10 @@ class Lowerer:
         tag = tree["tag"]
         v = tree["value"]
         f = {"type": OP_NAMES[tag]}
-        refs = lambda values: [self.ref(x) for x in values]
+
+        def refs(values):
+            return [self.ref(x) for x in values]
+
         if tag == "<ss>":
             plane = self.geometry(v["plane"])
             if plane["type"] != "Plane3D":

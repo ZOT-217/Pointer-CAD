@@ -15,12 +15,12 @@ from pcad_extended.execution.datum_frame import (
     source_geometry,
     validate_feature,
 )
-from pcad_extended.execution.state import State, candidate_snapshot, key_dict
+from pcad_extended.execution.state import State, candidate_snapshot
 from pcad_extended.execution.lowering import Lowerer
 from cadquery2crs.crs.features import REGISTRY as HANDLERS
 from pcad_extended.candidates.native import FrozenState
 from pcad_extended.representation.grammar import encode, parse, tokens_from_ids
-from tests.test_pcad_extended_planes import sketch, FIELD
+from tests.test_pcad_extended_planes import sketch
 
 FRAME = {"center": [0.125, -0.25, 0.004], "scale": 44.44444444444444}
 

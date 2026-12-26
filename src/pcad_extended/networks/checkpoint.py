@@ -1,6 +1,5 @@
 """Strict trainable-state checkpoints; base and frozen point weights are references."""
 
-import torch
 from pcad_extended import VERSION, CONTRACT
 from pcad_extended.representation.grammar import VOCABULARY
 

@@ -144,7 +144,10 @@ def arc_three(start, mid, end):
 def curve(tree, dim=3, next_start=None):
     tag = tree["tag"]
     v = tree["value"]
-    p = lambda x: xyz(point(x))
+
+    def p(x):
+        return xyz(point(x))
+
     if tag == "<ln>":
         end = v["end"] if dim == 3 else next_start
         if end is None:
@@ -264,7 +267,10 @@ def curve(tree, dim=3, next_start=None):
 
 def curve_tree(g, dim=3):
     k = g["type"]
-    p = lambda field: xyz(g[field])[:dim].tolist()
+
+    def p(field):
+        return xyz(g[field])[:dim].tolist()
+
     if k == "Line3D":
         return tagged(
             "ln",

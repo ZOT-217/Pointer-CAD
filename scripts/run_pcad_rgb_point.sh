@@ -1,5 +1,4 @@
 #!/usr/bin/env bash
-# Portable runtime wrapper; override paths when staging into the PhD workspace.
 set -euo pipefail
 PCAD_ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$PCAD_ROOT"

@@ -106,7 +106,10 @@ class Encoder:
 
     def side(self, e, path):
         kind = e["type"]
-        v = lambda name: float(e[name]["value"])
+
+        def v(name):
+            return float(e[name]["value"])
+
         if kind == "AngleExtentDefinition":
             return T("ang", angle=v("angle"))
         if kind == "ToEntityExtentDefinition":
@@ -129,14 +132,19 @@ class Encoder:
         path = "$.features." + fid
         tag = next(t for t, name in OP_NAMES.items() if name == f["type"])
         v = {}
-        pointer = lambda value, field, kind: self.pointer(
-            value, path + "." + field, kind
-        )
-        refs = lambda values, field, kind: [
-            pointer(x, f"{field}[{i}]", kind) for i, x in enumerate(values)
-        ]
-        ref = lambda value, field, kind: self.reference(value, path + "." + field, kind)
-        num = lambda name: float(f[name]["value"])
+
+        def pointer(value, field, kind):
+            return self.pointer(value, path + "." + field, kind)
+
+        def refs(values, field, kind):
+            return [pointer(x, f"{field}[{i}]", kind) for i, x in enumerate(values)]
+
+        def ref(value, field, kind):
+            return self.reference(value, path + "." + field, kind)
+
+        def num(name):
+            return float(f[name]["value"])
+
         if tag == "<ss>":
             plane = self.doc["selections"][f["reference_plane"]["selection"]][
                 "geometry"
@@ -167,7 +175,7 @@ class Encoder:
                 if (
                     not profile["loops"]
                     or not profile["loops"][0]["is_outer"]
-                    or any(l["is_outer"] for l in profile["loops"][1:])
+                    or any(loop["is_outer"] for loop in profile["loops"][1:])
                 ):
                     raise ValueError("unsupported_variant:noncanonical_loop_order")
                 loops = []

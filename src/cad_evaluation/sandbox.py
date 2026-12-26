@@ -5,11 +5,12 @@ from pathlib import Path
 import shutil
 import signal
 import subprocess
+import sys
 import tempfile
 import time
 import json
 
-CAD_PYTHON = "/root/miniconda/envs/cadquery2crs/bin/python"
+CAD_PYTHON = os.environ.get("CAD_PYTHON") or sys.executable
 WORKER = Path(__file__).resolve().with_name("execute_cadquery_worker.py")
 GEOMETRY = WORKER.with_name("geometry")
 WORKER_MOUNT = "/cad_evaluation/execute_cadquery_worker.py"

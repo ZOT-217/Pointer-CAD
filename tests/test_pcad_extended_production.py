@@ -42,9 +42,10 @@ class ProductionTests(unittest.TestCase):
         # Rational evaluation commutes with the existing affine transform.
         for u, v in [(0, 0), (0.2, 0.7), (1, 1)]:
             weights = np.outer([1 - u, u], [1 - v, v]) * source["weights"]
-            evaluate = (
-                lambda p: (p * weights[..., None]).sum(axis=(0, 1)) / weights.sum()
-            )
+
+            def evaluate(p):
+                return (p * weights[..., None]).sum(axis=(0, 1)) / weights.sum()
+
             np.testing.assert_allclose(
                 evaluate(moved), (evaluate(poles) - center) * scale, atol=1e-12
             )

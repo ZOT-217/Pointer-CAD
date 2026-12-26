@@ -99,7 +99,7 @@ def U(slot, minimum=1):
     return L(P(slot), minimum, True)
 
 
-def O(label, node=None):
+def optional(label, node=None):
     return ("optional", "<" + label + ">", node)
 
 
@@ -196,11 +196,12 @@ REGISTRY = {
     "ExtrudeSide": C(
         dist=R(
             distance=Q("extrude_distance"),
-            taper=O("tap", Q("extrude_taper_angle")),
+            taper=optional("tap", Q("extrude_taper_angle")),
             direction=("optional_enum", ("<pos>", "<neg>")),
         ),
         thru=R(
-            direction=E("pos", "neg", "both"), taper=O("tap", Q("extrude_taper_angle"))
+            direction=E("pos", "neg", "both"),
+            taper=optional("tap", Q("extrude_taper_angle")),
         ),
     ),
     "RevolveSide": C(ang=R(angle=Q("revolve_angle"))),
@@ -211,7 +212,7 @@ REGISTRY["ExtrudeExtents"] = C(
     sym=R(
         marker="<dist>",
         distance=Q("extrude_distance"),
-        taper=O("tap", Q("extrude_taper_angle")),
+        taper=optional("tap", Q("extrude_taper_angle")),
     ),
 )
 REGISTRY["RevolveExtents"] = C(
@@ -232,29 +233,29 @@ REGISTRY["Action"] = C(
         combine=N("Combine"),
         start=N("Start"),
         extents=N("ExtrudeExtents"),
-        twist=O("tw", Q("twist_angle")),
-        raw=O("raw"),
+        twist=optional("tw", Q("twist_angle")),
+        raw=optional("raw"),
     ),
     sr=R(
         profiles=S("PROFILE"),
         axis=N("AxisChoice"),
         combine=N("Combine"),
         extents=N("RevolveExtents"),
-        raw=O("raw"),
+        raw=optional("raw"),
     ),
     sw=R(
         profiles=S("PROFILE"),
-        path=L(R(entity=P("PATH"), reverse=O("rev")), 1),
+        path=L(R(entity=P("PATH"), reverse=optional("rev")), 1),
         orientation=E("perp", "para"),
         transition=E("right", "round", "trf"),
         combine=N("Combine"),
-        raw=O("raw"),
+        raw=optional("raw"),
     ),
     slo=R(
         profiles=L(P("PROFILE"), 1),
         interpolation=E("smooth", "ruled"),
         combine=N("Combine"),
-        raw=O("raw"),
+        raw=optional("raw"),
     ),
     sm=R(bodies=S("BODY"), plane=N("PlaneChoice"), combine=E("yes", "no")),
     sh=R(
@@ -277,9 +278,9 @@ REGISTRY["Action"] = C(
         operation=E("join", "cut", "int"),
         targets=("boolean_list", "targets"),
         tools=("boolean_list", "tools"),
-        tolerance=O("tol", Q("boolean_tolerance")),
-        glue=O("glue"),
-        raw=O("raw"),
+        tolerance=optional("tol", Q("boolean_tolerance")),
+        glue=optional("glue"),
+        raw=optional("raw"),
     ),
     st=R(
         bodies=S("BODY"),

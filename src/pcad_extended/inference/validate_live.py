@@ -1,6 +1,7 @@
 """Bounded live Native bridge check using fixed real tokens, not a learned rollout."""
 
-import argparse, json
+import argparse
+import json
 from pathlib import Path
 import torch
 from pcad_extended.inference.rollout import rollout

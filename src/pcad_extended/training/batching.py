@@ -317,7 +317,7 @@ def action_optimizer_update(
                     group_sizes=[len(g) for g in groups],
                 )
             )
-    except Exception as exc:
+    except Exception:
         error = traceback.format_exc()
     with span(timing, "preparation_collective_wait"):
         rank_check(error, device, world_size, "action preparation")
@@ -396,7 +396,7 @@ def action_optimizer_update(
                             for row in details[-len(group) :]
                         ]
                     error = "nonfinite action loss: " + json.dumps(evidence)
-            except Exception as exc:
+            except Exception:
                 error = traceback.format_exc()
             with span(timing, "forward_collective_wait", group_index=index):
                 rank_check(error, device, world_size, "action forward")

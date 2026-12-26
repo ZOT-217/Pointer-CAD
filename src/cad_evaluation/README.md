@@ -4,12 +4,12 @@ Inference and evaluation are separate commands and phases. The CQ evaluator read
 
 ## Inference / resume
 
+Set `CHECKPOINT`, `MODEL`, `INDEX` and `OUTPUT` to absolute paths. The index is the CadQuery baseline's `test_records.jsonl`, not the PCAD training index. Use the active model environment or set `EXP3_PYTHON` to its interpreter.
+
 ```bash
 scripts/run_cadquery.sh -m cadquery_baseline.inference.generate \
-  --checkpoint /mnt/afs/L202500475/experiment/exp3-inference-20261104/checkpoint/step-003871.pt \
-  --model /mnt/afs/L202500475/outputs/model/base/Qwen3.5-2B \
-  --index /mnt/afs/L202500475/outputs/data/releases/mixed500k-v3/publication/release/indexes/test_records.jsonl \
-  --output /mnt/afs/L202500475/experiment/exp3-inference-20261104/full-test-20261104-01/generation \
+  --checkpoint "$CHECKPOINT" --model "$MODEL" \
+  --index "$INDEX" --output "$OUTPUT/generation" \
   --max-new-tokens 2048 --seconds-per-program 120 --resume
 ```
 
@@ -22,14 +22,12 @@ resume stops the invocation rather than consuming the remaining record slots.
 
 ## Offline evaluation
 
-After generation finishes, on this CCI or a separate CPU machine with the required
-runtime, saved predictions and reference assets available:
+After generation finishes, activate a dedicated CadQuery environment with Bubblewrap installed. `--cad-python` selects the isolated worker interpreter; it defaults to `CAD_PYTHON` or the current Python executable. Keep the worker environment separate from project data.
 
 ```bash
-PYTHONPATH=src:../CAD-MLLM-Pipeline/src /root/miniconda/envs/cadquery2crs/bin/python -m cad_evaluation.evaluate_cadquery \
-  --index /ABS/PATH/test_records.jsonl \
-  --generations /ABS/PATH/generation/generations.jsonl \
-  --output /ABS/PATH/new-evaluation \
+PYTHONPATH=src:../CAD-MLLM-Pipeline/src python -m cad_evaluation.evaluate_cadquery \
+  --index "$INDEX" --generations "$OUTPUT/generation/generations.jsonl" \
+  --output "$OUTPUT/new-evaluation" \
   --workers 4 --occ-threads 1 --cpu-budget 4 \
   --memory-gb 6 --cpu-seconds 45 --timeout 60
 ```
