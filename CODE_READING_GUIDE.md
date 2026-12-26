@@ -1,6 +1,8 @@
 # Model code reading guide
 
-下面的 PCAD 模型路径默认相对于 `src/pcad_extended/`。Pipeline 用 `scripts/production/pcad.sh` 跑批量生产，单样本调用 `build/compile.py:compile_record`：`admission.py` 检查末态，`supervision.py:check_numeric_ranges` 在采样前用现有量化规则检查范围，`prefixes.py` 回放，`bindings.py` 对齐 selection 和 CandidateKey，`snapshots.py` 写 Native，最后 `supervision.py:compile_supervision` 用真实绑定编译 token 与 pointer。`candidates/brep_sampling.py` 由构建和自由推理共用。生产命令见 [DATA_RELEASE.md](../CAD-MLLM-Pipeline/DATA_RELEASE.md#新的上下游生产边界)。
+下面的 PCAD 模型路径默认相对于 `src/pcad_extended/`。单样本入口 [compile_record](src/pcad_extended/build/compile.py) 接收已剪枝、已回放的 CRS 样本。`build/admission.py` 检查末态，`build/supervision.py` 检查数值范围，`build/prefixes.py` 回放，`build/bindings.py` 对齐选择和候选对象，`build/snapshots.py` 写 Native，最后编译动作和指针。批量调度归数据仓库的 `scripts/production/pcad.sh` 管理。
+
+当前 [图像配置](scripts/prepare_image_run.py) 开启 `entity_prefix`：[空间编码](src/pcad_extended/networks/spatial.py) 给五类对象增加位置与范围，[历史记录](src/pcad_extended/conditioning/history.py) 保留每次对象选择的角色，[上下文构造](src/pcad_extended/networks/entity_prefix.py) 按历史、当前对象和进度排列向量。下文点云分支的几何平均池化不适用于这一配置。
 
 1. `training/train.py:main` 读取 config，`training/data.py:FinalRelease` / `Actions` 取已准入 record 和 action。正式 launcher 是 `scripts/launch_pcad_rgb_point.sh`，环境 wrapper 是 `scripts/run_pcad_rgb_point.sh`。
 2. `conditioning/inputs.py:matched_record` 校验 source / record_key / identity / split 与 canonical RGB 对应；`ordered_rgb` 固定 00…07。`multimodal_inputs` 读取八张 256×256 RGB，经 Qwen processor 构造输入；有点云时加入 point slots，末尾另外留一个当前 CAD state context slot。
@@ -12,7 +14,7 @@
 
 ## Point cloud：请按此路径人工审阅
 
-生产入口在 Pipeline `deployments/three_source_points/` 与 `src/cadquery2crs/cq_assets/`，见其 [reading guide](../CAD-MLLM-Pipeline/CODE_READING_GUIDE.md)。模型真实路径：
+表面点云来自数据仓库 `src/cadquery2crs/cq_assets/mesh_area.py`，与 `interior.py` 的体积采样不同。以下是可选点云配置的模型路径：
 
 | 步骤 | 数据、shape 与配置 |
 |---|---|

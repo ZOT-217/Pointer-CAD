@@ -1,11 +1,13 @@
-"""Prepare a local four-GPU image experiment without launching training."""
+"""Prepare a local image experiment without launching training."""
 
 import argparse
 import json
 from pathlib import Path
 
 
-def prepare(data, model, output):
+def prepare(data, model, output, gpus=4):
+    if type(gpus) is not int or gpus not in (1, 2, 4):
+        raise ValueError("gpus must be 1, 2 or 4")
     data = data.resolve()
     model = model.resolve()
     output = output.resolve()
@@ -39,7 +41,7 @@ def prepare(data, model, output):
         format="pcad-extended-v1.1",
         full_validation="each_epoch",
         global_actions_per_update=16,
-        grad_accumulation=4,
+        grad_accumulation=16 // gpus,
         lambda_pointer=1,
         learning_rate=0.0001,
         lora_learning_rate=1e-5,
@@ -62,7 +64,7 @@ def prepare(data, model, output):
         validation_every=500,
         validation_sample_actions=256,
         vocabulary_size=1120,
-        world_size=4,
+        world_size=gpus,
         action_history=True,
         depth_weight=1,
         entity_prefix=True,
@@ -76,5 +78,6 @@ if __name__ == "__main__":
     parser.add_argument("data", type=Path)
     parser.add_argument("model", type=Path)
     parser.add_argument("output", type=Path)
+    parser.add_argument("--gpus", type=int, choices=(1, 2, 4), default=4)
     args = parser.parse_args()
-    prepare(args.data, args.model, args.output)
+    prepare(args.data, args.model, args.output, args.gpus)

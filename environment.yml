@@ -1,0 +1,34 @@
+name: pcad-image
+channels:
+  - conda-forge
+dependencies:
+  - python=3.11
+  - cadquery=2.8.0
+  - ocp=7.9.3.1
+  - occt=7.9.3
+  - numpy=1.26.4
+  - pillow
+  - scipy>=1.12
+  - joblib>=1.4
+  - vtk>=9.3
+  - zstandard>=0.22
+  - git
+  - ninja
+  - packaging
+  - setuptools
+  - wheel
+  - pip
+  - pip:
+      - --extra-index-url https://download.pytorch.org/whl/cu130
+      - --find-links https://data.dgl.ai/wheels/cu121/repo.html
+      - torch==2.13.0+cu130
+      - torchvision==0.28.0+cu130
+      - triton==3.7.1
+      - dgl==1.1.3+cu121
+      - transformers @ git+https://github.com/huggingface/transformers.git@8ca0fbec02b2f58317c65bcfd229f13f70c4b50f
+      - peft==0.19.1
+      - accelerate==1.14.0
+      - flash-linear-attention==0.6.0
+      - fla-core==0.6.0
+      - tensorboard==2.20.0
+      - pytest>=8

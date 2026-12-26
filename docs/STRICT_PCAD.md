@@ -1,6 +1,6 @@
 # Current strict PCAD contract
 
-代码权威：`src/pcad_extended/grammar.py`、`numeric.py`、`normalization.py`、`runtime.py`、`build/compile.py`。此文替代 pre-strict v1.1、1172 vocabulary 和旧 datum/PlaneChoice 文档。
+直接实现：[语法](../src/pcad_extended/representation/grammar.py)、[数值编码](../src/pcad_extended/representation/numeric.py)、[坐标归一化](../src/pcad_extended/representation/normalization.py)、[执行状态](../src/pcad_extended/execution/state.py)、[监督编译](../src/pcad_extended/build/compile.py)。本文替代旧版 1172 词表及旧平面表示说明。
 
 - 12 个操作，96 labels + 1024 shared numeric bins，总 vocabulary 1120。NURBS degree 用 `<deg1>`…`<deg7>`；不是额外数值词表。
 - 五类候选库：EDGE / FACE（真实 B-Rep 实体）、BODY（构造体）、PROFILE（已提交轮廓）、SKETCH_REFERENCE（已提交 Sketch 引用几何）。没有 WorldDatum 或 ResolvedGeometry 候选库。

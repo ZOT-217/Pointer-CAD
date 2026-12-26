@@ -60,12 +60,14 @@ def checked_training_release(c):
 
 
 def validate_config(c):
+    world = c.get("world_size")
+    if type(world) is not int or world not in (1, 2, 4):
+        raise ValueError("final_configuration_mismatch:world_size")
     locked = {
         "contract": CONTRACT,
         "format": VERSION,
-        "world_size": 4,
         "micro_batch": 1,
-        "grad_accumulation": 4,
+        "grad_accumulation": 16 // world,
         "global_actions_per_update": 16,
         "epochs": 3,
         "max_action_tokens": 20992,
@@ -286,7 +288,7 @@ def main():
     last_item = None
     try:
         if d.world != c["world_size"]:
-            raise ValueError("four_allocated_GPUs_required")
+            raise ValueError(f"expected {c['world_size']} GPU processes, got {d.world}")
 
         def prepare():
             if not a.resume and (a.output / "launch.json").exists():
